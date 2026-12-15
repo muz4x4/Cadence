@@ -292,7 +292,7 @@ body.adding .addhint{display:flex}
 
 <script>
 "use strict";
-const VERSION='v0.8';
+const VERSION='v0.9';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -808,14 +808,32 @@ async function checkUpdate(quiet){
 function toggleF(dim,k){const a=S.hide[dim];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();renderTop();render()}
 function setZoom(v){const z=zoomInfo();v=Math.max(0,Math.min(z.max,v));
   if(S.view==='gantt'){setGW(vToG(v));return}
-  if(v===S.zoom[S.view])return;S.zoom[S.view]=v;save();({week:rWeek,cal:rCal,board:rBoard})[S.view]();syncZoomUI();const t=document.getElementById('ttl');if(t)t.textContent=titleText()}
+  if(v===S.zoom[S.view])return;const dir=v>S.zoom[S.view]?1:-1;S.zoom[S.view]=v;save();({week:rWeek,cal:rCal,board:rBoard})[S.view]();animView('zoom',dir);syncZoomUI();const t=document.getElementById('ttl');if(t)t.textContent=titleText()}
+/* ---- transitions ---- */
+const EASE='cubic-bezier(.2,.8,.2,1)';
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animView(kind,dir){ // kind: 'zoom' (dir 1=in,-1=out) or 'slide' (dir 1=forward)
+  const el=view.firstElementChild;if(!el||reduceMotion||!el.animate)return;
+  const from=kind==='zoom'?{opacity:.3,transform:`scale(${dir>0?.88:1.12})`}:{opacity:.3,transform:`translateX(${dir>0?60:-60}px)`};
+  el.style.transformOrigin='50% 30%';el.animate([from,{opacity:1,transform:'none'}],{duration:260,easing:EASE});
+}
+function flip(fn){ // animate tiles from old to new positions when the Gantt re-lays out
+  const g=document.querySelector('.gwrap');if(!g||reduceMotion){fn();return}
+  const vr=g.getBoundingClientRect(),old=new Map();
+  g.querySelectorAll('.tile[data-id]').forEach(t=>{const r=t.getBoundingClientRect();if(r.right>vr.left&&r.left<vr.right&&r.bottom>vr.top&&r.top<vr.bottom)old.set(t.dataset.id,r)});
+  fn();
+  const g2=document.querySelector('.gwrap');if(!g2)return;
+  g2.querySelectorAll('.tile[data-id]').forEach(t=>{const a=old.get(t.dataset.id);if(!a)return;const b=t.getBoundingClientRect();
+    const dx=a.left-b.left,dy=a.top-b.top,sx=b.width?a.width/b.width:1;
+    if(Math.abs(dx)>.5||Math.abs(dy)>.5||Math.abs(sx-1)>.02)t.animate([{transformOrigin:'0 0',transform:`translate(${dx}px,${dy}px) scaleX(${sx})`},{transformOrigin:'0 0',transform:'none'}],{duration:240,easing:EASE})});
+}
 function step(dir){
   const v=S.view;
   if(v==='gantt'){const g=document.querySelector('.gwrap');g.scrollBy({left:dir*(g.clientWidth-labW())*.8,behavior:'smooth'});return}
   if(v==='week')S.anchor+=dir*(WKZ[S.zoom.week]>7?14:7);
   else if(v==='cal'){const w=CALZ[S.zoom.cal][0];if(w>=5){const mo=mm(S.anchor)+dir*(w>=13?3:w>=9?2:1);S.anchor=dn(yy(S.anchor),mo+1,1)}else S.anchor+=dir*7*w}
   else S.anchor+=dir*7*BOARDZ[S.zoom.board];
-  render();
+  render();animView('slide',dir);
 }
 function softDelete(ids){snap();ids.forEach(id=>{const i=get(id);if(i)i.del=true});save();closePop();render();toast(ids.length>1?`${ids.length} items moved to Bin`:'Moved to Bin',true)}
 function act(b,e){
@@ -824,7 +842,7 @@ function act(b,e){
     case 'theme':S.dark=!S.dark;save();render();break;
     case 'railx':S.railx=!S.railx;save();render();if(S.view==='gantt')rGantt();break;
     case 'settings':openSettings(b);break;
-    case 'today':S.anchor=T0;if(S.view==='gantt'){rGantt(T0+3)}else render();break;
+    case 'today':{const back=S.anchor>T0?-1:1;S.anchor=T0;if(S.view==='gantt'){const g=document.querySelector('.gwrap');g.scrollTo({left:Math.max(0,(T0+3-gState.r0)*gState.dayW-(g.clientWidth-labW())/2),behavior:'smooth'})}else{render();animView('slide',back)}break}
     case 'prev':step(-1);break;
     case 'next':step(1);break;
     case 'zin':zoomBy(1);break;
@@ -832,7 +850,7 @@ function act(b,e){
     case 'add':S.add=!S.add;if(S.add)S.selMode=false;render();toast(S.add?'Add mode on: tap a day or row':'Add mode off');break;
     case 'sel':S.selMode=!S.selMode;if(S.selMode)S.add=false;else sel.clear();render();break;
     case 'color':S.colorBy=S.colorBy==='ch'?'cp':'ch';save();render();break;
-    case 'fold':S.fold=!S.fold;save();render();break;
+    case 'fold':S.fold=!S.fold;save();if(S.view==='gantt'){renderTools();flip(()=>rGantt())}else render();break;
     case 'rows':{const p=openPop(`<h5>Gantt rows by</h5>${pickBtns([{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'},{id:'st',n:'Status'}],S.rowsBy,'rows')}`,b);
       p.onclick=e=>{const x=e.target.closest('[data-v]');if(x){S.rowsBy=x.dataset.v;save();closePop();render()}};break}
     case 'group':{const p=openPop(`<h5>Board columns by</h5>${pickBtns([{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'}],S.groupBy,'grp')}`,b);
@@ -850,7 +868,7 @@ function act(b,e){
     case 'reset':localStorage.removeItem(LS);items=sample();hist=[];save();closePop();render();toast('Sample data reset');break;
     case 'openproj':{const pr=b.dataset.v;S.hide.pr=PR.map(p=>p.id).filter(p=>p!==pr);S.view='gantt';S.rowsBy='ch';save();closePop();renderTop();
       const its=items.filter(i=>i.pr===pr&&!i.del);render();rGantt(its.length?Math.min(...its.map(i=>i.s))+14:T0);toast(`Showing ${byId(PR,pr).n} only. Tap “Show all” to clear`);break}
-    case 'coll':{const k=b.dataset.k,i=S.coll.indexOf(k);i<0?S.coll.push(k):S.coll.splice(i,1);save();rGantt();break}
+    case 'coll':{const k=b.dataset.k,i=S.coll.indexOf(k);i<0?S.coll.push(k):S.coll.splice(i,1);save();flip(()=>rGantt());break}
     case 'drill':S.anchor=+b.dataset.day;S.zoom.cal=CALZ.length-1;save();render();break;
     case 'bmove':{const n=+b.dataset.n;snap();sel.forEach(id=>{const i=get(id);i.s+=n;i.e+=n});save();render();break}
     case 'bcopy':{snap();const ids=[...sel];sel.clear();ids.forEach(id=>{const i=get(id);const c={...i,id:'i'+(uid++)};c.s+=7;c.e+=7;items.push(c);sel.add(c.id)});save();render();toast(`Copied ${ids.length} one week later`,true);break}
@@ -1023,7 +1041,7 @@ function setGW(w,focusClientX){
       g.style.setProperty('--dw',q.w+'px');gState.dayW=q.w;g.scrollLeft=Math.max(0,(q.fd-gState.r0)*q.w-q.fx);
     }else rGantt(q.fd,q.fx);
     syncZoomUI();
-    clearTimeout(setGW.t);setGW.t=setTimeout(()=>{if(S.view==='gantt'&&!pz)rGantt();save()},220); // tidy labels/lanes once zooming stops
+    clearTimeout(setGW.t);setGW.t=setTimeout(()=>{if(S.view==='gantt'&&!pz)flip(()=>rGantt());save()},220); // tidy labels/lanes once zooming stops
   });
 }
 function syncZoomUI(){const z=zoomInfo(),zr=document.getElementById('zr'),zl=document.querySelector('.zlab');
@@ -1050,7 +1068,7 @@ view.addEventListener('touchstart',e=>{if(e.touches.length===2){if(P){clearTimeo
 view.addEventListener('touchmove',e=>{if(!pz||e.touches.length!==2)return;e.preventDefault();const k=tdist(e.touches)/pz.d0;
   if(S.view==='gantt')setGW(pz.w0*k,pz.mx);
   else{const st=Math.round(Math.log(k)/Math.log(1.45)),v=Math.max(0,Math.min(zoomInfo().max,pz.v0+st));if(v!==zoomInfo().val)setZoom(v)}},{passive:false});
-view.addEventListener('touchend',e=>{if(e.touches.length<2&&pz){pz=null;if(S.view==='gantt'){clearTimeout(setGW.t);setGW.t=setTimeout(()=>{rGantt();save()},120)}}});
+view.addEventListener('touchend',e=>{if(e.touches.length<2&&pz){pz=null;if(S.view==='gantt'){clearTimeout(setGW.t);setGW.t=setTimeout(()=>{flip(()=>rGantt());save()},120)}}});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
 load();renderTop();render();
