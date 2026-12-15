@@ -216,6 +216,16 @@ body.adding .addhint{display:flex}
 .card2 .ttl{width:100%;font-size:16px;font-weight:700;border:0;outline:0;background:none;padding:2px 0 6px;border-bottom:1px solid var(--line)}
 .card2 .pbtn{height:28px;padding:0 9px;font-size:12px}
 .card2 h5{margin:8px 0 4px}
+.card2 .fgrid{display:flex;flex-wrap:wrap;gap:2px 6px}
+.card2 .fld{min-width:0;max-width:100%}
+.card2 .pbtn.cur{max-width:100%;justify-content:flex-start;overflow:hidden;background:var(--bg2);border:1px solid var(--line)}
+.card2 .pbtn.cur.open{border-color:var(--acc);background:var(--accsoft)}
+.card2 .pbtn.cur .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.card2 .pbtn.cur i{flex:none}
+.card2 .pbtn.cur .car{margin-left:auto;color:var(--mut);font-size:10px;padding-left:4px}
+.card2 .fopts:not(:empty){margin-top:6px;padding:8px;background:var(--bg2);border-radius:10px}
+.card2 .fopts .pbtn{background:var(--bg)}
+.card2 .fopts .pbtn.on{background:var(--ink)}
 .card2 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .card2 input[type=date]{background:var(--bg2);border:0;border-radius:8px;height:32px;padding:0 8px}
 .card2 textarea{width:100%;min-height:60px;background:var(--bg2);border:0;border-radius:9px;padding:8px;outline:0;resize:vertical}
@@ -280,7 +290,7 @@ body.adding .addhint{display:flex}
 
 <script>
 "use strict";
-const VERSION='v0.5';
+const VERSION='v0.6';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -696,6 +706,8 @@ function openPop(html,anchor,cls=''){
 scrim.addEventListener('pointerdown',e=>{e.preventDefault();closePop()});
 
 function pickBtns(list,cur,attr){return `<div class="pbtns">${list.map(o=>`<button class="pbtn${o.id===cur?' on':''}" data-set="${attr}" data-v="${o.id}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${o.g?o.g+' ':''}${esc(o.n)}</button>`).join('')}</div>`}
+const FLD=[['Channel','ch',CH],['Campus','cp',CP],['Project','pr',PR],['Ministry','mi',MI]];
+const curBtn=(k,L,v)=>{const o=byId(L,v);return `<button class="pbtn cur" data-pick="${k}" style="--c:${o.c}"><i></i><span class="nm">${esc(o.n)}</span><span class="car">▾</span></button>`};
 function openCard(id,anchor){
   const it=get(id);if(!it)return;
   const ev=it.ev?EV.find(e=>e.id===it.ev):null,pr=it.pr?byId(PR,it.pr):null;
@@ -704,11 +716,9 @@ function openCard(id,anchor){
     <h5>When</h5><div class="row"><input type="date" id="cS" value="${iso(it.s)}"><span>→</span><input type="date" id="cE" value="${iso(it.e)}">
       <button class="pbtn" data-mv="-1">−1d</button><button class="pbtn" data-mv="1">+1d</button><button class="pbtn" data-mv="7">+1w</button></div>
     <h5>Status</h5>${pickBtns(ST,it.st,'st')}
-    <h5>Channel</h5>${pickBtns(CH,it.ch,'ch')}
-    <h5>Campus</h5>${pickBtns(CP,it.cp,'cp')}
-    <h5>Asset needed</h5><div class="pbtns"><button class="pbtn${it.asset?' on':''}" data-set="asset" data-v="1">◪ Yes</button><button class="pbtn${!it.asset?' on':''}" data-set="asset" data-v="0">No</button></div>
-    <h5>Project</h5>${pickBtns(PR,it.pr,'pr')}
-    <h5>Ministry</h5>${pickBtns(MI,it.mi,'mi')}
+    <div class="fgrid">${FLD.map(([lab,k,L])=>`<div class="fld"><h5>${lab}</h5>${curBtn(k,L,it[k])}</div>`).join('')}
+      <div class="fld"><h5>Asset</h5><button class="pbtn cur" data-tog="asset">${it.asset?'◪ Needed':'Not needed'}</button></div></div>
+    <div class="fopts" id="fopts"></div>
     ${ev?`<h5>Event</h5><div style="font-size:12px">${esc(ev.n)} · ${Object.entries(ev.d).map(([c,d])=>`${byId(CP,c).s} ${dd(d)} ${MON[mm(d)]}`).join(', ')}</div>`:''}
     <h5>Message / notes</h5><textarea id="cN" placeholder="Caption, message, details…">${esc(it.notes)}</textarea>
     <div class="foot">${pr&&it.pr?`<button class="pbtn acc" data-act="openproj" data-v="${it.pr}">Open project</button>`:''}
@@ -721,8 +731,14 @@ function openCard(id,anchor){
   p.querySelector('#cE').addEventListener('change',e=>{if(!e.target.value)return;upd(i=>{i.e=Math.max(i.s,fromIso(e.target.value))})});
   p.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.set){const k=b.dataset.set;let v=b.dataset.v;if(k==='asset')v=v==='1';upd(i=>{i[k]=v;if(k==='ch'&&v==='task')i.type='task';else if(k==='ch'&&i.type==='task')i.type='tp'});
-      b.parentElement.querySelectorAll('.pbtn').forEach(x=>x.classList.toggle('on',x===b));}
+    const fo=p.querySelector('#fopts');
+    if(b.dataset.pick){const k=b.dataset.pick,open=fo.dataset.k===k;p.querySelectorAll('[data-pick]').forEach(x=>x.classList.remove('open'));
+      if(open){fo.innerHTML='';fo.dataset.k='';return}
+      const [lab,,L]=FLD.find(f=>f[1]===k);fo.dataset.k=k;b.classList.add('open');fo.innerHTML=`<h5>Change ${lab.toLowerCase()}</h5>`+pickBtns(L,it[k],k);return}
+    if(b.dataset.tog){upd(i=>i.asset=!i.asset);b.textContent=it.asset?'◪ Needed':'Not needed';return}
+    if(b.dataset.set){const k=b.dataset.set;let v=b.dataset.v;upd(i=>{i[k]=v;if(k==='ch'&&v==='task')i.type='task';else if(k==='ch'&&i.type==='task')i.type='tp'});
+      b.parentElement.querySelectorAll('.pbtn').forEach(x=>x.classList.toggle('on',x===b));
+      const f=FLD.find(f=>f[1]===k);if(f){p.querySelector(`[data-pick="${k}"]`).outerHTML=curBtn(k,f[2],v);fo.innerHTML='';fo.dataset.k=''}}
     if(b.dataset.mv){const n=+b.dataset.mv;upd(i=>{i.s+=n;i.e+=n});p.querySelector('#cS').value=iso(it.s);p.querySelector('#cE').value=iso(it.e)}
   });
 }
