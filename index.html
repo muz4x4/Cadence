@@ -84,11 +84,16 @@ body:not(.railx) .rail .logo span{display:none}
 .navpair{display:flex;gap:2px}
 .navpair .tb{width:26px;min-height:34px;font-size:16px}
 .zoomwrap{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}
-.zoomwrap .zb{width:30px;height:28px;border-radius:8px;font-size:18px;line-height:1}
-.zoomwrap .zb:hover{background:var(--bg2)}
-.zslide{width:30px;height:230px;position:relative;flex:none}
-.zslide input{position:absolute;width:230px;left:-100px;top:100px;transform:rotate(-90deg);accent-color:var(--acc);touch-action:none}
-@media (max-height:760px){.zslide{height:170px}.zslide input{width:170px;left:-70px;top:70px}}
+.zoomwrap .zb{width:48px;height:44px;border-radius:12px;font-size:24px;line-height:1;background:var(--bg2);font-weight:500}
+.zoomwrap .zb:hover,.zoomwrap .zb:active{background:var(--bg3)}
+/* custom zoom slider: whole 52px-wide strip is grabbable; tap to jump, drag to slide */
+.zs{--p:.5;position:relative;width:52px;height:240px;flex:none;touch-action:none;cursor:grab;margin:4px 0}
+.zs:active{cursor:grabbing}
+.zs .zt{position:absolute;left:50%;top:16px;bottom:16px;width:10px;margin-left:-5px;border-radius:5px;background:var(--bg3)}
+.zs .zf{position:absolute;left:0;right:0;bottom:0;height:calc(var(--p)*100%);border-radius:5px;background:var(--acc)}
+.zs .zk{position:absolute;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;top:calc(16px + (1 - var(--p))*(100% - 32px));border-radius:50%;background:#fff;border:3px solid var(--acc);box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform .15s}
+.zs.drag .zk{transform:scale(1.15)}
+@media (max-height:760px){.zs{height:180px}}
 .zlab{font-size:10px;font-weight:600;color:var(--mut);text-align:center;width:58px}
 .fab{display:none}
 
@@ -274,8 +279,11 @@ body.adding .addhint{display:flex}
   .tools{position:fixed;right:10px;bottom:calc(126px + env(safe-area-inset-bottom));flex-direction:row;flex-wrap:wrap;width:min(330px,calc(100vw - 20px));max-height:60vh;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:8px;display:none;justify-content:center}
   .tools.open{display:flex}
   .tools .zoomwrap{flex-direction:row;width:100%;justify-content:center}
-  .tools .zslide{width:230px;height:30px}
-  .tools .zslide input{transform:none;width:230px;left:0;top:6px}
+  .tools .zoomwrap [data-act=zout]{order:-1}
+  .tools .zs{width:200px;height:52px}
+  .tools .zs .zt{left:16px;right:16px;top:50%;bottom:auto;width:auto;height:10px;margin:-5px 0 0}
+  .tools .zs .zf{top:0;bottom:0;left:0;right:auto;height:auto;width:calc(var(--p)*100%)}
+  .tools .zs .zk{top:50%;left:calc(16px + var(--p)*(100% - 32px))}
   .tsep{display:none}
   .fab{display:flex;position:fixed;right:14px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:40;width:52px;height:52px;border-radius:26px;background:var(--ink);color:var(--bg);box-shadow:var(--shadow);align-items:center;justify-content:center}
   .fab svg{width:24px;height:24px}
@@ -301,7 +309,7 @@ body.adding .addhint{display:flex}
 
 <script>
 "use strict";
-const VERSION='v0.11';
+const VERSION='v0.12';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -554,7 +562,7 @@ function renderTools(){
     <div class="navpair"><button class="tb" data-act="prev" title="Back">‹</button><button class="tb" data-act="next" title="Forward">›</button></div>
     <div class="tsep"></div>
     <div class="zoomwrap"><button class="zb" data-act="zin" title="Zoom in">+</button>
-      <div class="zslide"><input type="range" id="zr" min="0" max="${z.max}" step="1" value="${z.val}" aria-label="Zoom"></div>
+      <div class="zs" id="zs" role="slider" aria-label="Zoom" style="--p:${z.val/z.max}"><div class="zt"><div class="zf"></div></div><div class="zk"></div></div>
       <button class="zb" data-act="zout" title="Zoom out">−</button><div class="zlab">${z.lab}</div></div>
     <div class="tsep"></div>
     <button class="tb${S.add?' on':''}" data-act="add">${IC.plus}Add</button>
@@ -1092,7 +1100,6 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='q'){S.q=e.target.value;render()}
-  if(e.target.id==='zr'){setZoom(+e.target.value)}
 });
 document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.target.closest('input,textarea')){e.preventDefault();undo()}
@@ -1124,8 +1131,18 @@ function setGW(w,focusClientX){
     clearTimeout(setGW.t);setGW.t=setTimeout(()=>{if(S.view==='gantt'&&!pz)flip(()=>rGantt());save()},220); // tidy labels/lanes once zooming stops
   });
 }
-function syncZoomUI(){const z=zoomInfo(),zr=document.getElementById('zr'),zl=document.querySelector('.zlab');
-  if(zr&&document.activeElement!==zr){zr.max=z.max;zr.value=z.val}if(zl)zl.textContent=z.lab}
+function syncZoomUI(){const z=zoomInfo(),zs=document.getElementById('zs'),zl=document.querySelector('.zlab');
+  if(zs&&!zs.classList.contains('drag'))zs.style.setProperty('--p',z.val/z.max);if(zl)zl.textContent=z.lab}
+// zoom slider dragging (mouse, pen, touch)
+document.addEventListener('pointerdown',e=>{const zs=e.target.closest('#zs');if(!zs)return;e.preventDefault();
+  zs.setPointerCapture(e.pointerId);zs.classList.add('drag');
+  const upd=ev=>{const r=zs.getBoundingClientRect(),hor=r.width>r.height;
+    let p=hor?(ev.clientX-r.left-16)/(r.width-32):1-(ev.clientY-r.top-16)/(r.height-32);p=Math.max(0,Math.min(1,p));
+    zs.style.setProperty('--p',p);const z=zoomInfo();setZoom(Math.round(p*z.max))};
+  upd(e);
+  const mv=ev=>upd(ev),up=()=>{zs.classList.remove('drag');zs.removeEventListener('pointermove',mv);zs.removeEventListener('pointerup',up);zs.removeEventListener('pointercancel',up);syncZoomUI()};
+  zs.addEventListener('pointermove',mv);zs.addEventListener('pointerup',up);zs.addEventListener('pointercancel',up);
+});
 function zoomBy(dir,focusClientX){
   if(S.view==='gantt'){animateGW(S.zoom.gw*Math.pow(1.6,dir),focusClientX);return}
   if(S.view==='cal'){animateCW(S.zoom.cw/Math.pow(1.6,dir));return}
