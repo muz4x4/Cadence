@@ -292,7 +292,7 @@ body.adding .addhint{display:flex}
 
 <script>
 "use strict";
-const VERSION='v0.9';
+const VERSION='v0.10';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -685,7 +685,7 @@ function rBoard(){
     if(S.hide[f]&&S.hide[f].includes(g.k))continue;
     const its=L.filter(i=>(i[f]||'')===g.k).sort((a,b)=>a.s-b.s);
     if(!its.length&&f!=='st')continue;
-    h+=`<div class="col" style="--c:${g.c}"><h4><i></i>${esc(g.n)}<small>${its.length}</small></h4><div class="cards" data-drop="col" data-key="${g.k}">
+    h+=`<div class="col" data-k="${g.k}" style="--c:${g.c}"><h4><i></i>${esc(g.n)}<small>${its.length}</small></h4><div class="cards" data-drop="col" data-key="${g.k}">
       ${its.map(i=>`<div class="card${sel.has(i.id)?' pick':''}" data-id="${i.id}" style="--c:${colorOf(i)}"><div class="ct">${esc(i.t)}</div>
         <div class="cm"><span>${fmtR(i.s,i.e)}</span><b>${byId(CH,i.ch).s}</b><span>${byId(CP,i.cp).n}</span>${i.asset?'<span>◪ asset</span>':''}</div></div>`).join('')}
       </div></div>`;
@@ -808,14 +808,41 @@ async function checkUpdate(quiet){
 function toggleF(dim,k){const a=S.hide[dim];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();renderTop();render()}
 function setZoom(v){const z=zoomInfo();v=Math.max(0,Math.min(z.max,v));
   if(S.view==='gantt'){setGW(vToG(v));return}
-  if(v===S.zoom[S.view])return;const dir=v>S.zoom[S.view]?1:-1;S.zoom[S.view]=v;save();({week:rWeek,cal:rCal,board:rBoard})[S.view]();animView('zoom',dir);syncZoomUI();const t=document.getElementById('ttl');if(t)t.textContent=titleText()}
+  if(v===S.zoom[S.view])return;const dir=v>S.zoom[S.view]?1:-1;S.zoom[S.view]=v;save();morph('zoom',dir,()=>({week:rWeek,cal:rCal,board:rBoard})[S.view]());syncZoomUI();const t=document.getElementById('ttl');if(t)t.textContent=titleText()}
 /* ---- transitions ---- */
 const EASE='cubic-bezier(.2,.8,.2,1)';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function animView(kind,dir){ // kind: 'zoom' (dir 1=in,-1=out) or 'slide' (dir 1=forward)
-  const el=view.firstElementChild;if(!el||reduceMotion||!el.animate)return;
-  const from=kind==='zoom'?{opacity:.3,transform:`scale(${dir>0?.88:1.12})`}:{opacity:.3,transform:`translateX(${dir>0?60:-60}px)`};
-  el.style.transformOrigin='50% 30%';el.animate([from,{opacity:1,transform:'none'}],{duration:260,easing:EASE});
+const ZOOM_MS=520,SLIDE_MS=440;
+function ghostOf(){ // frozen copy of the current view, laid over the top while the new one animates in
+  const el=view.firstElementChild;if(!el)return null;const c=el.cloneNode(true);
+  Object.assign(c.style,{position:'absolute',left:0,top:0,width:el.offsetWidth+'px',pointerEvents:'none',zIndex:3});
+  return c;
+}
+function morph(kind,dir,renderFn){
+  if(reduceMotion||!view.firstElementChild||!document.body.animate){renderFn();return}
+  const vr=view.getBoundingClientRect(),inV=r=>r.right>vr.left&&r.left<vr.right&&r.bottom>vr.top&&r.top<vr.bottom;
+  const key=el=>el.dataset.day?'d'+el.dataset.day:el.classList.contains('col')?'c'+el.dataset.k:null;
+  const SEL='.view [data-drop="day"], .view .col';
+  if(kind==='slide'){ // old page slides out, new page slides in
+    const g=ghostOf();renderFn();if(!g)return;view.appendChild(g);
+    g.animate([{transform:'none',opacity:1},{transform:`translateX(${-dir*35}%)`,opacity:0}],{duration:SLIDE_MS,easing:EASE,fill:'forwards'}).onfinish=()=>g.remove();
+    view.firstElementChild.animate([{transform:`translateX(${dir*35}%)`,opacity:0},{transform:'none',opacity:1}],{duration:SLIDE_MS,easing:EASE});
+    return;
+  }
+  // zoom: every day cell (or board column) that exists before and after glides from its old box to its new box
+  const old=new Map();document.querySelectorAll(SEL).forEach(el=>{const k=key(el);if(k){const r=el.getBoundingClientRect();if(inV(r))old.set(k,r)}});
+  const g=ghostOf();renderFn();
+  let matched=0;
+  document.querySelectorAll(SEL).forEach(el=>{const k=key(el),b=el.getBoundingClientRect();if(!inV(b))return;const a=k&&old.get(k);
+    if(a&&b.width&&b.height){matched++;
+      el.animate([{transformOrigin:'0 0',transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${a.width/b.width},${a.height/b.height})`,zIndex:2},{transformOrigin:'0 0',transform:'none',zIndex:2}],{duration:ZOOM_MS,easing:EASE});
+      el.querySelectorAll('.tile,.card,.dhead,.cn,.more,.dsec').forEach(c=>c.animate([{opacity:.0},{opacity:0,offset:.35},{opacity:1}],{duration:ZOOM_MS,easing:'ease-out'}));
+    }else{ // newly shown days grow in from the centre of the area
+      const cx=(vr.left+vr.width/2)-(b.left+b.width/2),cy=(vr.top+vr.height/2)-(b.top+b.height/2);
+      el.animate([{transform:`translate(${cx*.35}px,${cy*.35}px) scale(.6)`,opacity:0},{transform:'none',opacity:1}],{duration:ZOOM_MS,easing:EASE});
+    }});
+  if(g){view.appendChild(g);g.animate([{opacity:1},{opacity:0}],{duration:ZOOM_MS*.45,easing:'ease-out',fill:'forwards'}).onfinish=()=>g.remove()}
+  if(!matched)view.firstElementChild.animate([{transform:`scale(${dir>0?.9:1.1})`,opacity:.2},{transform:'none',opacity:1}],{duration:ZOOM_MS,easing:EASE});
 }
 function flip(fn){ // animate tiles from old to new positions when the Gantt re-lays out
   const g=document.querySelector('.gwrap');if(!g||reduceMotion){fn();return}
@@ -825,7 +852,7 @@ function flip(fn){ // animate tiles from old to new positions when the Gantt re-
   const g2=document.querySelector('.gwrap');if(!g2)return;
   g2.querySelectorAll('.tile[data-id]').forEach(t=>{const a=old.get(t.dataset.id);if(!a)return;const b=t.getBoundingClientRect();
     const dx=a.left-b.left,dy=a.top-b.top,sx=b.width?a.width/b.width:1;
-    if(Math.abs(dx)>.5||Math.abs(dy)>.5||Math.abs(sx-1)>.02)t.animate([{transformOrigin:'0 0',transform:`translate(${dx}px,${dy}px) scaleX(${sx})`},{transformOrigin:'0 0',transform:'none'}],{duration:240,easing:EASE})});
+    if(Math.abs(dx)>.5||Math.abs(dy)>.5||Math.abs(sx-1)>.02)t.animate([{transformOrigin:'0 0',transform:`translate(${dx}px,${dy}px) scaleX(${sx})`},{transformOrigin:'0 0',transform:'none'}],{duration:380,easing:EASE})});
 }
 function step(dir){
   const v=S.view;
@@ -833,7 +860,7 @@ function step(dir){
   if(v==='week')S.anchor+=dir*(WKZ[S.zoom.week]>7?14:7);
   else if(v==='cal'){const w=CALZ[S.zoom.cal][0];if(w>=5){const mo=mm(S.anchor)+dir*(w>=13?3:w>=9?2:1);S.anchor=dn(yy(S.anchor),mo+1,1)}else S.anchor+=dir*7*w}
   else S.anchor+=dir*7*BOARDZ[S.zoom.board];
-  render();animView('slide',dir);
+  morph('slide',dir,render);
 }
 function softDelete(ids){snap();ids.forEach(id=>{const i=get(id);if(i)i.del=true});save();closePop();render();toast(ids.length>1?`${ids.length} items moved to Bin`:'Moved to Bin',true)}
 function act(b,e){
@@ -842,7 +869,7 @@ function act(b,e){
     case 'theme':S.dark=!S.dark;save();render();break;
     case 'railx':S.railx=!S.railx;save();render();if(S.view==='gantt')rGantt();break;
     case 'settings':openSettings(b);break;
-    case 'today':{const back=S.anchor>T0?-1:1;S.anchor=T0;if(S.view==='gantt'){const g=document.querySelector('.gwrap');g.scrollTo({left:Math.max(0,(T0+3-gState.r0)*gState.dayW-(g.clientWidth-labW())/2),behavior:'smooth'})}else{render();animView('slide',back)}break}
+    case 'today':{const back=S.anchor>T0?-1:1;S.anchor=T0;if(S.view==='gantt'){const g=document.querySelector('.gwrap');g.scrollTo({left:Math.max(0,(T0+3-gState.r0)*gState.dayW-(g.clientWidth-labW())/2),behavior:'smooth'})}else{morph('slide',back,render)}break}
     case 'prev':step(-1);break;
     case 'next':step(1);break;
     case 'zin':zoomBy(1);break;
