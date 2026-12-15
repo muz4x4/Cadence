@@ -4,7 +4,7 @@ Cadence is a communications planning and scheduling app for the comms director o
 
 It plans and schedules only. It does not publish posts or store assets.
 
-**Status:** early placeholder. The full layout is in progress.
+**Status:** v0.2, first layout mockup with sample data (week board, Gantt, calendar, board). Not yet for real use.
 
 ## Open the app
 
