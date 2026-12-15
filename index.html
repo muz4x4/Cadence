@@ -63,6 +63,16 @@ body:not(.railx) .rail .vfoot .upd{font-size:15px!important}
 .pop .vfoot .vrow{color:var(--ink);font-size:12.5px}
 .pop .vfoot .upd{width:auto;background:var(--ink)!important;color:var(--bg)!important;padding:0 12px!important;height:30px!important}
 .pop .vfoot.new .upd{background:var(--acc)!important;color:#fff!important}
+.bkrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.seg{display:flex;gap:2px;background:var(--bg2);border-radius:10px;padding:2px}
+.seg .pbtn{height:30px;background:none}
+.seg .pbtn.on{background:var(--ink);color:var(--bg)}
+.bknote{font-size:11.5px;color:var(--mut);line-height:1.45;margin-top:4px}
+.bklist{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.bki{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);font-size:12px}
+.bki:last-child{border-bottom:0}
+.bki small{display:block;color:var(--mut);font-size:10.5px}
+.bki .pbtn{height:30px;flex:none}
 .help{width:min(460px,calc(100vw - 24px));font-size:13px;line-height:1.55}
 .help h4{font-size:17px;margin:0 40px 6px 0}
 .help p{margin:0 0 8px;color:var(--ink)}
@@ -329,7 +339,7 @@ body.adding .addhint{display:flex}
 
 <script>
 "use strict";
-const VERSION='v0.13';
+const VERSION='v0.14';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -492,14 +502,14 @@ function sample(){
 const LS='cadence.v02';
 let items, hist=[];
 const S={view:'week',anchor:T0,zoom:{week:3,gw:36,cw:5,board:3},colorBy:'ch',rowsBy:'ch',groupBy:'ch',fold:true,add:false,selMode:false,
-  hide:{cp:[],ch:[],mi:[],pr:[],ev:[],st:[]},q:'',dark:false,railx:false,off:[],coll:[]};
+  hide:{cp:[],ch:[],mi:[],pr:[],ev:[],st:[]},q:'',dark:false,railx:false,off:[],coll:[],backups:false,lastFile:0};
 const sel=new Set();
 function load(){
   try{const d=JSON.parse(localStorage.getItem(LS)||'null');
     if(d&&d.items){items=d.items;const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.groupBy==='st')S.groupBy='ch';S.zoom=Object.assign({week:3,gw:36,cw:5,board:3},S.zoom);S.add=false;S.selMode=false;S.anchor=T0;uid=1+Math.max(0,...items.map(i=>+i.id.slice(1)||0));return}}catch(e){}
   items=sample();
 }
-function save(){try{localStorage.setItem(LS,JSON.stringify({items,prefs:{zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll}}))}catch(e){}}
+function save(){try{localStorage.setItem(LS,JSON.stringify({items,prefs:{zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,lastFile:S.lastFile}}))}catch(e){}}
 function snap(){hist.push(JSON.stringify(items));if(hist.length>40)hist.shift()}
 function undo(){if(!hist.length)return toast('Nothing to undo');items=JSON.parse(hist.pop());save();render();toast('Undone',true)}
 const get=id=>items.find(i=>i.id===id);
@@ -881,12 +891,67 @@ function openHelp(){
     <div class="soon">This is an early version. Full help is coming.</div></div>`,null);
   popEl.style.left=Math.max(8,(innerWidth-popEl.offsetWidth)/2)+'px';popEl.style.top=Math.max(8,(innerHeight-popEl.offsetHeight)/2)+'px';
 }
+/* ================= backups: compressed snapshots in IndexedDB on this device ================= */
+const BK={db:null,KEEP_DAILY:7,KEEP_WEEK_DAYS:91,KEEP_PRE:5,KEEP_MANUAL:10};
+function bkDB(){return BK.db||(BK.db=new Promise((res,rej)=>{const r=indexedDB.open('cadence-backups',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('snaps',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function bkTx(mode,fn){const db=await bkDB();return new Promise((res,rej)=>{const t=db.transaction('snaps',mode),st=t.objectStore('snaps');const out=fn(st);t.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);t.onerror=()=>rej(t.error)})}
+const bkList=async()=>((await bkTx('readonly',st=>st.getAll()))||[]).sort((a,b)=>b.ts-a.ts);
+async function gz(str){if(!window.CompressionStream)return{raw:str};return{gz:await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()}}
+async function gunz(o){if(o.raw!=null)return o.raw;return await new Response(new Blob([o.gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+const localDay=(t=new Date())=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+async function bkMake(kind){
+  const json=JSON.stringify({app:'Cadence',version:VERSION,items});const ts=Date.now();
+  const body=await gz(json);const bytes=body.gz?body.gz.byteLength:json.length;
+  const rec={id:kind+'-'+ts,ts,day:localDay(),kind,count:items.filter(i=>!i.del).length,bytes,size:json.length,...body};
+  await bkTx('readwrite',st=>st.put(rec));await bkPrune();return rec;
+}
+async function bkPrune(){
+  const L=await bkList(),now=Date.now(),drop=[];
+  const by=k=>L.filter(x=>x.kind===k);
+  by('daily').slice(BK.KEEP_DAILY).forEach(x=>drop.push(x.id));
+  by('weekly').forEach(x=>{if(now-x.ts>BK.KEEP_WEEK_DAYS*DAY)drop.push(x.id)});
+  by('pre-restore').slice(BK.KEEP_PRE).forEach(x=>drop.push(x.id));
+  by('manual').slice(BK.KEEP_MANUAL).forEach(x=>drop.push(x.id));
+  if(drop.length)await bkTx('readwrite',st=>drop.forEach(id=>st.delete(id)));
+}
+async function bkAuto(){ // daily snapshot + weekly snapshot, only when switched on
+  if(!S.backups||!window.indexedDB)return;
+  try{const L=await bkList(),today=localDay();
+    if(!L.some(x=>x.kind==='daily'&&x.day===today))await bkMake('daily');
+    if(!L.some(x=>x.kind==='weekly'&&Date.now()-x.ts<7*DAY))await bkMake('weekly');
+    if(Date.now()-(S.lastFile||0)>7*DAY&&L.length>2)toast('Weekly reminder: save a backup file off this device?',false,'Save',bkSaveFile,9000);
+  }catch(e){console.warn('backup failed',e)}
+}
+function bkDownload(json,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+function bkSaveFile(){bkDownload(JSON.stringify({app:'Cadence',version:VERSION,saved:new Date().toISOString(),items}),`cadence-backup-${localDay()}.json`);S.lastFile=Date.now();save();toast('Backup file saved. On iPad choose “Save to Files”.')}
+async function bkRestoreData(json,label){
+  const d=JSON.parse(json);if(!d||!Array.isArray(d.items))throw new Error('Not a Cadence backup');
+  try{await bkMake('pre-restore')}catch(e){}
+  snap();items=d.items;uid=1+Math.max(0,...items.map(i=>+String(i.id).slice(1)||0));save();closePop();render();
+  toast(`Restored ${label}`,true);
+}
+async function bkRestore(id){const r=(await bkList()).find(x=>x.id===id);if(!r)return;try{await bkRestoreData(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){toast("Couldn't restore that backup")}}
+function bkRestoreFile(){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;try{await bkRestoreData(await f.text(),'file '+f.name)}catch(e){toast("That file isn't a Cadence backup")}};inp.click()}
+const bkWhen=ts=>{const d=new Date(ts);return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})};
+const KLAB={daily:'Daily',weekly:'Weekly','pre-restore':'Before restore',manual:'Manual'};
+async function bkPanelHTML(){
+  let L=[];try{L=await bkList()}catch(e){}
+  return `<div class="bkrow"><b>Automatic backups</b><div class="seg"><button class="pbtn${S.backups?' on':''}" data-act="bkon">On</button><button class="pbtn${!S.backups?' on':''}" data-act="bkoff">Off</button></div></div>
+    <div class="bknote">${S.backups?'A backup is taken each day you open Cadence. The last 7 days are kept, plus one a week for 3 months.':'Off while in development. Turn on to keep 7 daily and 3 months of weekly backups on this device.'}</div>
+    <div class="pbtns" style="margin:6px 0"><button class="pbtn" data-act="bknow">Back up now</button><button class="pbtn" data-act="bkfile">Save backup file</button><button class="pbtn" data-act="bkload">Restore from file</button></div>
+    <div class="bklist">${L.length?L.map(r=>`<div class="bki"><div><b>${bkWhen(r.ts)}</b><small>${KLAB[r.kind]||r.kind} · ${r.count} items · ${Math.max(1,Math.round(r.bytes/1024))} KB</small></div><button class="pbtn" data-act="bkrestore" data-id="${r.id}">Restore</button></div>`).join(''):'<div class="bknote">No backups yet.</div>'}</div>`;
+}
 function openSettings(anchor){
   const bin=items.filter(i=>i.del);
-  openPop(`<div style="width:300px">${vfootHTML()}<div class="pbtns" style="margin-bottom:4px"><button class="pbtn" data-act="help">? Help</button></div>
+  const p=openPop(`<div style="width:min(340px,calc(100vw - 40px))">${vfootHTML()}<div class="pbtns" style="margin-bottom:4px"><button class="pbtn" data-act="help">? Help</button></div>
+    <h5>Settings</h5><div id="bkpanel" class="bkpanel">…</div>
     <h5>Bin (${bin.length})</h5><div class="pbtns">${bin.slice(-8).map(i=>`<button class="pbtn" data-act="restore" data-id="${i.id}">↺ ${esc(i.t)}</button>`).join('')||'<span style="font-size:12px;color:var(--mut)">Nothing deleted. Deleted items are kept here.</span>'}</div>
     <h5>Data</h5><div class="pbtns"><button class="pbtn" data-act="reset">Reset sample data</button></div></div>`,anchor);
+  bkRefresh();
 }
+async function bkRefresh(){const el=document.getElementById('bkpanel');if(el){el.innerHTML=await bkPanelHTML();if(popEl){const r=popEl.getBoundingClientRect();if(r.bottom>innerHeight-8)popEl.style.top=Math.max(8,innerHeight-r.height-8)+'px'}}}
 
 /* ================= actions ================= */
 const view=document.getElementById('view');
@@ -973,6 +1038,12 @@ function act(b,e){
     case 'railx':S.railx=!S.railx;save();render();if(S.view==='gantt')rGantt();break;
     case 'settings':openSettings(b);break;
     case 'help':openHelp();break;
+    case 'bkon':S.backups=true;save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();bkAuto().then(bkRefresh);toast('Automatic backups on');break;
+    case 'bkoff':S.backups=false;save();bkRefresh();toast('Automatic backups off');break;
+    case 'bknow':bkMake('manual').then(()=>{bkRefresh();toast('Backup saved on this device')}).catch(()=>toast("Couldn't make a backup"));break;
+    case 'bkfile':bkSaveFile();break;
+    case 'bkload':bkRestoreFile();break;
+    case 'bkrestore':if(b.dataset.armed){bkRestore(id)}else{b.dataset.armed='1';b.textContent='Tap again to restore';b.classList.add('acc');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Restore';b.classList.remove('acc')}},4000)}break;
     case 'today':{const back=S.anchor>T0?-1:1;S.anchor=T0;if(S.view==='gantt'){const g=document.querySelector('.gwrap');g.scrollTo({left:Math.max(0,(T0+3-gState.r0)*gState.dayW-(g.clientWidth-labW())/2),behavior:'smooth'})}else if(S.view==='cal'){calScrollToDay(T0-7,true)}else{morph('slide',back,render)}break}
     case 'prev':step(-1);break;
     case 'next':step(1);break;
@@ -1216,6 +1287,8 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 
 initCalScroll();load();renderTop();render();
 setTimeout(()=>checkUpdate(true),1500);
+setTimeout(bkAuto,2500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)bkAuto()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate(true)});
 </script>
 </body>
