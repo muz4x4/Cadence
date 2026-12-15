@@ -150,9 +150,11 @@ body.adding .addhint{display:flex}
 .glab{cursor:pointer;position:sticky;left:0;z-index:6;width:var(--labW);flex:none;background:var(--bg);border-right:1px solid var(--line);padding:5px 8px;display:flex;align-items:flex-start;gap:6px;font-size:12px;font-weight:600}
 .glab i{width:10px;height:10px;border-radius:3px;background:var(--c);flex:none;margin-top:3px}
 .glab small{display:block;font-weight:400;color:var(--mut);font-size:10px}
-.glane{position:relative;flex:none;min-height:30px}
+.glane{position:relative;flex:none;min-height:30px;contain:layout style}
+.grow{content-visibility:auto;contain-intrinsic-size:auto 60px}
+.gscale{contain:layout style}
 .gbg{position:absolute;top:0;bottom:0;pointer-events:none;z-index:0}
-.gbg .we{position:absolute;top:0;bottom:0;background:var(--wk)}
+.gbg{background:repeating-linear-gradient(90deg,transparent 0 calc(var(--dw)*5),var(--wk) calc(var(--dw)*5) calc(var(--dw)*7))}
 .gbg .mo{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
 .gbg .now{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);opacity:.75}
 .tile.g{position:absolute;height:21px;padding:2px 5px;font-size:11.5px;overflow:visible;z-index:1}
@@ -290,7 +292,7 @@ body.adding .addhint{display:flex}
 
 <script>
 "use strict";
-const VERSION='v0.6';
+const VERSION='v0.8';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -451,12 +453,12 @@ function sample(){
 /* ================= state ================= */
 const LS='cadence.v02';
 let items, hist=[];
-const S={view:'week',anchor:T0,zoom:{week:3,gw:36,cal:3,board:3},colorBy:'ch',rowsBy:'ch',groupBy:'st',fold:true,add:false,selMode:false,
+const S={view:'week',anchor:T0,zoom:{week:3,gw:36,cal:3,board:3},colorBy:'ch',rowsBy:'ch',groupBy:'ch',fold:true,add:false,selMode:false,
   hide:{cp:[],ch:[],mi:[],pr:[],ev:[],st:[]},q:'',dark:false,railx:false,off:[],coll:[]};
 const sel=new Set();
 function load(){
   try{const d=JSON.parse(localStorage.getItem(LS)||'null');
-    if(d&&d.items){items=d.items;const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);S.add=false;S.selMode=false;S.anchor=T0;uid=1+Math.max(0,...items.map(i=>+i.id.slice(1)||0));return}}catch(e){}
+    if(d&&d.items){items=d.items;const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.groupBy==='st')S.groupBy='ch';S.add=false;S.selMode=false;S.anchor=T0;uid=1+Math.max(0,...items.map(i=>+i.id.slice(1)||0));return}}catch(e){}
   items=sample();
 }
 function save(){try{localStorage.setItem(LS,JSON.stringify({items,prefs:{zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll}}))}catch(e){}}
@@ -595,6 +597,7 @@ function rWeek(){
 
 // ---- gantt ----
 let gState={r0:0,dayW:36,scroll:null};
+const X=(n,px)=>`calc(var(--dw)*${n}${px?(px>0?' + ':' - ')+Math.abs(px)+'px':''})`; // positions scale with --dw so zoom only changes one variable
 function rowsFor(by){
   if(by==='ch')return CH.map(o=>({k:o.id,n:o.n,c:o.c}));
   if(by==='cp')return CP.map(o=>({k:o.id,n:o.n,c:o.c}));
@@ -610,17 +613,17 @@ function rGantt(keepCenter,focusPx){
   const dayW=S.zoom.gw,L=vis();
   const all=items.filter(i=>!i.del);
   const r0=monOf(Math.min(T0-35,...all.map(i=>i.s)))-7,r1=Math.max(T0+120,...all.map(i=>i.e))+14;
-  const W=(r1-r0+1)*dayW;gState={r0,dayW,scrollTop:gState.scrollTop};
+  const ND=r1-r0+1,W=X(ND);gState={r0,dayW,scrollTop:gState.scrollTop};
   // scale
   let sc='';
   for(let d=r0;d<=r1;d++){
-    if(dd(d)===1||(d===r0&&dd(d)<20))sc+=`<div class="gm" style="left:${(d-r0)*dayW}px">${MON[mm(d)]}${dayW>=4||mm(d)===0||d===r0?' '+yy(d):''}</div>`;
+    if(dd(d)===1||(d===r0&&dd(d)<20))sc+=`<div class="gm" style="left:${X(d-r0)}">${MON[mm(d)]}${dayW>=4||mm(d)===0||d===r0?' '+yy(d):''}</div>`;
     const show=dayW>=20||(dayW>=9&&dow(d)===1);
-    if(show)sc+=`<div class="gd${dow(d)===1?' mon':''}${d===T0?' t':''}" style="left:${(d-r0)*dayW}px;width:${dayW>=20?dayW:dayW*7}px">${dayW>=28?WD[dow(d)][0]+' ':''}${dd(d)}</div>`;
+    if(show)sc+=`<div class="gd${dow(d)===1?' mon':''}${d===T0?' t':''}" style="left:${X(d-r0)};width:${X(dayW>=20?1:7)}">${dayW>=28?WD[dow(d)][0]+' ':''}${dd(d)}</div>`;
   }
   let bg='';
-  for(let d=r0;d<=r1;d++){if(dow(d)===6&&dayW>=4)bg+=`<div class="we" style="left:${(d-r0)*dayW}px;width:${dayW*2}px"></div>`;if(dd(d)===1)bg+=`<div class="mo" style="left:${(d-r0)*dayW}px"></div>`}
-  bg+=`<div class="now" style="left:${(T0-r0)*dayW+dayW/2-1}px"></div>`;
+  for(let d=r0;d<=r1;d++){if(dd(d)===1)bg+=`<div class="mo" style="left:${X(d-r0)}"></div>`}
+  bg+=`<div class="now" style="left:${X(T0-r0+.5,-1)}"></div>`;
   const field=S.rowsBy;const LH=24;
   let body='';
   for(const r of rowsFor(field)){
@@ -635,15 +638,15 @@ function rGantt(keepCenter,focusPx){
     const nt=packL(thin,false),nn=packL(norm,true);
     const top0=4+nt*9;const H=Math.max(30,top0+nn*LH+4);
     let tiles='';
-    for(const it of thin)tiles+=tileHTML(it,'g thin',`left:${(it.s-r0)*dayW+1}px;width:${(it.e-it.s+1)*dayW-2}px;top:${4+it._l*9}px`);
+    for(const it of thin)tiles+=tileHTML(it,'g thin',`left:${X(it.s-r0,1)};width:max(3px,${X(it.e-it.s+1,-2)});top:${4+it._l*9}px`);
     for(const it of norm){const w=(it.e-it.s+1)*dayW-2,lab=it.t.length*6.3+30;
-      tiles+=tileHTML(it,'g'+(w<lab*0.75&&dayW>=10?' out':''),`left:${(it.s-r0)*dayW+1}px;width:${Math.max(w,4)}px;top:${top0+it._l*LH}px`).replace('</div>',it.type!=='event'?'<span class="rz"></span></div>':'</div>');}
+      tiles+=tileHTML(it,'g'+(w<lab*0.75&&dayW>=10?' out':''),`left:${X(it.s-r0,1)};width:max(4px,${X(it.e-it.s+1,-2)});top:${top0+it._l*LH}px`).replace('</div>',it.type!=='event'?'<span class="rz"></span></div>':'</div>');}
     body+=`<div class="grow"><div class="glab" data-act="coll" data-k="${field}:${r.k}" title="Tap to fold / unfold this row" style="--c:${r.c}"><i></i><div>${col?'▸ ':''}${esc(r.n)}<small>${its.length} item${its.length===1?'':'s'}${col?' · folded':''}</small></div></div>
-      <div class="glane" data-drop="row" data-key="${r.k}" style="width:${W}px;height:${H}px">${tiles}</div></div>`;
+      <div class="glane" data-drop="row" data-key="${r.k}" style="width:${W};height:${H}px">${tiles}</div></div>`;
   }
-  view.innerHTML=`<div class="gwrap"><div class="ginner" style="width:calc(var(--labW) + ${W}px)">
-    <div class="ghead"><div class="gcorner">${({ch:'Channel',cp:'Campus',pr:'Project',mi:'Ministry',st:'Status'})[field]}</div><div class="gscale" style="width:${W}px">${sc}</div></div>
-    <div class="gbg" style="left:var(--labW);width:${W}px;top:41px">${bg}</div>
+  view.innerHTML=`<div class="gwrap" style="--dw:${dayW}px"><div class="ginner" style="width:calc(var(--labW) + var(--dw)*${ND})">
+    <div class="ghead"><div class="gcorner">${({ch:'Channel',cp:'Campus',pr:'Project',mi:'Ministry',st:'Status'})[field]}</div><div class="gscale" style="width:${W}">${sc}</div></div>
+    <div class="gbg" style="left:var(--labW);width:${W};top:41px">${bg}</div>
     ${body}</div></div>`;
   const g=view.querySelector('.gwrap');
   const cd=centerDay??(S.anchor+3),fx=focusPx??(g.clientWidth-labW())/2;
@@ -832,7 +835,7 @@ function act(b,e){
     case 'fold':S.fold=!S.fold;save();render();break;
     case 'rows':{const p=openPop(`<h5>Gantt rows by</h5>${pickBtns([{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'},{id:'st',n:'Status'}],S.rowsBy,'rows')}`,b);
       p.onclick=e=>{const x=e.target.closest('[data-v]');if(x){S.rowsBy=x.dataset.v;save();closePop();render()}};break}
-    case 'group':{const p=openPop(`<h5>Board columns by</h5>${pickBtns([{id:'st',n:'Status'},{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'}],S.groupBy,'grp')}`,b);
+    case 'group':{const p=openPop(`<h5>Board columns by</h5>${pickBtns([{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'}],S.groupBy,'grp')}`,b);
       p.onclick=e=>{const x=e.target.closest('[data-v]');if(x){S.groupBy=x.dataset.v;save();closePop();render()}};break}
     case 'more':openLayers(b);break;
     case 'clearf':for(const k in S.hide)S.hide[k]=[];S.q='';save();closePop();renderTop();render();break;
@@ -1015,7 +1018,13 @@ function setGW(w,focusClientX){
   if(g){const r=g.getBoundingClientRect();fx=(focusClientX!=null?focusClientX-r.left:(g.clientWidth+labW())/2)-labW();fd=gState.r0+(g.scrollLeft+fx)/gState.dayW}
   gwPending={w,fd,fx};
   if(!gwRAF)gwRAF=requestAnimationFrame(()=>{gwRAF=0;const q=gwPending;gwPending=null;if(!q)return;
-    S.zoom.gw=q.w;rGantt(q.fd,q.fx);syncZoomUI();clearTimeout(setGW.t);setGW.t=setTimeout(save,300)});
+    S.zoom.gw=q.w;
+    if(g&&g.isConnected&&q.fd!=null){ // live: change one CSS variable, keep the focus date under the finger
+      g.style.setProperty('--dw',q.w+'px');gState.dayW=q.w;g.scrollLeft=Math.max(0,(q.fd-gState.r0)*q.w-q.fx);
+    }else rGantt(q.fd,q.fx);
+    syncZoomUI();
+    clearTimeout(setGW.t);setGW.t=setTimeout(()=>{if(S.view==='gantt'&&!pz)rGantt();save()},220); // tidy labels/lanes once zooming stops
+  });
 }
 function syncZoomUI(){const z=zoomInfo(),zr=document.getElementById('zr'),zl=document.querySelector('.zlab');
   if(zr&&document.activeElement!==zr){zr.max=z.max;zr.value=z.val}if(zl)zl.textContent=z.lab}
@@ -1025,7 +1034,7 @@ function zoomBy(dir,focusClientX){
 }
 function animateGW(target,fcx){ // ease from current to target over ~180ms
   const from=S.zoom.gw,t0=performance.now();cancelAnimationFrame(animateGW.r);
-  const tick=t=>{const k=Math.min(1,(t-t0)/180),e=1-Math.pow(1-k,3);setGW(from*Math.pow(target/from,e),fcx);if(k<1)animateGW.r=requestAnimationFrame(tick)};
+  const tick=t=>{const k=Math.min(1,(t-t0)/240),e=1-Math.pow(1-k,3);setGW(from*Math.pow(target/from,e),fcx);if(k<1)animateGW.r=requestAnimationFrame(tick)};
   animateGW.r=requestAnimationFrame(tick);
 }
 // trackpad pinch / ctrl+wheel
@@ -1041,7 +1050,7 @@ view.addEventListener('touchstart',e=>{if(e.touches.length===2){if(P){clearTimeo
 view.addEventListener('touchmove',e=>{if(!pz||e.touches.length!==2)return;e.preventDefault();const k=tdist(e.touches)/pz.d0;
   if(S.view==='gantt')setGW(pz.w0*k,pz.mx);
   else{const st=Math.round(Math.log(k)/Math.log(1.45)),v=Math.max(0,Math.min(zoomInfo().max,pz.v0+st));if(v!==zoomInfo().val)setZoom(v)}},{passive:false});
-view.addEventListener('touchend',e=>{if(e.touches.length<2)pz=null});
+view.addEventListener('touchend',e=>{if(e.touches.length<2&&pz){pz=null;if(S.view==='gantt'){clearTimeout(setGW.t);setGW.t=setTimeout(()=>{rGantt();save()},120)}}});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
 load();renderTop();render();
