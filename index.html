@@ -48,6 +48,7 @@ body:not(.railx) .rail .logo span{display:none}
 .rail button.on::before{content:"";position:absolute;left:-6px;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--acc)}
 .rail button.soon{opacity:.45}
 .rail .sp{flex:1}
+.rail .upd{height:34px!important;font-size:15px}
 .rail .ver{color:#6b7480;font-size:10px;text-align:center;padding:4px 0 2px;white-space:nowrap}
 
 /* ---------- top bar ---------- */
@@ -235,6 +236,7 @@ body.adding .addhint{display:flex}
 /* ---------- phone ---------- */
 @media (max-width:760px){
   :root{--labW:92px;--topH:44px}
+  .rail .upd{display:none}
   body{grid-template-columns:1fr;grid-template-rows:auto 1fr calc(54px + env(safe-area-inset-bottom))}
   body.railx{--railW:58px}
   .rail{grid-row:3;grid-column:1;flex-direction:row;padding:3px 4px calc(3px + env(safe-area-inset-bottom));gap:0;justify-content:space-around}
@@ -276,7 +278,7 @@ body.adding .addhint{display:flex}
 
 <script>
 "use strict";
-const VERSION='v0.3';
+const VERSION='v0.4';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -486,7 +488,7 @@ function renderRail(){
     <button data-act="theme" title="Dark / light">${IC.moon}<span class="w">${S.dark?'Light':'Dark'}</span></button>
     <button data-act="settings" title="Settings">${IC.gear}<span class="w">More</span></button>
     <button class="rx" data-act="railx" title="Expand">${S.railx?'<span style="transform:scaleX(-1);display:flex">'+IC.expand+'</span>':IC.expand}<span class="w">${S.railx?'Collapse':'Expand'}</span></button>
-    <div class="ver">${VERSION}</div>`;
+    <div class="ver">${VERSION}</div><button class="upd" data-act="update" title="Check for update">↻<span class="w">Update</span></button>`;
 }
 function chip(dim,o){const off=S.hide[dim].includes(o.id);return `<button class="chip${off?' off':''}" data-f="${dim}" data-k="${o.id}" style="--c:${o.c}"><i></i>${o.s&&dim==='cp'?o.n:o.s||o.n}</button>`}
 function titleText(){
@@ -755,7 +757,7 @@ function openLayers(anchor){
 }
 function openSettings(anchor){
   const bin=items.filter(i=>i.del);
-  openPop(`<div style="width:300px"><h5>Cadence ${VERSION}</h5><div style="font-size:12px;color:var(--mut);line-height:1.5">UI mockup with sample data for Gateway Baptist. Changes save on this device only.</div>
+  openPop(`<div style="width:300px"><h5>Cadence ${VERSION}</h5><div class="pbtns" style="margin-bottom:6px"><button class="pbtn acc" data-act="update">↻ Check for update</button></div><div style="font-size:12px;color:var(--mut);line-height:1.5">UI mockup with sample data for Gateway Baptist. Changes save on this device only.</div>
     <h5>How to</h5><div style="font-size:12px;line-height:1.55">Tap a tile for details · Drag to move · Long-press or right-click for Copy, Copy to campuses, Delete · Drag a tile's right edge (Gantt) to resize · Add mode: tap a day or row, type, Enter, keep typing · Select mode for bulk move/copy/delete · Ctrl/⌘+Z undo · Weekly board: tap a day's number to mark it as a day off</div>
     <h5>Bin (${bin.length})</h5><div class="pbtns">${bin.slice(-8).map(i=>`<button class="pbtn" data-act="restore" data-id="${i.id}">↺ ${esc(i.t)}</button>`).join('')||'<span style="font-size:12px;color:var(--mut)">Nothing deleted. Deleted items are kept here.</span>'}</div>
     <h5>Data</h5><div class="pbtns"><button class="pbtn" data-act="reset">Reset sample data</button></div></div>`,anchor);
@@ -764,8 +766,21 @@ function openSettings(anchor){
 /* ================= actions ================= */
 const view=document.getElementById('view');
 let toastT;
-function toast(msg,canUndo){const t=document.getElementById('toast');t.firstChild.textContent=msg;t.lastChild.style.display=canUndo?'':'none';t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),3200)}
-document.getElementById('toast').lastChild.onclick=()=>{undo();document.getElementById('toast').classList.remove('show')};
+let toastFn=null;
+function toast(msg,canUndo,label,fn,ms){const t=document.getElementById('toast');t.firstChild.textContent=msg;
+  toastFn=fn||(canUndo?undo:null);t.lastChild.textContent=label||'Undo';t.lastChild.style.display=toastFn?'':'none';
+  t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||3200)}
+document.getElementById('toast').lastChild.onclick=()=>{const f=toastFn;document.getElementById('toast').classList.remove('show');if(f)f()};
+/* ---- updates: compare running VERSION with version.json on the server; data in localStorage is untouched ---- */
+async function latestVersion(){const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;return (await r.json()).version}
+async function applyUpdate(v){toast(`Updating to ${v}…`);try{await fetch('./?t='+Date.now(),{cache:'reload'});await fetch('index.html',{cache:'reload'})}catch(e){}
+  location.replace(location.pathname+'?v='+encodeURIComponent(v))}
+async function checkUpdate(quiet){
+  try{const v=await latestVersion();
+    if(v&&v!==VERSION){quiet?toast(`Update ${v} is ready`,false,'Update',()=>applyUpdate(v),10000):applyUpdate(v)}
+    else if(!quiet)toast(`You're up to date (${VERSION})`)}
+  catch(e){if(!quiet)toast("Couldn't check. Are you online?")}
+}
 function toggleF(dim,k){const a=S.hide[dim];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();renderTop();render()}
 function setZoom(v){const z=zoomInfo();v=Math.max(0,Math.min(z.max,v));
   if(S.view==='gantt'){const g=document.querySelector('.gwrap');const c=g?gState.r0+(g.scrollLeft+(g.clientWidth-labW())/2)/gState.dayW:null;S.zoom.gantt=v;save();renderTools();rGantt(c);return}
@@ -807,6 +822,7 @@ function act(b,e){
     case 'ready':snap();get(id).st='ready';save();closePop();render();break;
     case 'del':softDelete([id]);break;
     case 'restore':snap();get(id).del=false;save();closePop();render();toast('Restored',true);break;
+    case 'update':closePop();toast('Checking for update…');checkUpdate(false);break;
     case 'reset':localStorage.removeItem(LS);items=sample();hist=[];save();closePop();render();toast('Sample data reset');break;
     case 'openproj':{const pr=b.dataset.v;S.hide.pr=PR.map(p=>p.id).filter(p=>p!==pr);S.view='gantt';S.rowsBy='ch';save();closePop();renderTop();
       const its=items.filter(i=>i.pr===pr&&!i.del);render();rGantt(its.length?Math.min(...its.map(i=>i.s))+14:T0);toast(`Showing ${byId(PR,pr).n} only. Tap “Show all” to clear`);break}
@@ -973,6 +989,8 @@ addEventListener('resize',()=>{if(S.view==='gantt')rGantt()});
 view.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();setZoom(zoomInfo().val+(e.deltaY<0?1:-1))}},{passive:false});
 
 load();renderTop();render();
+setTimeout(()=>checkUpdate(true),1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate(true)});
 </script>
 </body>
 </html>
