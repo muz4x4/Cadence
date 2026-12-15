@@ -27,7 +27,7 @@ html.dark{
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
 body{font:13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);
-  display:grid;grid-template-columns:var(--railW) 1fr var(--toolW);grid-template-rows:var(--topH) 1fr;
+  display:grid;grid-template-columns:var(--railW) 1fr var(--toolW);grid-template-rows:auto 1fr;
   height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   -webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -51,8 +51,11 @@ body:not(.railx) .rail .logo span{display:none}
 .rail .ver{color:#6b7480;font-size:10px;text-align:center;padding:4px 0 2px;white-space:nowrap}
 
 /* ---------- top bar ---------- */
-.top{grid-column:2/4;grid-row:1;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;z-index:20}
-.top::-webkit-scrollbar{display:none}
+.top{grid-column:2/4;grid-row:1;display:flex;flex-direction:column;border-bottom:1px solid var(--line);background:var(--bg);z-index:20;min-width:0}
+.tline{display:flex;align-items:center;gap:6px;padding:0 8px;height:42px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0}
+.tline+.tline{height:38px;border-top:1px solid var(--line)}
+.tline::-webkit-scrollbar{display:none}
+.tline+.tline .grp:first-child{border-left:0;padding-left:0;margin-left:0}
 .search{display:flex;align-items:center;gap:6px;background:var(--bg2);border-radius:9px;padding:0 8px;height:32px;flex:none}
 .search input{border:0;background:none;outline:none;width:130px}
 .search svg{width:15px;height:15px;color:var(--mut)}
@@ -232,7 +235,7 @@ body.adding .addhint{display:flex}
 /* ---------- phone ---------- */
 @media (max-width:760px){
   :root{--labW:92px;--topH:44px}
-  body{grid-template-columns:1fr;grid-template-rows:var(--topH) 1fr calc(54px + env(safe-area-inset-bottom))}
+  body{grid-template-columns:1fr;grid-template-rows:auto 1fr calc(54px + env(safe-area-inset-bottom))}
   body.railx{--railW:58px}
   .rail{grid-row:3;grid-column:1;flex-direction:row;padding:3px 4px calc(3px + env(safe-area-inset-bottom));gap:0;justify-content:space-around}
   .rail .logo,.rail .sp,.rail .ver,.rail .soon,.rail .rx{display:none}
@@ -273,7 +276,7 @@ body.adding .addhint{display:flex}
 
 <script>
 "use strict";
-const VERSION='v0.2';
+const VERSION='v0.3';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -496,12 +499,12 @@ function titleText(){
 function renderTop(){
   const nHid=['mi','pr','ev','st'].reduce((s,k)=>s+S.hide[k].length,0);
   document.getElementById('top').innerHTML=
-   `<div class="ttl" id="ttl">${titleText()}</div>
+   `<div class="tline"><div class="ttl" id="ttl">${titleText()}</div>
     <label class="search">${IC.search}<input id="q" placeholder="Search" value="${esc(S.q)}" autocomplete="off"></label>
     <div class="grp"><b>Campus</b>${CP.map(o=>chip('cp',o)).join('')}</div>
-    <div class="grp"><b>Channel</b>${CH.map(o=>chip('ch',o)).join('')}</div>
     <div class="grp"><button class="chip${nHid?' hl':''}" data-act="more" style="--c:var(--acc)">${IC.filter.replace('<svg','<svg width="14" height="14"')} Layers${nHid?' · '+nHid+' off':''}</button>
-    ${Object.values(S.hide).some(a=>a.length)||S.q?'<button class="chip" data-act="clearf">Show all</button>':''}</div>`;
+    ${Object.values(S.hide).some(a=>a.length)||S.q?'<button class="chip" data-act="clearf">Show all</button>':''}</div></div>
+    <div class="tline"><div class="grp"><b>Channel</b>${CH.map(o=>chip('ch',o)).join('')}</div></div>`;
 }
 const CALZ=[[13,'Quarter'],[9,'2 months'],[5,'Month'],[2,'2 weeks'],[1,'Week']];
 const BOARDZ=[13,8,4,2,1];
