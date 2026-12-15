@@ -48,8 +48,26 @@ body:not(.railx) .rail .logo span{display:none}
 .rail button.on::before{content:"";position:absolute;left:-6px;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--acc)}
 .rail button.soon{opacity:.45}
 .rail .sp{flex:1}
-.rail .upd{height:34px!important;font-size:15px}
-.rail .ver{color:#6b7480;font-size:10px;text-align:center;padding:4px 0 2px;white-space:nowrap}
+.vfoot{margin-top:8px;padding:8px 4px 6px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;flex:none}
+.vfoot::before{content:"";position:absolute;left:6px;right:6px;top:-9px;height:1px;background:rgba(255,255,255,.12)}
+.vfoot .vrow{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#c3c9d1;white-space:nowrap}
+.vfoot .vdot{width:7px;height:7px;border-radius:50%;background:#6b7480}
+.vfoot.ok .vdot{background:#3fbf6f}
+.vfoot.new .vdot{background:var(--acc);box-shadow:0 0 0 3px rgba(239,106,60,.3)}
+.vfoot .upd{display:block!important;height:28px!important;width:100%;padding:0 6px!important;border-radius:14px!important;background:rgba(255,255,255,.12)!important;color:#fff!important;font-size:11px!important;font-weight:600}
+.vfoot.new .upd{background:var(--acc)!important}
+body:not(.railx) .rail .vfoot .lbl{display:none}
+body:not(.railx) .rail .vfoot .upd{font-size:15px!important}
+.pop .vfoot{background:var(--bg2);border-color:var(--line);flex-direction:row;justify-content:space-between;padding:8px 10px;margin:0 0 8px}
+.pop .vfoot::before{display:none}
+.pop .vfoot .vrow{color:var(--ink);font-size:12.5px}
+.pop .vfoot .upd{width:auto;background:var(--ink)!important;color:var(--bg)!important;padding:0 12px!important;height:30px!important}
+.pop .vfoot.new .upd{background:var(--acc)!important;color:#fff!important}
+.help{width:min(460px,calc(100vw - 24px));font-size:13px;line-height:1.55}
+.help h4{font-size:17px;margin:0 40px 6px 0}
+.help p{margin:0 0 8px;color:var(--ink)}
+.help ul{margin:0 0 8px 18px}
+.help .soon{color:var(--mut);font-size:12px;border-top:1px solid var(--line);padding-top:8px;margin-top:10px}
 
 /* ---------- top bar ---------- */
 .top{grid-column:2/4;grid-row:1;display:flex;flex-direction:column;border-bottom:1px solid var(--line);background:var(--bg);z-index:20;min-width:0}
@@ -246,7 +264,9 @@ body.adding .addhint{display:flex}
 .card2 input[type=date]{background:var(--bg2);border:0;border-radius:8px;height:32px;padding:0 8px}
 .card2 textarea{width:100%;min-height:60px;background:var(--bg2);border:0;border-radius:9px;padding:8px;outline:0;resize:vertical}
 .card2 .foot{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
-.card2 .x{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:8px;font-size:16px;color:var(--mut)}
+.pop .x{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:22px;font-size:20px;font-weight:700;color:var(--ink);background:var(--bg2);display:flex;align-items:center;justify-content:center;z-index:2}
+.pop .x:hover,.pop .x:active{background:var(--bg3)}
+.card2 .ttl{padding-right:50px}
 .addbox{position:fixed;z-index:120;display:flex;gap:4px;align-items:center;background:var(--bg);border:2px solid var(--acc);border-radius:10px;padding:3px;box-shadow:var(--shadow)}
 .addbox input{border:0;outline:0;background:none;width:200px;height:28px;padding:0 6px;font-size:14px}
 .addbox small{font-size:10px;color:var(--mut);padding-right:6px;white-space:nowrap}
@@ -264,11 +284,11 @@ body.adding .addhint{display:flex}
 /* ---------- phone ---------- */
 @media (max-width:760px){
   :root{--labW:92px;--topH:44px}
-  .rail .upd{display:none}
+  .rail .vfoot{display:none}
   body{grid-template-columns:1fr;grid-template-rows:auto 1fr calc(54px + env(safe-area-inset-bottom))}
   body.railx{--railW:58px}
   .rail{grid-row:3;grid-column:1;flex-direction:row;padding:3px 4px calc(3px + env(safe-area-inset-bottom));gap:0;justify-content:space-around}
-  .rail .logo,.rail .sp,.rail .ver,.rail .soon,.rail .rx{display:none}
+  .rail .logo,.rail .sp,.rail .soon,.rail .rx{display:none}
   .rail button{flex:1;flex-direction:column!important;height:48px!important;gap:1px!important;padding:0!important;justify-content:center}
   .rail button .w{font-size:9.5px!important}
   .rail button.on::before{left:30%;right:30%;top:-3px;bottom:auto;width:auto;height:3px}
@@ -309,7 +329,7 @@ body.adding .addhint{display:flex}
 
 <script>
 "use strict";
-const VERSION='v0.12';
+const VERSION='v0.13';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -323,6 +343,7 @@ const IC={
   inbox:I('<path d="M3 13h5l1 3h6l1-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/>'),
   moon:I('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
   gear:I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  help:I('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>'),
   expand:I('<path d="M9 6l6 6-6 6"/>'),
   search:I('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
   today:I('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>'),
@@ -510,6 +531,8 @@ function tileHTML(it,cls='',style=''){
 /* ================= rail / top / tools ================= */
 const VIEWS=[['week','Week',IC.week],['gantt','Gantt',IC.gantt],['cal','Calendar',IC.cal],['board','Board',IC.board]];
 const SOON=[['tasks','Tasks',IC.tasks],['slots','Slots',IC.slots],['inbox','Inbox',IC.inbox]];
+let updState='',updVer='';
+function vfootHTML(){return `<div class="vfoot ${updState}"><div class="vrow"><span class="vdot"></span>${VERSION}</div><button class="upd" data-act="update" title="${updState==='new'?'Install '+updVer:'Check for update'}">↻<span class="lbl"> ${updState==='new'?'Get '+updVer:'Update'}</span></button></div>`}
 function renderRail(){
   document.getElementById('rail').innerHTML=
    `<div class="logo"><img src="icon-192.png" alt=""><span>Cadence</span></div>`+
@@ -517,9 +540,10 @@ function renderRail(){
    SOON.map(([k,n,ic])=>`<button class="soon" data-soon="${n}" title="${n} (coming)">${ic}<span class="w">${n}</span></button>`).join('')+
    `<div class="sp"></div>
     <button data-act="theme" title="Dark / light">${IC.moon}<span class="w">${S.dark?'Light':'Dark'}</span></button>
+    <button data-act="help" title="Help">${IC.help}<span class="w">Help</span></button>
     <button data-act="settings" title="Settings">${IC.gear}<span class="w">More</span></button>
     <button class="rx" data-act="railx" title="Expand">${S.railx?'<span style="transform:scaleX(-1);display:flex">'+IC.expand+'</span>':IC.expand}<span class="w">${S.railx?'Collapse':'Expand'}</span></button>
-    <div class="ver">${VERSION}</div><button class="upd" data-act="update" title="Check for update">↻<span class="w">Update</span></button>`;
+    ${vfootHTML()}`;
 }
 function chip(dim,o){const off=S.hide[dim].includes(o.id);return `<button class="chip${off?' off':''}" data-f="${dim}" data-k="${o.id}" style="--c:${o.c}"><i></i>${o.s&&dim==='cp'?o.n:o.s||o.n}</button>`}
 function titleText(){
@@ -838,10 +862,28 @@ function openLayers(anchor){
     <div class="foot" style="display:flex;gap:6px;margin-top:12px"><button class="pbtn" data-act="clearf">Show everything</button><button class="pbtn acc" data-act="close">Done</button></div></div>`,anchor);
   p.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;toggleF(b.dataset.f,b.dataset.k);b.classList.toggle('on')});
 }
+function openHelp(){
+  openPop(`<button class="x" data-act="close" aria-label="Close">✕</button><div class="help">
+    <h4>Cadence help</h4>
+    <p>Cadence plans and schedules your church communications across every campus: events, touchpoints on each channel, projects and daily tasks. It plans only. It doesn't publish posts or store images.</p>
+    <p><b>Getting around</b></p>
+    <ul><li>Views are on the left. The app opens on this week.</li>
+    <li>Filters across the top show or hide campuses, channels and other layers.</li>
+    <li>Tools on the right move through time, zoom, and add items. On a phone, tap the round tools button.</li></ul>
+    <p><b>Basic touches</b></p>
+    <ul><li>Tap an item to see and edit its details.</li>
+    <li>Drag an item to move it.</li>
+    <li>Long-press (or right-click) an item for more options.</li></ul>
+    <p><b>Your data</b></p>
+    <p>Everything is saved on this device only. Nothing is sent anywhere. Deleted items go to the Bin under More, so nothing is lost.</p>
+    <p><b>Updates</b></p>
+    <p>Tap <b>↻ Update</b> at the bottom of the left menu (or in More on a phone) to get the newest version. Your data is kept.</p>
+    <div class="soon">This is an early version. Full help is coming.</div></div>`,null);
+  popEl.style.left=Math.max(8,(innerWidth-popEl.offsetWidth)/2)+'px';popEl.style.top=Math.max(8,(innerHeight-popEl.offsetHeight)/2)+'px';
+}
 function openSettings(anchor){
   const bin=items.filter(i=>i.del);
-  openPop(`<div style="width:300px"><h5>Cadence ${VERSION}</h5><div class="pbtns" style="margin-bottom:6px"><button class="pbtn acc" data-act="update">↻ Check for update</button></div><div style="font-size:12px;color:var(--mut);line-height:1.5">UI mockup with sample data for Gateway Baptist. Changes save on this device only.</div>
-    <h5>How to</h5><div style="font-size:12px;line-height:1.55">Tap a tile for details · Drag to move · Long-press or right-click for Copy, Copy to campuses, Delete · Drag a tile's right edge (Gantt) to resize · Add mode: tap a day or row, type, Enter, keep typing · Select mode for bulk move/copy/delete · Ctrl/⌘+Z undo · Weekly board: tap a day's number to mark it as a day off</div>
+  openPop(`<div style="width:300px">${vfootHTML()}<div class="pbtns" style="margin-bottom:4px"><button class="pbtn" data-act="help">? Help</button></div>
     <h5>Bin (${bin.length})</h5><div class="pbtns">${bin.slice(-8).map(i=>`<button class="pbtn" data-act="restore" data-id="${i.id}">↺ ${esc(i.t)}</button>`).join('')||'<span style="font-size:12px;color:var(--mut)">Nothing deleted. Deleted items are kept here.</span>'}</div>
     <h5>Data</h5><div class="pbtns"><button class="pbtn" data-act="reset">Reset sample data</button></div></div>`,anchor);
 }
@@ -860,8 +902,8 @@ async function applyUpdate(v){toast(`Updating to ${v}…`);try{await fetch('./?t
   location.replace(location.pathname+'?v='+encodeURIComponent(v))}
 async function checkUpdate(quiet){
   try{const v=await latestVersion();
-    if(v&&v!==VERSION){quiet?toast(`Update ${v} is ready`,false,'Update',()=>applyUpdate(v),10000):applyUpdate(v)}
-    else if(!quiet)toast(`You're up to date (${VERSION})`)}
+    if(v&&v!==VERSION){updState='new';updVer=v;renderRail();quiet?toast(`Update ${v} is ready`,false,'Update',()=>applyUpdate(v),10000):applyUpdate(v)}
+    else{updState='ok';renderRail();if(!quiet)toast(`You're up to date (${VERSION})`)}}
   catch(e){if(!quiet)toast("Couldn't check. Are you online?")}
 }
 function toggleF(dim,k){const a=S.hide[dim];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();renderTop();render()}
@@ -930,6 +972,7 @@ function act(b,e){
     case 'theme':S.dark=!S.dark;save();render();break;
     case 'railx':S.railx=!S.railx;save();render();if(S.view==='gantt')rGantt();break;
     case 'settings':openSettings(b);break;
+    case 'help':openHelp();break;
     case 'today':{const back=S.anchor>T0?-1:1;S.anchor=T0;if(S.view==='gantt'){const g=document.querySelector('.gwrap');g.scrollTo({left:Math.max(0,(T0+3-gState.r0)*gState.dayW-(g.clientWidth-labW())/2),behavior:'smooth'})}else if(S.view==='cal'){calScrollToDay(T0-7,true)}else{morph('slide',back,render)}break}
     case 'prev':step(-1);break;
     case 'next':step(1);break;
