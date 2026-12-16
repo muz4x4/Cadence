@@ -76,7 +76,8 @@ body:not(.railx) .rail .vfoot .upd{font-size:15px!important}
 .help{width:min(460px,calc(100vw - 24px));font-size:13px;line-height:1.55}
 .help h4{font-size:17px;margin:0 40px 6px 0}
 .help p{margin:0 0 8px;color:var(--ink)}
-.help ul{margin:0 0 8px 18px}
+.help ul,.help ol{margin:0 0 8px 18px}
+.help li{margin-bottom:4px}
 .help .soon{color:var(--mut);font-size:12px;border-top:1px solid var(--line);padding-top:8px;margin-top:10px}
 
 /* ---------- top bar ---------- */
@@ -307,6 +308,22 @@ body.railx .rail .bdg{top:14px;right:10px}
 .swb.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
 .pbtn.off{opacity:.5}
 
+/* ---------- sync ---------- */
+.syl{display:flex!important;align-items:center;gap:5px;height:26px!important;width:100%;padding:0 6px!important;border-radius:13px!important;background:rgba(255,255,255,.06)!important;color:#c3c9d1!important;font-size:10.5px!important;justify-content:center}
+.syl .sdot{width:7px;height:7px;border-radius:50%;background:#3fbf6f;flex:none}
+.syl.syncing .sdot{background:#e0952a}.syl.signin .sdot,.syl.error .sdot{background:#ef6a3c}.syl.offline .sdot{background:#6b7480}
+.syl b,.syfile .rl,.syfile .dm{font-size:9px;padding:1px 4px;border-radius:4px;color:#fff}
+.syl b.rl,.syfile .rl{background:#d03b3b}.syl b.dm,.syfile .dm{background:#2f6db5}
+body:not(.railx) .rail .syl .lbl{display:none}
+.pop .vfoot .syl{width:auto;background:var(--bg)!important;color:var(--ink)!important}
+.syfile{background:var(--bg2);border-radius:10px;padding:10px;margin-bottom:8px}
+.syfile small{display:block;color:var(--mut);font-size:11px;margin-top:3px}
+.sych{display:flex;flex-direction:column;gap:5px;background:var(--bg2);border-radius:10px;padding:10px;margin-top:8px;font-size:12.5px}
+.sych span{color:var(--mut);font-size:11.5px}
+.sycfg{margin-top:12px;font-size:12px}.sycfg summary{cursor:pointer;color:var(--mut)}
+.sycfg label{display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:11px;color:var(--mut)}
+.sycfg input{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:12px;color:var(--ink)}
+
 /* ---------- lists editor ---------- */
 .listpop{width:min(620px,calc(100vw - 16px));max-height:calc(100vh - 24px);display:flex;flex-direction:column}
 .lists{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
@@ -453,7 +470,7 @@ body.railx .rail .bdg{top:14px;right:10px}
 
 <script>
 "use strict";
-const VERSION='v0.17';
+const VERSION='v0.18';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -596,7 +613,7 @@ function evSetDate(ev,cp,day){ // set, move or clear one campus's date for an ev
     for(const x of items)if(!x.del&&x.ev===ev.id&&x.cp===cp&&!(x.chg||[]).includes('date')){x.s+=ds;x.e+=ds;n++}return n}
   ev.d[cp]=day;
   if(!items.some(x=>!x.del&&x.ev===ev.id&&x.cp===cp&&x.type==='event'))
-    items.push({id:'i'+(uid++),type:'event',ch:'event',cp,ev:ev.id,t:ev.s||ev.n,s:day,e:day+(ev.len||1)-1,mi:ev.mi||'gen',pr:ev.pr||'',cat:ev.cat||'',sc:'',chg:[],asset:false,notes:'',del:false,st:autoSt(day),grp:'e-'+ev.id});
+    items.push({id:nid(),type:'event',ch:'event',cp,ev:ev.id,t:ev.s||ev.n,s:day,e:day+(ev.len||1)-1,mi:ev.mi||'gen',pr:ev.pr||'',cat:ev.cat||'',sc:'',chg:[],asset:false,notes:'',del:false,st:autoSt(day),grp:'e-'+ev.id});
   return 0;
 }
 function shiftEvent(it,ds){ // a campus's event date moved: its touchpoints that follow the plan move with it
@@ -621,6 +638,8 @@ function relink(it){ // put a changed copy back on the plan
 
 /* ================= sample data ================= */
 let uid=1;
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const nid=()=>'i'+rid();  // unique across devices, so two devices never make the same id
 function autoSt(n){return n<T0?'done':n<=T0+6?'ready':n<=T0+20?'prep':'idea'}
 function sample(){
   const out=[];uid=1;
@@ -709,6 +728,18 @@ function sample(){
 /* ================= state ================= */
 const LS='cadence.v02';
 let items, hist=[];
+// sync metadata kept with the data: epoch changes when the whole data set is replaced (reset, clear, restore)
+const DM={epoch:null,listsMt:0};
+const newEpoch=()=>{DM.epoch={id:rid(),t:Date.now()}};
+// stamp items with a modified time (mt) when they change, so sync can tell which edit is newest
+const seen=new Map();
+const listKey=()=>JSON.stringify([LISTS(),PR,S.chOff]);
+function itemKey(i){const{mt,...r}=i;return JSON.stringify(r)}
+function seedSeen(){seen.clear();for(const i of items){if(!i.mt)i.mt=1;seen.set(i.id,itemKey(i))}seen.set('#lists',listKey())}
+function stamp(){const now=Date.now();let ch=false;
+  for(const i of items){const j=itemKey(i);if(seen.get(i.id)!==j){i.mt=now;seen.set(i.id,j);ch=true}}
+  const lj=listKey();if(lj!==seen.get('#lists')){DM.listsMt=now;seen.set('#lists',lj);ch=true}
+  return ch}
 const ZDEF={week:3,gw:36,cw:5,board:3,tasks:0,slots:2};
 const S={view:'week',anchor:T0,zoom:{...ZDEF},colorBy:'ch',rowsBy:'ch',groupBy:'ch',fold:true,add:false,selMode:false,
   hide:{cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},q:'',dark:false,railx:false,off:[],coll:[],backups:false,lastFile:0,chOff:[],slot:{ch:'ann',cp:'mac',n:{}},inbd:false};
@@ -723,18 +754,23 @@ function adopt(d){ // take a saved data object (any schema) into the app; return
   if(v<3){items.forEach(tidy);linkGroups(items)}
   items.forEach(i=>{if(!i.chg)i.chg=[];if(i.cat==null)i.cat='';if(i.sc==null)i.sc=''});
   deriveProj();uid=1+Math.max(0,...items.map(i=>+String(i.id).slice(1)||0));
+  DM.epoch=d.epoch||DM.epoch||{id:rid(),t:0};DM.listsMt=d.listsMt||0;if(Array.isArray(d.chOff))S.chOff=d.chOff;
+  seedSeen();
   return v<SCHEMA;
 }
 function load(){
   try{const raw=localStorage.getItem(LS),d=JSON.parse(raw||'null');
     if(d&&d.items){const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.groupBy==='st')S.groupBy='ch';S.zoom=Object.assign({...ZDEF},S.zoom);
       S.hide=Object.assign({cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},S.hide);S.add=false;S.selMode=false;S.anchor=T0;S.inbd=false;
+      if(d.dm){DM.epoch=d.dm.epoch;DM.listsMt=d.dm.listsMt||0}
       if(adopt(d)){upgraded=true;bkMake('pre-upgrade',raw).catch(()=>{})}
       return}}catch(e){console.warn(e)}
-  items=sample();deriveProj();
+  items=sample();deriveProj();newEpoch();seedSeen();
 }
 function setPR(list){PR.splice(0,PR.length,...list.filter(p=>p.id));PR.push({id:'',n:'No project',c:'#9aa3ae'})}
-function save(){try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,lastFile:S.lastFile}}))}catch(e){}}
+function save(nostamp){
+  if(!nostamp&&stamp())syncSoon();
+  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,lastFile:S.lastFile}}))}catch(e){}}
 function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV}));if(hist.length>40)hist.shift()}
 function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);save();closePop();render();toast('Undone')}
 const isP=id=>typeof id==='string'&&id.startsWith('P:');
@@ -769,7 +805,7 @@ function tileHTML(it,cls='',style=''){
 const VIEWS=[['week','Week',IC.week],['gantt','Gantt',IC.gantt],['cal','Calendar',IC.cal],['board','Board',IC.board],['tasks','Tasks',IC.tasks],['slots','Slots',IC.slots],['inbox','Inbox',IC.inbox]];
 const inboxN=()=>items.filter(i=>i.inbox&&!i.del).length;
 let updState='',updVer='';
-function vfootHTML(){return `<div class="vfoot ${updState}"><div class="vrow"><span class="vdot"></span>${VERSION}</div><button class="upd" data-act="update" title="${updState==='new'?'Install '+updVer:'Check for update'}">↻<span class="lbl"> ${updState==='new'?'Get '+updVer:'Update'}</span></button></div>`}
+function vfootHTML(){return `<div class="vfoot ${updState}">${syncLineHTML()}<div class="vrow"><span class="vdot"></span>${VERSION}</div><button class="upd" data-act="update" title="${updState==='new'?'Install '+updVer:'Check for update'}">↻<span class="lbl"> ${updState==='new'?'Get '+updVer:'Update'}</span></button></div>`}
 function renderRail(){
   document.getElementById('rail').innerHTML=
    `<div class="logo"><img src="icon-192.png" alt=""><span>Cadence</span></div>`+
@@ -1237,7 +1273,7 @@ function openCopyTo(id,anchor){
     if(b.dataset.all){p.querySelectorAll('[data-c]').forEach(x=>{if(x.dataset.c!=='all'){picked.add(x.dataset.c);x.classList.add('on')}})}
     if(b.id==='ctgo'){if(!picked.size)return;snap();if(!it.grp)it.grp='g'+Date.now().toString(36);
       for(const c of picked){let delta=0;if(ev&&ev.d[c]&&ev.d[it.cp])delta=ev.d[c]-ev.d[it.cp];
-        items.push({...it,id:'i'+(uid++),cp:c,s:it.s+delta,e:it.e+delta,st:it.st==='done'?'prep':it.st,chg:[],sc:it.ch==='fb'?'fb-'+c:it.sc});}
+        items.push({...it,id:nid(),cp:c,s:it.s+delta,e:it.e+delta,st:it.st==='done'?'prep':it.st,chg:[],sc:it.ch==='fb'?'fb-'+c:it.sc});}
       save();closePop();render();toast(`Copied to ${picked.size} campus${picked.size>1?'es':''}`,true);}
   });
 }
@@ -1249,29 +1285,26 @@ function openLayers(anchor){
 }
 function openHelp(){
   openPop(`<button class="x" data-act="close" aria-label="Close">✕</button><div class="help">
-    <h4>Cadence help</h4>
-    <p>Cadence plans and schedules your church communications across every campus: events, touchpoints on each channel, projects and daily tasks. It plans only. It doesn't publish posts or store images.</p>
-    <p><b>Getting around</b></p>
-    <ul><li>Views are on the left. The app opens on this week.</li>
-    <li>Filters across the top show or hide campuses, channels and other layers.</li>
-    <li>Tools on the right move through time, zoom, and add items. On a phone, tap the round tools button.</li></ul>
-    <p><b>Basic touches</b></p>
-    <ul><li>Tap an item to see and edit its details.</li>
-    <li>Drag an item to move it.</li>
-    <li>Long-press (or right-click) an item for more options.</li>
-    <li>Pinch to zoom works on touch screens and trackpads. You can also use the zoom slider or + and −.</li></ul>
-    <p><b>Other views</b></p>
-    <ul><li><b>Tasks</b> shows your workload Mon–Fri. <b>Flatten</b> spreads tasks evenly from today on.</li>
-    <li><b>Slots</b> shows the weekly slots in announcements, emails and the bulletin, so you can see the gaps.</li>
-    <li><b>Inbox</b> holds ideas with no date. Open the Inbox panel on another view and drag an item onto a day.</li></ul>
-    <p><b>Lists</b></p>
-    <p>Campuses, channels (and their pages), ministries, categories, events and projects are edited in More → Edit lists. Hiding never deletes anything.</p>
-    <p><b>Your data</b></p>
-    <p>Everything is saved on this device only. Nothing is sent anywhere. Deleted items go to the Bin under More, so nothing is lost.</p>
-    <p><b>Updates</b></p>
-    <p>Tap <b>↻ Update</b> at the bottom of the left menu (or in More on a phone) to get the newest version. Your data is kept.</p>
-    <div class="soon">This is an early version. Full help is coming.</div></div>`,null);
-  popEl.style.left=Math.max(8,(innerWidth-popEl.offsetWidth)/2)+'px';popEl.style.top=Math.max(8,(innerHeight-popEl.offsetHeight)/2)+'px';
+    <h4>Getting started</h4>
+    <p>Cadence is your planning board for comms across every campus. It plans only. It doesn't post anything.</p>
+    <ol>
+    <li><b>Connect Google Drive</b> (once per device): More → Sync → Connect. Your plan is then saved to Drive and the same on your iPad, phone and laptop.</li>
+    <li><b>Add things fast.</b> Tap <b>+ Add</b>, tap a day or a row, type a name, press Enter. Keep typing to add more. Tap Add again to stop.</li>
+    <li><b>Park ideas</b> in the <b>Inbox</b> when they have no date yet. Later, open the Inbox panel and drag an idea onto a day.</li>
+    <li><b>Plan once for all campuses.</b> On an item, tap <b>Copy to campuses</b>. The copies stay linked: change one and they all change. Tap <b>Only &lt;campus&gt;</b> first to change just one.</li>
+    <li><b>Move and change.</b> Drag to move. Tap for details. Long-press for more. Pinch to zoom on a touch screen or trackpad.</li>
+    <li><b>Set up your lists</b> in More → Edit lists: campuses, channels and their pages, ministries, categories, events (a date for each campus) and projects.</li>
+    </ol>
+    <p><b>The views</b> (left side)</p>
+    <ul><li><b>Week</b>: this week at a glance. <b>Gantt</b>: everything on a timeline, rows by channel, campus or project.</li>
+    <li><b>Calendar</b>: scroll through months. <b>Board</b>: grouped by channel (or campus, project…).</li>
+    <li><b>Tasks</b>: your Mon–Fri workload. <b>Flatten</b> spreads it out. Tap a day number to mark a day off.</li>
+    <li><b>Slots</b>: Sunday announcements, emails and the bulletin, week by week, showing the gaps.</li></ul>
+    <p><b>Safety</b></p>
+    <ul><li>Nothing is ever really deleted. Deleted items go to the Bin in More, and Undo is in every message.</li>
+    <li>Turn on <b>Automatic backups</b> in More. They're kept on this device as well as in Drive.</li>
+    <li>Tap <b>↻ Update</b> at the bottom of the menu (in More on a phone) to get the newest version. Your data is kept.</li></ul></div>`,null);
+  centrePop();
 }
 /* ================= backups: compressed snapshots in IndexedDB on this device ================= */
 const BK={db:null,KEEP_DAILY:7,KEEP_WEEK_DAYS:91,KEEP_PRE:5,KEEP_MANUAL:10};
@@ -1312,13 +1345,13 @@ function bkSaveFile(){bkDownload(JSON.stringify({app:'Cadence',version:VERSION,s
 async function bkRestoreData(json,label){
   const d=JSON.parse(json);if(!d||!Array.isArray(d.items))throw new Error('Not a Cadence backup');
   try{await bkMake('pre-restore')}catch(e){}
-  snap();adopt(d);save();closePop();renderTop();render();
-  toast(`Restored ${label}`,true);
+  snap();adopt(d);newEpoch();save();closePop();renderTop();render();
+  toast(`Restored ${label}${SY.fileId?'. The Drive file will be replaced on the next sync':''}`,true);
 }
 async function bkRestore(id){const r=(await bkList()).find(x=>x.id===id);if(!r)return;try{openPreview(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){toast("Couldn't read that backup")}}
 function bkRestoreFile(){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
   inp.onchange=async()=>{const f=inp.files[0];if(!f)return;openPreview(await f.text(),'file '+f.name)};inp.click()}
-function openPreview(json,label){ // look before loading: summary of a backup, then Load or Cancel
+function openPreview(json,label,onLoad){ // look before loading: summary of a backup, then Load or Cancel
   let d;try{d=JSON.parse(json)}catch(e){d=null}
   if(!d||!Array.isArray(d.items))return toast("That isn't a Cadence backup");
   const live=d.items.filter(i=>!i.del),dated=live.filter(i=>!i.inbox&&i.s!=null);
@@ -1333,13 +1366,14 @@ function openPreview(json,label){ // look before loading: summary of a backup, t
       <div class="pvs"><b>Campuses</b> ${cnt(live,'cp',cpL)||'—'}</div>
       <div class="pvs"><b>Channels</b> ${cnt(live,'ch',chL)||'—'}</div>
       <div class="pvs">${d.version?'Made by '+esc(d.version):''}${d.saved?' · saved '+bkWhen(Date.parse(d.saved)):''}</div></div>
-    <div class="bknote">Your current data (${items.filter(i=>!i.del).length} items) is backed up first, so you can switch back.</div>
+    <div class="bknote">Your current data (${items.filter(i=>!i.del).length} items) is backed up first, so you can switch back.${SY.fileId?` <b style="color:#d03b3b">This device syncs to “${esc(SY.name||'Drive')}”${SY.label?' ('+SY.label+')':''}, so the Drive file will be replaced too.</b>`:''}</div>
     <div class="foot" style="display:flex;gap:6px;margin-top:10px;justify-content:flex-end"><button class="pbtn" data-act="close">Cancel</button><button class="pbtn acc" id="pvgo">Load this backup</button></div></div>`,null);
   centrePop();
-  p.querySelector('#pvgo').onclick=()=>bkRestoreData(json,label).catch(()=>toast("Couldn't load that backup"));
+  p.querySelector('#pvgo').onclick=onLoad||(()=>bkRestoreData(json,label).catch(()=>toast("Couldn't load that backup")));
 }
 function openReset(kind){
   const clear=kind==='clear';
+  if(SY.fileId&&SY.label==='REAL'){openPop(`<div style="width:min(340px,calc(100vw - 40px))"><h4 style="margin:0 0 8px">Blocked on the REAL file</h4><p class="bknote" style="color:var(--ink);font-size:12.5px">This device is synced to “${esc(SY.name||'Cadence data')}”, which is marked REAL. To ${clear?'clear':'reload sample'} data here, first disconnect this device in More → Sync, or connect it to a Demo file.</p><div class="foot" style="display:flex;justify-content:flex-end;margin-top:10px"><button class="pbtn acc" data-act="sync">Open Sync</button></div></div>`,null);centrePop();return}
   const p=openPop(`<div style="width:min(360px,calc(100vw - 40px))"><h4 style="margin:0 0 8px">${clear?'Clear all data':'Reload sample data'}</h4>
     <p class="bknote" style="color:var(--ink);font-size:12.5px">${clear?'Removes every item, event and project so you can start fresh. Campuses, channels, ministries and categories are kept.':'Replaces everything with the Gateway sample data and the original lists.'}</p>
     <p class="bknote">A backup of your current data is saved first. Restore it from More if you change your mind.</p>
@@ -1349,9 +1383,202 @@ function openReset(kind){
   inp.addEventListener('input',()=>{const ok=inp.value.trim().toUpperCase()==='RESET';go.disabled=!ok;go.style.opacity=ok?1:.4});
   go.onclick=()=>{if(go.disabled)return;go.disabled=true;
     bkMake('pre-reset').catch(()=>{}).then(()=>{
-      if(clear){items=[];setPR([]);setList(EV,[]);uid=1}else{resetLists();items=sample();deriveProj()}
+      if(clear){items=[];setPR([]);setList(EV,[]);uid=1}else{resetLists();items=sample();deriveProj()}newEpoch();
       hist=[];sel.clear();save();closePop();renderTop();render();
       toast(clear?'All data cleared. A backup was saved first.':'Sample data reloaded. A backup was saved first.')})};
+}
+
+/* ================= Google Drive sync ================= */
+// Sign-in is a full-page redirect (pop-ups are unreliable in iPhone/iPad home-screen apps).
+// Google gives a browser-only app a 1-hour token and no long-term key, so when it runs out the app quietly re-checks with Google.
+const GDEF={clientId:'495119962134-6qgv0cf8enbe328b5552ui2o83cg9u0d.apps.googleusercontent.com',apiKey:'AIzaSyC3GsyFUC_2hXXaIynNpGj7LHZ1iNOd_Sw',appId:'495119962134'};
+const SYK='cadence.sync';
+const SY=Object.assign({fileId:'',name:'',label:'',owner:'',token:'',exp:0,last:0,ver:'',email:'',silentAt:0,state:'',msg:'',dirty:false,cfg:{}},JSON.parse(localStorage.getItem(SYK)||'{}'));
+SY.state='';SY.msg='';
+const gcfg=()=>({...GDEF,...Object.fromEntries(Object.entries(SY.cfg||{}).filter(([,v])=>v))});
+function sySave(){const{state,msg,...k}=SY;try{localStorage.setItem(SYK,JSON.stringify(k))}catch(e){}}
+const tokenOk=()=>SY.token&&Date.now()<SY.exp-60e3;
+const redirectUri=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+function syncLineHTML(){
+  if(!SY.fileId)return '';
+  const st=SY.state||(tokenOk()?'ok':'signin');
+  const t={ok:'Synced'+(SY.last?' '+ago(SY.last):''),syncing:'Syncing…',signin:'Sign in to sync',offline:'Offline',error:'Sync problem'}[st]||'';
+  return `<button class="syl ${st}" data-act="sync" title="${esc(SY.name)}${SY.label?' ('+SY.label+')':''}: ${t}"><span class="sdot"></span><span class="lbl">${t}</span>${SY.label==='REAL'?'<b class="rl">REAL</b>':SY.label==='Demo'?'<b class="dm">DEMO</b>':''}</button>`;
+}
+const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?'just now':m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'};
+function setSync(st,msg){SY.state=st;SY.msg=msg||'';renderRail();const el=document.getElementById('sypanel');if(el)el.innerHTML=syncPanelHTML()}
+function signIn(next,silent){
+  save();const st=rid();sessionStorage.setItem('cadence.oauth',JSON.stringify({st,next:next||'',silent:!!silent}));
+  if(silent){SY.silentAt=Date.now();sySave()}
+  const q=new URLSearchParams({client_id:gcfg().clientId,redirect_uri:redirectUri(),response_type:'token',scope:'https://www.googleapis.com/auth/drive.file',include_granted_scopes:'true',state:st,prompt:silent?'none':'select_account'});
+  if(SY.email&&silent)q.set('login_hint',SY.email);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+q);
+}
+function readRedirect(){ // runs at start-up: pick up the token Google sent back in the address
+  if(!location.hash.includes('state='))return null;
+  const h=new URLSearchParams(location.hash.slice(1));let pend={};try{pend=JSON.parse(sessionStorage.getItem('cadence.oauth')||'{}')}catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);sessionStorage.removeItem('cadence.oauth');
+  if(h.get('state')!==pend.st)return null;
+  if(h.get('access_token')){SY.token=h.get('access_token');SY.exp=Date.now()+(+h.get('expires_in')||3600)*1000;sySave();return {ok:true,next:pend.next}}
+  return {ok:false,silent:pend.silent,err:h.get('error')};
+}
+async function gapi_(method,url,body,type){
+  if(!tokenOk())throw Object.assign(new Error('signin'),{code:401});
+  let r;try{r=await fetch(url,{method,headers:{Authorization:'Bearer '+SY.token,...(type?{'Content-Type':type}:{})},body})}catch(e){throw Object.assign(new Error('offline'),{code:0})}
+  if(r.status===401){SY.token='';sySave();throw Object.assign(new Error('signin'),{code:401})}
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw Object.assign(new Error(m||'Drive error '+r.status),{code:r.status})}
+  return r;
+}
+const DAPI='https://www.googleapis.com/drive/v3/files',UAPI='https://www.googleapis.com/upload/drive/v3/files';
+const META='id,name,version,modifiedTime,owners(displayName,emailAddress),capabilities(canEdit)';
+function dataBlob(){return {app:'Cadence',schema:SCHEMA,version:VERSION,saved:new Date().toISOString(),label:SY.label||'',epoch:DM.epoch,listsMt:DM.listsMt,items,projects:PR,lists:LISTS(),chOff:S.chOff}}
+async function driveCreate(label){
+  const name='Cadence data'+(label==='REAL'?' – REAL':label==='Demo'?' – Demo':'');
+  SY.label=label;const bd='cadence'+rid();
+  const body=`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name,mimeType:'application/json',appProperties:{cadence:'1'}})}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(dataBlob())}\r\n--${bd}--`;
+  const r=await gapi_('POST',UAPI+'?uploadType=multipart&fields='+encodeURIComponent(META),body,'multipart/related; boundary='+bd);
+  const m=await r.json();useMeta(m);SY.last=Date.now();SY.dirty=false;sySave();return m;
+}
+function useMeta(m){SY.fileId=m.id;SY.name=m.name;SY.ver=String(m.version||'');SY.owner=m.owners&&m.owners[0]?(m.owners[0].displayName||m.owners[0].emailAddress):'';SY.canEdit=!m.capabilities||m.capabilities.canEdit!==false}
+async function driveList(){const q=encodeURIComponent("appProperties has { key='cadence' and value='1' } and trashed=false");
+  const r=await gapi_('GET',`${DAPI}?q=${q}&fields=files(${META})&orderBy=modifiedTime desc&pageSize=20`);return (await r.json()).files||[]}
+let syncP=null,syncT=0;
+function syncSoon(){if(!SY.fileId)return;SY.dirty=true;sySave();clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),5000)}
+function syncNow(manual){if(syncP)return syncP;syncP=doSync(manual).finally(()=>{syncP=null});return syncP}
+async function doSync(manual){
+  if(!SY.fileId)return;
+  if(!tokenOk()){setSync('signin');if(manual)signIn('resume');else maybeSilent();return}
+  if(!navigator.onLine){setSync('offline');return}
+  setSync('syncing');
+  try{
+    const m=await (await gapi_('GET',`${DAPI}/${SY.fileId}?fields=${encodeURIComponent(META)}`)).json();
+    let push=SY.dirty,remote=null;
+    if(String(m.version)!==SY.ver){remote=await (await gapi_('GET',`${DAPI}/${SY.fileId}?alt=media`)).json();
+      const res=mergeRemote(remote);push=push||res.push;
+      if(res.changed){seedSeen();save(true);renderTop();render();if(res.conflicts)toast(`${res.conflicts} item${res.conflicts>1?'s were':' was'} changed on two devices. The newest edit was kept; the other is in the Bin.`,false,null,null,8000)}}
+    SY.name=m.name;SY.owner=m.owners&&m.owners[0]?(m.owners[0].displayName||m.owners[0].emailAddress):SY.owner;SY.canEdit=!m.capabilities||m.capabilities.canEdit!==false;
+    if(remote&&remote.label!=null)SY.label=remote.label;
+    if(push&&SY.canEdit){const r=await gapi_('PATCH',`${UAPI}/${SY.fileId}?uploadType=media&fields=version`,JSON.stringify(dataBlob()),'application/json');SY.ver=String((await r.json()).version)}
+    else SY.ver=String(m.version);
+    SY.dirty=false;SY.last=Date.now();sySave();setSync('ok');
+  }catch(e){
+    if(e.code===401){setSync('signin');if(manual)signIn('resume');else maybeSilent()}
+    else if(e.code===0)setSync('offline');
+    else if(e.code===404)setSync('error','The Drive file was not found. It may have been deleted or unshared.');
+    else setSync('error',e.message);
+  }
+}
+function mergeRemote(rem){ // newest edit wins per item; a version that lost a real clash goes to the Bin
+  if(!rem||!Array.isArray(rem.items))return {};
+  const rE=rem.epoch||{id:'',t:0},lE=DM.epoch||{id:'',t:0};
+  if(rE.id!==lE.id){
+    if(rE.t>=lE.t){bkMake('pre-restore').catch(()=>{});adopt(rem);DM.epoch=rE;return {changed:true}}
+    return {push:true};
+  }
+  let push=false,changed=false,conflicts=0;const L=new Map(items.map(i=>[i.id,i])),out=[];
+  for(const r of rem.items){const l=L.get(r.id);
+    if(!l){out.push(r);changed=true;continue}
+    L.delete(r.id);const lm=l.mt||0,rm=r.mt||0;
+    if(lm===rm){out.push(l);continue}
+    const win=rm>lm?r:l,lose=win===r?l:r;
+    if(win===r)changed=true;else push=true;
+    if(lm>SY.last&&rm>SY.last&&itemKey(l)!==itemKey(r)&&!lose.del){
+      const c={...lose,id:nid(),del:true,t:lose.t+' (other device)',chg:[]};delete c.grp;out.push(c);conflicts++;push=true;changed=true}
+    out.push(win);
+  }
+  for(const l of L.values()){out.push(l);push=true}
+  if(changed)items=out;
+  if((rem.listsMt||0)>(DM.listsMt||0)){const def=JSON.parse(DEFL),ls=rem.lists||{};for(const k in def)if(Array.isArray(ls[k]))setList(LISTS()[k],ls[k]);
+    if(Array.isArray(rem.projects))setPR(rem.projects);if(Array.isArray(rem.chOff))S.chOff=rem.chOff;DM.listsMt=rem.listsMt;changed=true}
+  else if((rem.listsMt||0)<(DM.listsMt||0))push=true;
+  return {push,changed,conflicts};
+}
+function maybeSilent(){ // quietly renew the 1-hour pass, at most every 10 minutes, only when the app is in front
+  if(document.hidden||!SY.fileId||Date.now()-SY.silentAt<10*60e3||P||popEl||document.getElementById('addbox'))return;
+  signIn('resume',true);
+}
+// ---- Picker: open a file someone shared, or one made on another device ----
+let pickerReady=null;
+function loadPicker(){return pickerReady||(pickerReady=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://apis.google.com/js/api.js';
+  s.onload=()=>gapi.load('picker',{callback:res,onerror:rej});s.onerror=()=>{pickerReady=null;rej()};document.head.appendChild(s)}))}
+async function openPicker(){
+  if(!tokenOk())return signIn('pick');
+  try{await loadPicker()}catch(e){return toast("Couldn't load Google's file picker. Are you online?")}
+  closePop();const g=google.picker,c=gcfg();
+  const mine=new g.DocsView(g.ViewId.DOCS).setMimeTypes('application/json').setIncludeFolders(false).setOwnedByMe(true);
+  const shared=new g.DocsView(g.ViewId.DOCS).setMimeTypes('application/json').setIncludeFolders(false).setOwnedByMe(false);
+  new g.PickerBuilder().addView(mine).addView(shared).setOAuthToken(SY.token).setDeveloperKey(c.apiKey).setAppId(c.appId).setTitle('Choose your Cadence data file')
+    .setCallback(d=>{if(d.action===g.Action.PICKED&&d.docs&&d.docs[0])joinFile(d.docs[0].id)}).build().setVisible(true);
+}
+async function joinFile(id){
+  setSync('syncing');
+  try{const m=await (await gapi_('GET',`${DAPI}/${id}?fields=${encodeURIComponent(META)}`)).json();
+    const rem=await (await gapi_('GET',`${DAPI}/${id}?alt=media`)).json();
+    if(!rem||rem.app!=='Cadence'||!Array.isArray(rem.items)){setSync('');return toast("That file isn't Cadence data")}
+    SY.state='';openPreview(JSON.stringify(rem),`“${m.name}” from Drive`,async()=>{
+      try{await bkMake('pre-restore')}catch(e){}
+      snap();adopt(rem);save(true);useMeta(m);SY.label=rem.label||'';SY.last=Date.now();SY.dirty=false;sySave();
+      closePop();renderTop();render();setSync('ok');toast(`This device now syncs with “${m.name}”`,true)});
+  }catch(e){setSync(e.code===401?'signin':'error',e.message);toast("Couldn't open that file: "+e.message)}
+}
+function syncPanelHTML(){
+  const c=gcfg(),signed=tokenOk();
+  let h='';
+  if(SY.fileId){
+    const st=SY.state||(signed?'ok':'signin');
+    h+=`<div class="syfile"><div><b>${esc(SY.name||'Cadence data')}</b>${SY.label==='REAL'?' <span class="rl">REAL</span>':SY.label==='Demo'?' <span class="dm">DEMO</span>':''}
+      <small>${SY.owner?'Owner: '+esc(SY.owner)+' · ':''}${SY.canEdit===false?'View only · ':''}${st==='ok'?'Synced '+(SY.last?ago(SY.last):''):st==='syncing'?'Syncing…':st==='signin'?'Sign-in needed':st==='offline'?'Offline. Changes are kept and sync later.':'Problem: '+esc(SY.msg)}</small></div></div>
+      <div class="pbtns"><button class="pbtn acc" data-sy="now">${signed?'Sync now':'Sign in and sync'}</button>
+      <button class="pbtn" data-sy="label">Mark as ${SY.label==='REAL'?'Demo':'REAL'}</button>
+      <button class="pbtn" data-sy="switch">Switch file</button><button class="pbtn red" data-sy="disc">Disconnect this device</button></div>
+      <div class="bknote">Syncs when the app opens, when you come back to it, and a few seconds after each change. If two devices change the same item, the newest edit wins and the other goes to the Bin.</div>`;
+  }else if(!signed){
+    h+=`<div class="bknote" style="color:var(--ink);font-size:12.5px">Keep your plan in Google Drive so it's the same on every device, with a copy off this device.</div>
+      <button class="pbtn acc big" data-sy="signin">☁ Connect Google Drive</button>
+      <div class="bknote">Google will ask you to sign in and allow Cadence to see only the files it makes or you choose. It can't see your other Drive files.</div>`;
+  }else{
+    h+=`<div class="bknote" style="color:var(--ink);font-size:12.5px">Signed in. Choose how this device joins:</div>
+      <div class="sych"><b>First device?</b><span>Start a Drive file with this device's data (${items.filter(i=>!i.del).length} items).</span>
+        <div class="pbtns"><button class="pbtn acc" data-sy="new" data-l="REAL">Start REAL file</button><button class="pbtn" data-sy="new" data-l="Demo">Start Demo file</button></div></div>
+      <div class="sych"><b>Already set up on another device, or shared with you?</b><span>Open that file. You'll see a summary before anything changes.</span>
+        <div class="pbtns" id="sylist"><button class="pbtn" data-sy="pick">Choose from Drive…</button></div></div>`;
+  }
+  h+=`<details class="sycfg"><summary>Setup (Google project)</summary><div class="bknote">Only needed if the Google project changes.</div>
+    <label>Client ID<input data-cfg="clientId" value="${esc(SY.cfg.clientId||'')}" placeholder="${esc(GDEF.clientId)}"></label>
+    <label>Picker API key<input data-cfg="apiKey" value="${esc(SY.cfg.apiKey||'')}" placeholder="${esc(GDEF.apiKey)}"></label>
+    <label>Project number<input data-cfg="appId" value="${esc(SY.cfg.appId||'')}" placeholder="${esc(GDEF.appId)}"></label>
+    ${signed?'<button class="pbtn" data-sy="signout">Sign out of Google on this device</button>':''}</details>`;
+  return h;
+}
+function openSync(){
+  const p=openPop(`<button class="x" data-act="close" aria-label="Close">✕</button><div style="width:min(420px,calc(100vw - 40px))"><h4 style="margin:0 50px 10px 0">Sync with Google Drive</h4><div id="sypanel">${syncPanelHTML()}</div></div>`,null);
+  centrePop();
+  if(tokenOk()&&!SY.fileId)driveList().then(fs=>{const el=document.getElementById('sylist');if(el&&fs.length)el.insertAdjacentHTML('afterbegin',fs.map(f=>`<button class="pbtn" data-sy="open" data-id="${f.id}">${esc(f.name)}</button>`).join(''))}).catch(()=>{});
+  p.addEventListener('change',e=>{const k=e.target.dataset.cfg;if(!k)return;SY.cfg[k]=e.target.value.trim();sySave();toast('Saved')});
+  p.addEventListener('click',async e=>{const b=e.target.closest('[data-sy]');if(!b)return;const a=b.dataset.sy;
+    if(a==='signin')return signIn('setup');
+    if(a==='now')return syncNow(true);
+    if(a==='pick'||a==='switch')return openPicker();
+    if(a==='open')return joinFile(b.dataset.id);
+    if(a==='new'){b.disabled=true;try{await driveCreate(b.dataset.l);setSync('ok');toast(`Drive file “${SY.name}” created. This device now syncs to it.`)}catch(err){setSync('error',err.message);toast("Couldn't create the Drive file: "+err.message)}return}
+    if(a==='label'){SY.label=SY.label==='REAL'?'Demo':'REAL';SY.dirty=true;sySave();
+      try{await gapi_('PATCH',`${DAPI}/${SY.fileId}?fields=name`,JSON.stringify({name:'Cadence data – '+SY.label}),'application/json');SY.name='Cadence data – '+SY.label}catch(err){}
+      syncNow(false);setSync(SY.state||'ok');return}
+    if(a==='disc'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to disconnect';return}
+      SY.fileId='';SY.name='';SY.label='';SY.ver='';sySave();setSync('');toast('Disconnected. Your data stays on this device.');return}
+    if(a==='signout'){SY.token='';SY.exp=0;sySave();setSync('');toast('Signed out on this device')}
+  });
+}
+function initSync(){
+  const r=readRedirect();
+  if(r&&r.ok){
+    if(r.next==='setup'||r.next==='pick')setTimeout(()=>{openSync();if(r.next==='pick')openPicker()},300);
+    if(SY.fileId)setTimeout(()=>syncNow(false),300);
+  }else if(r&&!r.ok){if(SY.fileId)setSync('signin');if(!r.silent)toast('Google sign-in was cancelled')}
+  else if(SY.fileId)setTimeout(()=>syncNow(false),800);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SY.fileId)syncNow(false)});
+  addEventListener('online',()=>{if(SY.fileId)syncNow(false)});
+  setInterval(()=>{if(SY.fileId&&!document.hidden)syncNow(false)},5*60e3);
 }
 
 /* ================= lists editor ================= */
@@ -1431,6 +1658,7 @@ async function bkPanelHTML(){
 function openSettings(anchor){
   const bin=items.filter(i=>i.del);
   const p=openPop(`<div style="width:min(380px,calc(100vw - 40px))">${vfootHTML()}<div class="pbtns" style="margin-bottom:4px"><button class="pbtn" data-act="help">? Help</button><button class="pbtn" data-act="theme">◐ ${S.dark?'Light':'Dark'} mode</button></div>
+    <h5>Sync</h5><button class="pbtn big" data-act="sync">☁ Google Drive<span style="color:var(--mut);font-size:11px;margin-left:auto">${SY.fileId?esc(SY.name||'Connected')+(SY.label?' · '+SY.label:''):'Not set up'}</span></button>
     <h5>Lists</h5><button class="pbtn big" data-act="lists">☰ Edit lists<span style="color:var(--mut);font-size:11px;margin-left:auto">campuses, channels, ministries, categories, events, projects</span></button>
     <h5>Settings</h5><div id="bkpanel" class="bkpanel">…</div>
     <h5>Bin (${bin.length})</h5><div class="pbtns">${bin.slice(-8).map(i=>`<button class="pbtn" data-act="restore" data-id="${i.id}">↺ ${esc(i.t)}</button>`).join('')||'<span style="font-size:12px;color:var(--mut)">Nothing deleted. Deleted items are kept here.</span>'}</div>
@@ -1535,6 +1763,7 @@ function act(b,e){
     case 'bkload':bkRestoreFile();break;
     case 'bkrestore':bkRestore(id);break;
     case 'lists':openLists();break;
+    case 'sync':openSync();break;
     case 'rsconf':openReset(b.dataset.k);break;
     case 'today':{const back=S.anchor>T0?-1:1;S.anchor=T0;if(S.view==='gantt'){const g=document.querySelector('.gwrap');g.scrollTo({left:Math.max(0,(T0+3-gState.r0)*gState.dayW-(g.clientWidth-labW())/2),behavior:'smooth'})}else if(S.view==='cal'){calScrollToDay(T0-7,true)}else{morph('slide',back,render)}break}
     case 'prev':step(-1);break;
@@ -1553,7 +1782,7 @@ function act(b,e){
     case 'clearf':for(const k in S.hide)S.hide[k]=[];S.q='';save();closePop();renderTop();render();break;
     case 'close':closePop();break;
     case 'edit':openCard(id,document.querySelector(`.view [data-id="${id}"]`)||b);break;
-    case 'dup':{snap();const it=get(id),c={...it,id:'i'+(uid++),t:it.t,chg:[]};delete c.grp;items.push(c);save();closePop();render();toast('Copied. Drag the copy where you want it',true);break}
+    case 'dup':{snap();const it=get(id),c={...it,id:nid(),t:it.t,chg:[]};delete c.grp;items.push(c);save();closePop();render();toast('Copied. Drag the copy where you want it',true);break}
     case 'copyto':openCopyTo(id,document.querySelector(`.view [data-id="${id}"]`)||b);break;
     case 'ready':{snap();const n=edit(get(id),'st',i=>i.st='ready',false);save();closePop();render();if(n)toast(`Marked ready at ${n+1} campuses`,true);break}
     case 'del':softDelete([id]);break;
@@ -1580,9 +1809,9 @@ function act(b,e){
     case 'coll':{const k=b.dataset.k,i=S.coll.indexOf(k);i<0?S.coll.push(k):S.coll.splice(i,1);save();flip(()=>rGantt());break}
     case 'drill':{const d=+b.dataset.day,r=b.closest('.cell').getBoundingClientRect();S.anchor=d;animateCW(1,r.top+r.height/2);break}
     case 'bmove':{const n=+b.dataset.n;snap();sel.forEach(id=>{const i=get(id);i.s+=n;i.e+=n;if(sibs(i).some(x=>!sel.has(x.id)))mark(i,'date')});save();render();break}
-    case 'bcopy':{snap();const ids=[...sel];sel.clear();ids.forEach(id=>{const i=get(id);const c={...i,id:'i'+(uid++)};c.s+=7;c.e+=7;items.push(c);sel.add(c.id)});save();render();toast(`Copied ${ids.length} one week later`,true);break}
+    case 'bcopy':{snap();const ids=[...sel];sel.clear();ids.forEach(id=>{const i=get(id);const c={...i,id:nid()};c.s+=7;c.e+=7;items.push(c);sel.add(c.id)});save();render();toast(`Copied ${ids.length} one week later`,true);break}
     case 'bcamp':{const ids=[...sel];const p=openPop(`<h5>Copy ${ids.length} items to</h5><div class="pbtns">${vl(CP).map(c=>`<button class="pbtn" data-c="${c.id}" style="--c:${c.c}"><i></i>${c.n}</button>`).join('')}</div>`,b,'menu');
-      p.onclick=e=>{const x=e.target.closest('[data-c]');if(!x)return;snap();ids.forEach(id=>{const i=get(id);if(sibs(i).some(y=>y.cp===x.dataset.c)||i.cp===x.dataset.c)return;if(!i.grp)i.grp='g'+Date.now().toString(36)+id;const ev=i.ev&&EV.find(v=>v.id===i.ev);const dl=ev&&ev.d[x.dataset.c]&&ev.d[i.cp]?ev.d[x.dataset.c]-ev.d[i.cp]:0;items.push({...i,id:'i'+(uid++),cp:x.dataset.c,s:i.s+dl,e:i.e+dl,chg:[]})});save();closePop();render();toast(`Copied to ${byId(CP,x.dataset.c).n}`,true)};break}
+      p.onclick=e=>{const x=e.target.closest('[data-c]');if(!x)return;snap();ids.forEach(id=>{const i=get(id);if(sibs(i).some(y=>y.cp===x.dataset.c)||i.cp===x.dataset.c)return;if(!i.grp)i.grp='g'+Date.now().toString(36)+id;const ev=i.ev&&EV.find(v=>v.id===i.ev);const dl=ev&&ev.d[x.dataset.c]&&ev.d[i.cp]?ev.d[x.dataset.c]-ev.d[i.cp]:0;items.push({...i,id:nid(),cp:x.dataset.c,s:i.s+dl,e:i.e+dl,chg:[]})});save();closePop();render();toast(`Copied to ${byId(CP,x.dataset.c).n}`,true)};break}
     case 'bdel':softDelete([...sel]);sel.clear();render();break;
     case 'bclear':sel.clear();S.selMode=false;render();break;
   }
@@ -1628,7 +1857,7 @@ function createItem(t,info){
   snap();
   if(info.newproj){const pj=createProject(t,info.day);save();render();toast(`Project “${t}” added. Drag or stretch its bar`,true);return pj}
   const one=k=>{const v=CP.filter(c=>!S.hide.cp.includes(c.id));return v.length===1?v[0].id:k};
-  const it={id:'i'+(uid++),t,type:'tp',ch:lastCh,cp:one('all'),mi:'gen',pr:'',ev:'',cat:'',sc:'',chg:[],asset:false,notes:'',del:false,s:info.day,e:info.day,st:'idea'};
+  const it={id:nid(),t,type:'tp',ch:lastCh,cp:one('all'),mi:'gen',pr:'',ev:'',cat:'',sc:'',chg:[],asset:false,notes:'',del:false,s:info.day,e:info.day,st:'idea'};
   if(info.key!=null&&info.field)it[info.field]=info.key;
   if((S.view==='week'||S.view==='tasks')&&info.field==null&&!info.set)it.ch='task';
   if(info.set)Object.assign(it,info.set);
@@ -1822,8 +2051,8 @@ view.addEventListener('touchmove',e=>{if(!pz||e.touches.length!==2)return;e.prev
 view.addEventListener('touchend',e=>{if(e.touches.length<2&&pz){pz=null;if(S.view==='cal'){clearTimeout(setCW.t);setCW.t=setTimeout(()=>{const fy=view.clientHeight/2;rCal(calFocus(fy),fy);save()},120)}if(S.view==='gantt'){clearTimeout(setGW.t);setGW.t=setTimeout(()=>{flip(()=>rGantt());save()},120)}}});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
-initCalScroll();load();renderTop();render();
-if(upgraded){save();setTimeout(()=>toast('Data updated for v0.16 (a backup was saved first). More → Reset sample data shows the new sample.',false,null,null,9000),700)}
+initCalScroll();load();renderTop();render();initSync();
+if(upgraded){save(true);setTimeout(()=>toast('Data updated for v0.16 (a backup was saved first). More → Reset sample data shows the new sample.',false,null,null,9000),700)}
 setTimeout(()=>checkUpdate(true),1500);
 setTimeout(bkAuto,2500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)bkAuto()});
