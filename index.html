@@ -307,6 +307,15 @@ body.railx .rail .bdg{top:14px;right:10px}
 .swb.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
 .pbtn.off{opacity:.5}
 
+/* ---------- planned-once link strip ---------- */
+.link{margin:8px 0 2px;padding:8px;border-radius:10px;background:var(--bg2);display:flex;flex-direction:column;gap:6px}
+.link .lt{font-size:12px;font-weight:600;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.link .lc{font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:color-mix(in srgb,var(--c) 18%,var(--bg));color:var(--ink);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
+.link .lc.me{background:var(--c);color:#fff}
+.link .lc.chd{border-style:dashed}
+.link .seg{align-self:flex-start;background:var(--bg)}
+.link .lsub{font-size:11.5px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
 /* ---------- popups ---------- */
 .pop{position:fixed;z-index:100;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);overflow:auto}
 .pop h5{font-size:10px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 5px}
@@ -415,7 +424,7 @@ body.railx .rail .bdg{top:14px;right:10px}
 
 <script>
 "use strict";
-const VERSION='v0.15';
+const VERSION='v0.16';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -473,13 +482,13 @@ const CP=[
 const CH=[
   {id:'event',n:'Events',s:'Event',c:'#1f2329',kind:1},     // item types, not channels
   {id:'series',n:'Sermon series',s:'Series',c:'#7b5e3b',kind:1},
-  {id:'fb',n:'Facebook',s:'FB',c:'#3b75d1'},
-  {id:'ig',n:'Instagram',s:'IG',c:'#d8478a'},
-  {id:'yt',n:'YouTube / Livestream',s:'YouTube',c:'#d23b3b'},
+  {id:'fb',n:'Facebook',s:'FB',c:'#3b75d1',subs:[{id:'fb-mac',n:'Mackenzie page'},{id:'fb-orm',n:'Ormeau page'},{id:'fb-red',n:'Redlands page'},{id:'fb-log',n:'Logan page'},{id:'fb-city',n:'City page'},{id:'fb-onl',n:'Online page'},{id:'fb-all',n:'Gateway page'},{id:'fb-beyond',n:'Gateway Beyond page'},{id:'fb-youth',n:'Youth page'}]},
+  {id:'ig',n:'Instagram',s:'IG',c:'#d8478a',subs:[{id:'ig-main',n:'@gatewaybaptist'},{id:'ig-youth',n:'Youth'},{id:'ig-kids',n:'Kids'}]},
+  {id:'yt',n:'YouTube / Livestream',s:'YouTube',c:'#d23b3b',subs:[{id:'yt-live',n:'Sunday livestream'},{id:'yt-short',n:'Shorts'}]},
   {id:'vid',n:'Announcement video',s:'Video',c:'#a3456e'},
   {id:'ann',n:'Spoken announcement',s:'Announce',c:'#2f9a5e'},
   {id:'scr',n:'Slides / Screens',s:'Screens',c:'#4f5d6b'},
-  {id:'em',n:'Campus email',s:'Email',c:'#e0952a'},
+  {id:'em',n:'Campus email',s:'Email',c:'#e0952a',subs:[{id:'em-weekly',n:'Campus weekly'},{id:'em-mem',n:'Membership'},{id:'em-prayer',n:'Prayer'},{id:'em-vol',n:'Volunteers'}]},
   {id:'news',n:'Church e-news',s:'e-News',c:'#ef6a3c'},
   {id:'web',n:'Website',s:'Web',c:'#139c9c'},
   {id:'app',n:'Church app / Push',s:'App',c:'#6a5ad6'},
@@ -495,7 +504,13 @@ const CHV=()=>CH.filter(chOn);
 const MI=[
   {id:'gen',n:'General',c:'#6b7280'},{id:'alpha',n:'Alpha',c:'#d23b3b'},{id:'lg',n:'Life groups',c:'#2f9a5e'},
   {id:'tg',n:'Team Gateway',c:'#3b75d1'},{id:'prayer',n:'Prayer',c:'#7a5cc7'},{id:'bap',n:'Baptism',c:'#139c9c'},
-  {id:'mem',n:'Membership',c:'#8c6a52'},{id:'beyond',n:'Gateway Beyond',c:'#e0952a'},{id:'kids',n:'Kids',c:'#e5609a'},{id:'youth',n:'Youth',c:'#4f5d6b'},
+  {id:'beyond',n:'Gateway Beyond',c:'#e0952a'},{id:'kids',n:'Kids',c:'#e5609a'},{id:'youth',n:'Youth',c:'#4f5d6b'},
+  {id:'adults',n:'Adults',c:'#2b7a99'},{id:'missions',n:'Missions',c:'#9b7b2c'},
+];
+// categories: ongoing areas of work with no dates of their own (not projects, not ministries)
+const CAT=[
+  {id:'mem',n:'Membership',c:'#8c6a52'},{id:'gov',n:'Constitution & governance',c:'#5b6470'},{id:'safe',n:'Safe church',c:'#c4553a'},
+  {id:'giving',n:'Giving',c:'#25936f'},{id:'vol',n:'Volunteering',c:'#3b75d1'},{id:'',n:'No category',c:'#9aa3ae'},
 ];
 const PAL=['#c4553a','#c9921a','#d23b3b','#8656c0','#5b6470','#139c9c','#e0952a','#2f6db5','#25936f','#d8478a','#6a5ad6','#8c6a52'];
 const PR=[
@@ -518,10 +533,51 @@ const EV=[
   {id:'kidsclub',n:'Kids holiday club',s:'Holiday club',pr:'summer',mi:'kids',len:3,d:{mac:dn(2027,1,13),red:dn(2027,1,20)}},
   {id:'alpha',n:'Alpha launch night',s:'Alpha',pr:'alpha',mi:'alpha',d:{mac:dn(2027,2,2),orm:dn(2027,2,3),red:dn(2027,2,4),log:dn(2027,2,3),city:dn(2027,2,2),onl:dn(2027,2,4)}},
   {id:'baptism',n:'Baptism Sunday',s:'Baptism',pr:'',mi:'bap',d:{mac:dn(2027,2,21),orm:dn(2027,2,28),log:dn(2027,3,7)}},
-  {id:'agm',n:'Church AGM',s:'AGM',pr:'agm',mi:'mem',d:{mac:dn(2027,3,14),onl:dn(2027,3,14)}},
+  {id:'agm',n:'Church AGM',s:'AGM',pr:'agm',mi:'gen',cat:'mem',d:{mac:dn(2027,3,14),onl:dn(2027,3,14)}},
   {id:'easter',n:'Easter services',s:'Easter',pr:'easter',mi:'gen',len:3,d:{mac:dn(2027,3,26),orm:dn(2027,3,26),red:dn(2027,3,26),log:dn(2027,3,26),city:dn(2027,3,26),onl:dn(2027,3,26)}},
 ];
-const byId=(L,id)=>L.find(x=>x.id===id)||L[L.length-1];
+const byId=(L,id)=>L.find(x=>x.id===(id||''))||{id,n:id?'(removed)':'—',s:'?',c:'#9aa3ae'};
+const subsOf=ch=>{const c=byId(CH,ch);return [{id:'',n:'Any / not set',c:'#9aa3ae'},...(c.subs||[]).map(x=>({...x,c:c.c}))]};
+const setList=(L,arr)=>L.splice(0,L.length,...arr);
+const LISTS=()=>({cp:CP,ch:CH,mi:MI,ev:EV,cat:CAT});
+const DEFL=JSON.stringify({cp:CP,ch:CH,mi:MI,ev:EV,cat:CAT});
+function resetLists(){const d=JSON.parse(DEFL);for(const k in d)setList(LISTS()[k],d[k]);setPR(JSON.parse(PR0))}
+
+/* ================= data model helpers ================= */
+// Planned once: campus copies of a touchpoint share a group id (grp). Edits flow to every copy that still follows the plan.
+// A copy changed on its own lists the changed fields in chg and stops following for those fields.
+const SYNCF={t:'name',notes:'notes',date:'date',ch:'channel',sc:'page',pr:'project',mi:'ministry',cat:'category',asset:'asset',st:'status'};
+function tidy(i){ // fill new fields on old or sample items
+  if(i.mi==='mem'){i.mi='gen';i.cat='mem'}
+  if(i.cat==null)i.cat=/constitution/i.test(i.t)?'gov':'';
+  if(i.sc==null)i.sc=i.ch==='fb'&&i.cp?'fb-'+i.cp:i.ch==='ig'?'ig-main':i.ch==='yt'?'yt-live':i.ch==='em'&&(i.issue||/email feature/i.test(i.t))?'em-weekly':'';
+  if(!i.chg)i.chg=[];
+}
+function linkGroups(list){ // group the per-campus copies of each event touchpoint
+  const by={};for(const i of list){if(!i.ev||i.grp||i.del)continue;const k=i.type==='event'?'e-'+i.ev:'g-'+i.ev+'-'+i.ch+'-'+i.t;(by[k]=by[k]||[]).push(i)}
+  for(const k in by)if(by[k].length>1)by[k].forEach(i=>i.grp=k);
+}
+const sibs=it=>it&&it.grp?items.filter(x=>x.grp===it.grp&&!x.del&&x!==it):[];
+const mark=(it,f)=>{it.chg=[...new Set([...(it.chg||[]),f])]};
+function shiftEvent(it,ds){ // a campus's event date moved: its touchpoints that follow the plan move with it
+  const ev=EV.find(e=>e.id===it.ev);if(ev&&ev.d[it.cp]!=null)ev.d[it.cp]+=ds;let n=0;
+  for(const x of items)if(x!==it&&!x.del&&x.ev===it.ev&&x.cp===it.cp&&x.type!=='event'&&!(x.chg||[]).includes('date')){x.s+=ds;x.e+=ds;n++}
+  return n;
+}
+function edit(it,f,fn,only){ // apply a change to one item and, unless "only", to the copies that follow the plan
+  const s0=it.s;fn(it);
+  if(f==='date'&&it.type==='event'&&it.ev)return shiftEvent(it,it.s-s0);
+  const sb=sibs(it);if(!sb.length||f==='cp')return 0;
+  if(only){mark(it,f);return 0}
+  let n=0;for(const x of sb){if((x.chg||[]).includes(f))continue;if(it.type==='event'&&f==='date')continue;
+    if(f==='date'){x.s+=it.s-s0;x.e=x.s+(it.e-it.s)}else{x[f]=it[f];if(f==='ch'){x.type=it.type;x.sc=it.sc}}n++}
+  return n;
+}
+function relink(it){ // put a changed copy back on the plan
+  const m=sibs(it).find(x=>!(x.chg||[]).length)||sibs(it)[0];if(!m){it.chg=[];return}
+  for(const f of it.chg){if(f==='date'){const ev=EV.find(e=>e.id===it.ev);const d=ev&&ev.d[it.cp]!=null&&ev.d[m.cp]!=null?ev.d[it.cp]-ev.d[m.cp]:0;it.s=m.s+d;it.e=it.s+(m.e-m.s)}else it[f]=m[f]}
+  it.chg=[];
+}
 
 /* ================= sample data ================= */
 let uid=1;
@@ -535,7 +591,7 @@ function sample(){
     ['Bulletin notice',-7,'bul',0,0,0],['Notices video',-7,'vid',0,1,0],['SMS reminder',-1,'sms',0,0]];
   for(const ev of EV){
     const dates=Object.values(ev.d),first=Math.min(...dates),last=Math.max(...dates)+(ev.len||1)-1;
-    const base={pr:ev.pr,mi:ev.mi,ev:ev.id};
+    const base={pr:ev.pr,mi:ev.mi,ev:ev.id,cat:ev.cat||''};
     for(const [cp,d] of Object.entries(ev.d)){
       add({...base,type:'event',ch:'event',cp,t:ev.s+(cp==='onl'?' (stream)':''),s:d,e:d+(ev.len||1)-1});
       const small=['opshop','baptism','agm'].includes(ev.id);
@@ -603,8 +659,10 @@ function sample(){
   // a busy Tuesday next week, so Flatten has something to do
   ['Caption batch – January','Order Easter banners','Staff photo list','Check app push wording'].forEach(t=>{let s=monOf(T0)+8;add({type:'task',ch:'task',t,s,st:'prep'})});
   // parked ideas (Inbox)
+  out.forEach(tidy);linkGroups(out);
   ['Baptism testimony video idea','Op shop volunteers thank-you post','Ask kids ministry for Easter photos','“How did you hear about us?” survey','New staff photos for website','Men’s breakfast promo?']
     .forEach((t,k)=>add({type:'task',ch:'task',t,s:T0,inbox:true,at:Date.now()-k*36e5,st:'idea'}));
+  out.forEach(tidy);
   return out;
 }
 
@@ -613,30 +671,41 @@ const LS='cadence.v02';
 let items, hist=[];
 const ZDEF={week:3,gw:36,cw:5,board:3,tasks:0,slots:2};
 const S={view:'week',anchor:T0,zoom:{...ZDEF},colorBy:'ch',rowsBy:'ch',groupBy:'ch',fold:true,add:false,selMode:false,
-  hide:{cp:[],ch:[],mi:[],pr:[],ev:[],st:[]},q:'',dark:false,railx:false,off:[],coll:[],backups:false,lastFile:0,chOff:[],slot:{ch:'ann',cp:'mac',n:{}},inbd:false};
-const SCHEMA=2;let upgraded=false;
+  hide:{cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},q:'',dark:false,railx:false,off:[],coll:[],backups:false,lastFile:0,chOff:[],slot:{ch:'ann',cp:'mac',n:{}},inbd:false};
+const SCHEMA=3;let upgraded=false;
 const sel=new Set();
+function adopt(d){ // take a saved data object (any schema) into the app; returns true if it was converted
+  items=d.items;const ls=d.lists||{},def=JSON.parse(DEFL);
+  for(const k in def)setList(LISTS()[k],Array.isArray(ls[k])?ls[k]:def[k]);
+  setPR(Array.isArray(d.projects)?d.projects:JSON.parse(PR0));
+  const v=d.schema||1;
+  if(v<2)items.forEach(i=>{if(i.ch==='em'&&/weekly email$/.test(i.t))i.issue=true});
+  if(v<3){items.forEach(tidy);linkGroups(items)}
+  items.forEach(i=>{if(!i.chg)i.chg=[];if(i.cat==null)i.cat='';if(i.sc==null)i.sc=''});
+  deriveProj();uid=1+Math.max(0,...items.map(i=>+String(i.id).slice(1)||0));
+  return v<SCHEMA;
+}
 function load(){
-  try{const d=JSON.parse(localStorage.getItem(LS)||'null');
-    if(d&&d.items){items=d.items;const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.groupBy==='st')S.groupBy='ch';S.zoom=Object.assign({...ZDEF},S.zoom);S.add=false;S.selMode=false;S.anchor=T0;uid=1+Math.max(0,...items.map(i=>+i.id.slice(1)||0));
-      if(Array.isArray(d.projects))setPR(d.projects);
-      if((d.schema||1)<SCHEMA){items.forEach(i=>{if(i.ch==='em'&&/weekly email$/.test(i.t))i.issue=true});upgraded=true}
-      deriveProj();S.inbd=false;return}}catch(e){}
+  try{const raw=localStorage.getItem(LS),d=JSON.parse(raw||'null');
+    if(d&&d.items){const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.groupBy==='st')S.groupBy='ch';S.zoom=Object.assign({...ZDEF},S.zoom);
+      S.hide=Object.assign({cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},S.hide);S.add=false;S.selMode=false;S.anchor=T0;S.inbd=false;
+      if(adopt(d)){upgraded=true;bkMake('pre-upgrade',raw).catch(()=>{})}
+      return}}catch(e){console.warn(e)}
   items=sample();deriveProj();
 }
 function setPR(list){PR.splice(0,PR.length,...list.filter(p=>p.id));PR.push({id:'',n:'No project',c:'#9aa3ae'})}
-function save(){try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,items,projects:PR,prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,lastFile:S.lastFile}}))}catch(e){}}
-function snap(){hist.push(JSON.stringify({i:items,p:PR}));if(hist.length>40)hist.shift()}
-function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);save();closePop();render();toast('Undone')}
+function save(){try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,lastFile:S.lastFile}}))}catch(e){}}
+function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV}));if(hist.length>40)hist.shift()}
+function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);save();closePop();render();toast('Undone')}
 const isP=id=>typeof id==='string'&&id.startsWith('P:');
 const get=id=>isP(id)?PR.find(p=>'P:'+p.id===id):items.find(i=>i.id===id);
 
 /* ================= filters ================= */
 function visible(it){
   if(it.del||it.inbox)return false;if(S.chOff.includes(it.ch))return false;const h=S.hide;
-  if(h.cp.includes(it.cp)||h.ch.includes(it.ch)||h.mi.includes(it.mi)||h.pr.includes(it.pr)||h.st.includes(it.st))return false;
+  if(h.cp.includes(it.cp)||h.ch.includes(it.ch)||h.mi.includes(it.mi)||h.pr.includes(it.pr)||h.st.includes(it.st)||h.cat.includes(it.cat||''))return false;
   if(it.ev&&h.ev.includes(it.ev))return false;
-  if(S.q){const q=S.q.toLowerCase();const hay=(it.t+' '+it.notes+' '+byId(CP,it.cp).n+' '+byId(CH,it.ch).n+' '+(it.pr?byId(PR,it.pr).n:'')+' '+byId(MI,it.mi).n).toLowerCase();if(!hay.includes(q))return false}
+  if(S.q){const q=S.q.toLowerCase();const hay=(it.t+' '+it.notes+' '+byId(CP,it.cp).n+' '+byId(CH,it.ch).n+' '+(it.pr?byId(PR,it.pr).n:'')+' '+byId(MI,it.mi).n+' '+(it.cat?byId(CAT,it.cat).n:'')+' '+(it.sc?byId(subsOf(it.ch),it.sc).n:'')).toLowerCase();if(!hay.includes(q))return false}
   return true;
 }
 const vis=()=>items.filter(visible);
@@ -652,7 +721,7 @@ function tileHTML(it,cls='',style=''){
   if(it.type==='event')c.push('ev'); if(!task&&it.st==='idea'&&it.type!=='event')c.push('idea');
   if(sel.has(it.id))c.push('pick');
   const glyph=task?(it.st==='done'?'☑':'☐'):(it.type==='event'?'★':st.g);
-  return `<div class="${c.join(' ')}" data-id="${it.id}" style="--c:${colorOf(it)};${style}" title="${esc(it.t)} · ${fmtR(it.s,it.e)}"><span class="tx"><span class="st">${glyph}</span>${esc(it.t)}${it.cp!=='all'||S.colorBy==='cp'?`<span class="tag">${tag}</span>`:''}${it.asset?'<span class="as">◪</span>':''}</span></div>`;
+  return `<div class="${c.join(' ')}" data-id="${it.id}" style="--c:${colorOf(it)};${style}" title="${esc(it.t)} · ${fmtR(it.s,it.e)}"><span class="tx"><span class="st">${glyph}</span>${esc(it.t)}${it.cp!=='all'||S.colorBy==='cp'?`<span class="tag">${tag}</span>`:''}${it.asset?'<span class="as">◪</span>':''}${it.chg&&it.chg.length?'<span class="as" title="Changed for this campus only">✎</span>':''}</span></div>`;
 }
 
 /* ================= rail / top / tools ================= */
@@ -683,7 +752,7 @@ function titleText(){
   return 'Timeline';
 }
 function renderTop(){
-  const nHid=['mi','pr','ev','st'].reduce((s,k)=>s+S.hide[k].length,0);
+  const nHid=['mi','pr','ev','st','cat'].reduce((s,k)=>s+S.hide[k].length,0);
   document.getElementById('top').innerHTML=
    `<div class="tline"><div class="ttl" id="ttl">${titleText()}</div>
     <label class="search">${IC.search}<input id="q" placeholder="Search" value="${esc(S.q)}" autocomplete="off"></label>
@@ -713,7 +782,7 @@ function zoomInfo(){
 }
 function renderTools(){
   const z=zoomInfo(),v=S.view;
-  const rows={ch:'Channel',cp:'Campus',pr:'Project',mi:'Ministry',st:'Status'};
+  const rows={ch:'Channel',cp:'Campus',pr:'Project',mi:'Ministry',st:'Status',cat:'Category'};
   const inb=v==='inbox';
   document.getElementById('tools').innerHTML=(inb?'':
    `<button class="tb" data-act="today">${IC.today}Today</button>
@@ -782,6 +851,7 @@ function rowsFor(by){
   if(by==='cp')return CP.map(o=>({k:o.id,n:o.n,c:o.c}));
   if(by==='pr')return PR.filter(o=>!o.hid).map(o=>({k:o.id,n:o.n,c:o.c}));
   if(by==='st')return ST.map(o=>({k:o.id,n:o.n,c:'#888'}));
+  if(by==='cat')return CAT.map(o=>({k:o.id,n:o.n,c:o.c}));
   return MI.map(o=>({k:o.id,n:o.n,c:o.c}));
 }
 function rGantt(keepCenter,focusPx){
@@ -830,7 +900,7 @@ function rGantt(keepCenter,focusPx){
   if(field==='pr')body+=`<div class="grow newp"><div class="glab" data-act="newproj" style="--c:var(--acc)"><i></i><div>+ New project<small>Tap the row, or drop an Inbox item here</small></div></div>
       <div class="glane" data-drop="newproj" style="width:${W};height:40px"></div></div>`;
   view.innerHTML=`<div class="gwrap" style="--dw:${dayW}px"><div class="ginner" style="width:calc(var(--labW) + var(--dw)*${ND})">
-    <div class="ghead"><div class="gcorner">${({ch:'Channel',cp:'Campus',pr:'Project',mi:'Ministry',st:'Status'})[field]}</div><div class="gscale" style="width:${W}">${sc}</div></div>
+    <div class="ghead"><div class="gcorner">${({ch:'Channel',cp:'Campus',pr:'Project',mi:'Ministry',st:'Status',cat:'Category'})[field]}</div><div class="gscale" style="width:${W}">${sc}</div></div>
     <div class="gbg" style="left:var(--labW);width:${W};top:41px">${bg}</div>
     ${body}</div></div>`;
   const g=view.querySelector('.gwrap');
@@ -1020,42 +1090,58 @@ function openPop(html,anchor,cls=''){
 scrim.addEventListener('pointerdown',e=>{e.preventDefault();closePop()});
 
 function pickBtns(list,cur,attr){return `<div class="pbtns">${list.map(o=>`<button class="pbtn${o.id===cur?' on':''}" data-set="${attr}" data-v="${o.id}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${o.g?o.g+' ':''}${esc(o.n)}</button>`).join('')}</div>`}
-const FLD=[['Channel','ch',CH,()=>CHV()],['Campus','cp',CP,()=>CP],['Project','pr',PR,()=>PR.filter(p=>!p.hid)],['Ministry','mi',MI,()=>MI]];
+const FLD=[['Channel','ch',()=>CH,()=>CHV()],['Page / list','sc',it=>subsOf(it.ch),it=>subsOf(it.ch)],['Campus','cp',()=>CP,()=>CP],['Project','pr',()=>PR,()=>PR.filter(p=>!p.hid)],['Ministry','mi',()=>MI,()=>MI],['Category','cat',()=>CAT,()=>CAT]];
 const curBtn=(k,L,v)=>{const o=byId(L,v);return `<button class="pbtn cur" data-pick="${k}" style="--c:${o.c}"><i></i><span class="nm">${esc(o.n)}</span><span class="car">▾</span></button>`};
+function linkHTML(it,only){
+  const sb=sibs(it);if(!sb.length)return '';
+  const all=[it,...sb].sort((a,b)=>CP.findIndex(c=>c.id===a.cp)-CP.findIndex(c=>c.id===b.cp)),cp=byId(CP,it.cp);
+  const chips=all.map(x=>`<span class="lc${x===it?' me':''}${x.chg&&x.chg.length?' chd':''}" style="--c:${byId(CP,x.cp).c}" title="${byId(CP,x.cp).n}${x.chg&&x.chg.length?' (changed)':''}">${byId(CP,x.cp).s}${x.chg&&x.chg.length?' ✎':''}</span>`).join('');
+  if(it.type==='event')return `<div class="link"><div class="lt">Same event at ${all.length} campuses ${chips}</div><div class="lsub">Each campus has its own date. Moving this date moves ${cp.n}'s touchpoints for this event too.</div></div>`;
+  return `<div class="link"><div class="lt">Planned once for ${all.length} campuses ${chips}</div>
+    <div class="seg"><button class="pbtn${only?'':' on'}" data-scope="all">Change all campuses</button><button class="pbtn${only?' on':''}" data-scope="one">Only ${esc(cp.n)}</button></div>
+    ${it.chg&&it.chg.length?`<div class="lsub">Changed for ${esc(cp.n)} only: ${it.chg.map(f=>SYNCF[f]||f).join(', ')}. <button class="pbtn" data-relink="1">Back to the plan</button></div>`:''}</div>`;
+}
 function openCard(id,anchor){
   if(isP(id))return openProj(id.slice(2),anchor);
-  const it=get(id);if(!it)return;
+  const it=get(id);if(!it)return;let only=false;
   const ev=it.ev?EV.find(e=>e.id===it.ev):null,pr=it.pr?byId(PR,it.pr):null;
+  const flds=FLD.filter(([,k])=>k!=='sc'||(byId(CH,it.ch).subs||[]).length);
   const p=openPop(`<button class="x" data-act="close">✕</button>
     <input class="ttl" id="cT" value="${esc(it.t)}">
     ${it.inbox?`<div class="inbnote">Parked in the Inbox, so it has no date yet. <button class="pbtn acc" data-act="unpark" data-id="${id}">Schedule today</button></div>`:''}
+    <div id="clink">${linkHTML(it,only)}</div>
     <h5>When</h5><div class="row"><input type="date" id="cS" value="${iso(it.s)}"><span>→</span><input type="date" id="cE" value="${iso(it.e)}">
       <button class="pbtn" data-mv="-1">−1d</button><button class="pbtn" data-mv="1">+1d</button><button class="pbtn" data-mv="7">+1w</button></div>
     <h5>Status</h5>${pickBtns(ST,it.st,'st')}
-    <div class="fgrid">${FLD.map(([lab,k,L])=>`<div class="fld"><h5>${lab}</h5>${curBtn(k,L,it[k])}</div>`).join('')}
+    <div class="fgrid">${flds.map(([lab,k,LF])=>`<div class="fld"><h5>${lab}</h5>${curBtn(k,LF(it),it[k])}</div>`).join('')}
       <div class="fld"><h5>Asset</h5><button class="pbtn cur" data-tog="asset">${it.asset?'◪ Needed':'Not needed'}</button></div></div>
     <div class="fopts" id="fopts"></div>
     ${ev?`<h5>Event</h5><div style="font-size:12px">${esc(ev.n)} · ${Object.entries(ev.d).map(([c,d])=>`${byId(CP,c).s} ${dd(d)} ${MON[mm(d)]}`).join(', ')}</div>`:''}
     <h5>Message / notes</h5><textarea id="cN" placeholder="Caption, message, details…">${esc(it.notes)}</textarea>
     <div class="foot">${pr&&it.pr?`<button class="pbtn acc" data-act="openproj" data-v="${it.pr}">Open project</button>`:''}
-      <button class="pbtn" data-act="copyto" data-id="${id}">Copy to campuses</button><button class="pbtn red" data-act="del" data-id="${id}">Delete</button></div>`,anchor,'card2');
+      <button class="pbtn" data-act="copyto" data-id="${id}">Copy to campuses</button><button class="pbtn red" data-act="del" data-id="${id}">Delete${sibs(it).length?' (this campus)':''}</button></div>`,anchor,'card2');
   p.dataset.id=id;
-  const upd=(fn)=>{snap();fn(it);save();rerenderKeep();};
-  p.querySelector('#cT').addEventListener('change',e=>upd(i=>i.t=e.target.value||i.t));
-  p.querySelector('#cN').addEventListener('change',e=>upd(i=>i.notes=e.target.value));
-  p.querySelector('#cS').addEventListener('change',e=>{if(!e.target.value)return;upd(i=>{const n=fromIso(e.target.value),len=i.e-i.s;i.s=n;i.e=n+len});p.querySelector('#cE').value=iso(it.e)});
-  p.querySelector('#cE').addEventListener('change',e=>{if(!e.target.value)return;upd(i=>{i.e=Math.max(i.s,fromIso(e.target.value))})});
+  const relinkUI=()=>{p.querySelector('#clink').innerHTML=linkHTML(it,only)};
+  const upd=(f,fn)=>{snap();const n=edit(it,f,fn,only);save();rerenderKeep();relinkUI();if(n)toast(it.type==='event'?`Moved ${n} touchpoint${n>1?'s':''} with it`:`Also changed ${n} other campus${n>1?'es':''}`,true)};
+  p.querySelector('#cT').addEventListener('change',e=>upd('t',i=>i.t=e.target.value||i.t));
+  p.querySelector('#cN').addEventListener('change',e=>upd('notes',i=>i.notes=e.target.value));
+  p.querySelector('#cS').addEventListener('change',e=>{if(!e.target.value)return;upd('date',i=>{const n=fromIso(e.target.value),len=i.e-i.s;i.s=n;i.e=n+len});p.querySelector('#cE').value=iso(it.e)});
+  p.querySelector('#cE').addEventListener('change',e=>{if(!e.target.value)return;upd('date',i=>{i.e=Math.max(i.s,fromIso(e.target.value))})});
   p.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     const fo=p.querySelector('#fopts');
+    if(b.dataset.scope){only=b.dataset.scope==='one';relinkUI();return}
+    if(b.dataset.relink){snap();relink(it);save();rerenderKeep();openCard(id,anchor);toast('Back on the plan',true);return}
     if(b.dataset.pick){const k=b.dataset.pick,open=fo.dataset.k===k;p.querySelectorAll('[data-pick]').forEach(x=>x.classList.remove('open'));
       if(open){fo.innerHTML='';fo.dataset.k='';return}
-      const [lab,,,LF]=FLD.find(f=>f[1]===k);fo.dataset.k=k;b.classList.add('open');fo.innerHTML=`<h5>Change ${lab.toLowerCase()}</h5>`+pickBtns(LF(),it[k],k);return}
-    if(b.dataset.tog){upd(i=>i.asset=!i.asset);b.textContent=it.asset?'◪ Needed':'Not needed';return}
-    if(b.dataset.set){const k=b.dataset.set;let v=b.dataset.v;upd(i=>{i[k]=v;if(k==='ch'&&v==='task')i.type='task';else if(k==='ch'&&i.type==='task')i.type='tp'});
+      const [lab,,,LF]=FLD.find(f=>f[1]===k);fo.dataset.k=k;b.classList.add('open');fo.innerHTML=`<h5>Change ${lab.toLowerCase()}</h5>`+pickBtns(LF(it),it[k],k);return}
+    if(b.dataset.tog){upd('asset',i=>i.asset=!i.asset);b.textContent=it.asset?'◪ Needed':'Not needed';return}
+    if(b.dataset.set){const k=b.dataset.set;let v=b.dataset.v;
+      upd(k,i=>{i[k]=v;if(k==='ch'){i.sc='';if(v==='task')i.type='task';else if(i.type==='task')i.type='tp'}});
+      if(k==='ch'){openCard(id,anchor);return}
       b.parentElement.querySelectorAll('.pbtn').forEach(x=>x.classList.toggle('on',x===b));
-      const f=FLD.find(f=>f[1]===k);if(f){p.querySelector(`[data-pick="${k}"]`).outerHTML=curBtn(k,f[2],v);fo.innerHTML='';fo.dataset.k=''}}
-    if(b.dataset.mv){const n=+b.dataset.mv;upd(i=>{i.s+=n;i.e+=n});p.querySelector('#cS').value=iso(it.s);p.querySelector('#cE').value=iso(it.e)}
+      const f=FLD.find(f=>f[1]===k);if(f){p.querySelector(`[data-pick="${k}"]`).outerHTML=curBtn(k,f[2](it),v);fo.innerHTML='';fo.dataset.k=''}}
+    if(b.dataset.mv){const n=+b.dataset.mv;upd('date',i=>{i.s+=n;i.e+=n});p.querySelector('#cS').value=iso(it.s);p.querySelector('#cE').value=iso(it.e)}
   });
 }
 function rerenderKeep(){const id=popEl&&popEl.dataset.id;const keep=popEl;popEl=null;render();popEl=keep;if(id){const t=document.querySelector(`[data-id="${id}"]`);}}
@@ -1070,7 +1156,8 @@ function openMenu(id,anchor){
     ${it.pr?`<button class="pbtn" data-act="openproj" data-v="${it.pr}">▤ Open project</button>`:''}
     <button class="pbtn" data-act="ready" data-id="${id}">● Mark ready</button>
     ${it.inbox?`<button class="pbtn" data-act="unpark" data-id="${id}">▸ Schedule today</button>`:`<button class="pbtn" data-act="park" data-id="${id}">⇣ Park in Inbox</button>`}
-    <button class="pbtn red" data-act="del" data-id="${id}">🗑 Delete</button>`,anchor,'menu');
+    <button class="pbtn red" data-act="del" data-id="${id}">🗑 Delete${sibs(it).length?' for this campus':''}</button>
+    ${sibs(it).length?`<button class="pbtn red" data-act="delall" data-id="${id}">🗑 Delete for all ${sibs(it).length+1} campuses</button>`:''}`,anchor,'menu');
   if(el)el.classList.add('lift');
 }
 function openProj(pid,anchor){
@@ -1099,23 +1186,23 @@ function openProj(pid,anchor){
   });
 }
 function openCopyTo(id,anchor){
-  const it=get(id),ev=it.ev?EV.find(e=>e.id===it.ev):null;const picked=new Set();
-  const p=openPop(`<h5>Copy “${esc(it.t)}” to</h5><div class="pbtns" id="ctp">${CP.filter(c=>c.id!==it.cp).map(c=>`<button class="pbtn" data-c="${c.id}" style="--c:${c.c}"><i></i>${c.n}${ev&&ev.d[c.id]?` · ${dd(ev.d[c.id])} ${MON[mm(ev.d[c.id])]}`:''}</button>`).join('')}</div>
-    ${ev?`<small style="display:block;color:var(--mut);margin-top:8px;font-size:11px">Dates follow each campus's ${esc(ev.s)} date.</small>`:''}
+  const it=get(id),ev=it.ev?EV.find(e=>e.id===it.ev):null;const picked=new Set();const have=new Set([it.cp,...sibs(it).map(x=>x.cp)]);
+  const p=openPop(`<h5>Copy “${esc(it.t)}” to</h5><div class="pbtns" id="ctp">${CP.filter(c=>!have.has(c.id)).map(c=>`<button class="pbtn" data-c="${c.id}" style="--c:${c.c}"><i></i>${c.n}${ev&&ev.d[c.id]?` · ${dd(ev.d[c.id])} ${MON[mm(ev.d[c.id])]}`:''}</button>`).join('')}</div>
+    <small style="display:block;color:var(--mut);margin-top:8px;font-size:11px">${have.size>1?`Already planned at ${[...have].map(c=>byId(CP,c).s).join(', ')}. `:''}${ev?`Dates follow each campus's ${esc(ev.s)} date. `:''}Copies follow this plan: change one, they all change.</small>
     <div class="foot" style="display:flex;gap:6px;margin-top:10px"><button class="pbtn" data-all="1">All campuses</button><button class="pbtn acc" id="ctgo">Copy</button></div>`,anchor,'');
   p.style.width='300px';
   p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.c){picked.has(b.dataset.c)?picked.delete(b.dataset.c):picked.add(b.dataset.c);b.classList.toggle('on')}
     if(b.dataset.all){p.querySelectorAll('[data-c]').forEach(x=>{if(x.dataset.c!=='all'){picked.add(x.dataset.c);x.classList.add('on')}})}
-    if(b.id==='ctgo'){if(!picked.size)return;snap();
+    if(b.id==='ctgo'){if(!picked.size)return;snap();if(!it.grp)it.grp='g'+Date.now().toString(36);
       for(const c of picked){let delta=0;if(ev&&ev.d[c]&&ev.d[it.cp])delta=ev.d[c]-ev.d[it.cp];
-        items.push({...it,id:'i'+(uid++),cp:c,s:it.s+delta,e:it.e+delta,st:it.st==='done'?'prep':it.st});}
+        items.push({...it,id:'i'+(uid++),cp:c,s:it.s+delta,e:it.e+delta,st:it.st==='done'?'prep':it.st,chg:[],sc:it.ch==='fb'?'fb-'+c:it.sc});}
       save();closePop();render();toast(`Copied to ${picked.size} campus${picked.size>1?'es':''}`,true);}
   });
 }
 function openLayers(anchor){
   const sec=(t,dim,list)=>`<h5>${t}</h5><div class="pbtns">${list.map(o=>`<button class="pbtn${S.hide[dim].includes(o.id)?'':' on'}" data-f="${dim}" data-k="${o.id}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${o.g?o.g+' ':''}${esc(o.n)}</button>`).join('')}</div>`;
-  const p=openPop(`<div style="width:min(520px,calc(100vw - 40px))">${sec('Ministries','mi',MI)}${sec('Projects','pr',PR.filter(p=>!p.hid))}${sec('Events','ev',EV.map(e=>({id:e.id,n:e.n,c:'#1f2329'})))}${sec('Status','st',ST)}
+  const p=openPop(`<div style="width:min(520px,calc(100vw - 40px))">${sec('Ministries','mi',MI)}${sec('Categories','cat',CAT)}${sec('Projects','pr',PR.filter(p=>!p.hid))}${sec('Events','ev',EV.map(e=>({id:e.id,n:e.n,c:'#1f2329'})))}${sec('Status','st',ST)}
     <div class="foot" style="display:flex;gap:6px;margin-top:12px"><button class="pbtn" data-act="clearf">Show everything</button><button class="pbtn acc" data-act="close">Done</button></div></div>`,anchor);
   p.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;toggleF(b.dataset.f,b.dataset.k);b.classList.toggle('on')});
 }
@@ -1152,10 +1239,10 @@ const bkList=async()=>((await bkTx('readonly',st=>st.getAll()))||[]).sort((a,b)=
 async function gz(str){if(!window.CompressionStream)return{raw:str};return{gz:await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()}}
 async function gunz(o){if(o.raw!=null)return o.raw;return await new Response(new Blob([o.gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
 const localDay=(t=new Date())=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
-async function bkMake(kind){
-  const json=JSON.stringify({app:'Cadence',version:VERSION,items,projects:PR});const ts=Date.now();
+async function bkMake(kind,raw){
+  const json=raw||JSON.stringify({app:'Cadence',version:VERSION,schema:SCHEMA,items,projects:PR,lists:LISTS()});const ts=Date.now();
   const body=await gz(json);const bytes=body.gz?body.gz.byteLength:json.length;
-  const rec={id:kind+'-'+ts,ts,day:localDay(),kind,count:items.filter(i=>!i.del).length,bytes,size:json.length,...body};
+  const rec={id:kind+'-'+ts,ts,day:localDay(),kind,count:(raw?JSON.parse(raw).items:items).filter(i=>!i.del).length,bytes,size:json.length,...body};
   await bkTx('readwrite',st=>st.put(rec));await bkPrune();return rec;
 }
 async function bkPrune(){
@@ -1165,6 +1252,7 @@ async function bkPrune(){
   by('weekly').forEach(x=>{if(now-x.ts>BK.KEEP_WEEK_DAYS*DAY)drop.push(x.id)});
   by('pre-restore').slice(BK.KEEP_PRE).forEach(x=>drop.push(x.id));
   by('pre-reset').slice(BK.KEEP_PRE).forEach(x=>drop.push(x.id));
+  by('pre-upgrade').slice(BK.KEEP_PRE).forEach(x=>drop.push(x.id));
   by('manual').slice(BK.KEEP_MANUAL).forEach(x=>drop.push(x.id));
   if(drop.length)await bkTx('readwrite',st=>drop.forEach(id=>st.delete(id)));
 }
@@ -1177,18 +1265,18 @@ async function bkAuto(){ // daily snapshot + weekly snapshot, only when switched
   }catch(e){console.warn('backup failed',e)}
 }
 function bkDownload(json,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
-function bkSaveFile(){bkDownload(JSON.stringify({app:'Cadence',version:VERSION,saved:new Date().toISOString(),items,projects:PR}),`cadence-backup-${localDay()}.json`);S.lastFile=Date.now();save();toast('Backup file saved. On iPad choose “Save to Files”.')}
+function bkSaveFile(){bkDownload(JSON.stringify({app:'Cadence',version:VERSION,saved:new Date().toISOString(),schema:SCHEMA,items,projects:PR,lists:LISTS()}),`cadence-backup-${localDay()}.json`);S.lastFile=Date.now();save();toast('Backup file saved. On iPad choose “Save to Files”.')}
 async function bkRestoreData(json,label){
   const d=JSON.parse(json);if(!d||!Array.isArray(d.items))throw new Error('Not a Cadence backup');
   try{await bkMake('pre-restore')}catch(e){}
-  snap();items=d.items;if(Array.isArray(d.projects))setPR(d.projects);deriveProj();uid=1+Math.max(0,...items.map(i=>+String(i.id).slice(1)||0));save();closePop();render();
+  snap();adopt(d);save();closePop();renderTop();render();
   toast(`Restored ${label}`,true);
 }
 async function bkRestore(id){const r=(await bkList()).find(x=>x.id===id);if(!r)return;try{await bkRestoreData(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){toast("Couldn't restore that backup")}}
 function bkRestoreFile(){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
   inp.onchange=async()=>{const f=inp.files[0];if(!f)return;try{await bkRestoreData(await f.text(),'file '+f.name)}catch(e){toast("That file isn't a Cadence backup")}};inp.click()}
 const bkWhen=ts=>{const d=new Date(ts);return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})};
-const KLAB={daily:'Daily',weekly:'Weekly','pre-restore':'Before restore','pre-reset':'Before reset',manual:'Manual'};
+const KLAB={daily:'Daily',weekly:'Weekly','pre-restore':'Before restore','pre-reset':'Before reset','pre-upgrade':'Before upgrade',manual:'Manual'};
 async function bkPanelHTML(){
   let L=[];try{L=await bkList()}catch(e){}
   return `<div class="bkrow"><b>Automatic backups</b><div class="seg"><button class="pbtn${S.backups?' on':''}" data-act="bkon">On</button><button class="pbtn${!S.backups?' on':''}" data-act="bkoff">Off</button></div></div>
@@ -1313,22 +1401,23 @@ function act(b,e){
     case 'sel':S.selMode=!S.selMode;if(S.selMode)S.add=false;else sel.clear();render();break;
     case 'color':S.colorBy=S.colorBy==='ch'?'cp':'ch';save();render();break;
     case 'fold':S.fold=!S.fold;save();if(S.view==='gantt'){renderTools();flip(()=>rGantt())}else render();break;
-    case 'rows':{const p=openPop(`<h5>Gantt rows by</h5>${pickBtns([{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'},{id:'st',n:'Status'}],S.rowsBy,'rows')}`,b);
+    case 'rows':{const p=openPop(`<h5>Gantt rows by</h5>${pickBtns([{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'},{id:'cat',n:'Category'},{id:'st',n:'Status'}],S.rowsBy,'rows')}`,b);
       p.onclick=e=>{const x=e.target.closest('[data-v]');if(x){S.rowsBy=x.dataset.v;save();closePop();render()}};break}
-    case 'group':{const p=openPop(`<h5>Board columns by</h5>${pickBtns([{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'}],S.groupBy,'grp')}`,b);
+    case 'group':{const p=openPop(`<h5>Board columns by</h5>${pickBtns([{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'},{id:'cat',n:'Category'}],S.groupBy,'grp')}`,b);
       p.onclick=e=>{const x=e.target.closest('[data-v]');if(x){S.groupBy=x.dataset.v;save();closePop();render()}};break}
     case 'more':openLayers(b);break;
     case 'clearf':for(const k in S.hide)S.hide[k]=[];S.q='';save();closePop();renderTop();render();break;
     case 'close':closePop();break;
     case 'edit':openCard(id,document.querySelector(`.view [data-id="${id}"]`)||b);break;
-    case 'dup':{snap();const it=get(id),c={...it,id:'i'+(uid++),t:it.t};items.push(c);save();closePop();render();toast('Copied. Drag the copy where you want it',true);break}
+    case 'dup':{snap();const it=get(id),c={...it,id:'i'+(uid++),t:it.t,chg:[]};delete c.grp;items.push(c);save();closePop();render();toast('Copied. Drag the copy where you want it',true);break}
     case 'copyto':openCopyTo(id,document.querySelector(`.view [data-id="${id}"]`)||b);break;
-    case 'ready':snap();get(id).st='ready';save();closePop();render();break;
+    case 'ready':{snap();const n=edit(get(id),'st',i=>i.st='ready',false);save();closePop();render();if(n)toast(`Marked ready at ${n+1} campuses`,true);break}
     case 'del':softDelete([id]);break;
+    case 'delall':softDelete([id,...sibs(get(id)).map(x=>x.id)]);break;
     case 'restore':snap();get(id).del=false;save();closePop();render();toast('Restored',true);break;
     case 'update':closePop();toast('Checking for update…');checkUpdate(false);break;
     case 'reset':if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again to reset';b.classList.add('red');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Reset sample data';b.classList.remove('red')}},4000);break}
-      bkMake('pre-reset').catch(()=>{}).then(()=>{localStorage.removeItem(LS);setPR(JSON.parse(PR0));items=sample();deriveProj();hist=[];save();closePop();renderTop();render();toast('Sample data reset. A backup was saved first.')});break;
+      bkMake('pre-reset').catch(()=>{}).then(()=>{localStorage.removeItem(LS);resetLists();items=sample();deriveProj();hist=[];save();closePop();renderTop();render();toast('Sample data reset. A backup was saved first.')});break;
     case 'chtog':{const k=b.dataset.k,i=S.chOff.indexOf(k);i<0?S.chOff.push(k):S.chOff.splice(i,1);b.classList.toggle('on',i>=0);save();renderTop();render();toast(`${byId(CH,k).n} ${i<0?'off':'on'}`);break}
     case 'projedit':openProj(b.dataset.v,null);centrePop();break;
     case 'projnew':{snap();const pj=createProject('New project',T0);save();render();openProj(pj.id,null);centrePop();const t=popEl.querySelector('#pT');t.focus();t.select();break}
@@ -1348,10 +1437,10 @@ function act(b,e){
       const its=items.filter(i=>i.pr===pr&&!i.del);render();rGantt(its.length?Math.min(...its.map(i=>i.s))+14:T0);toast(`Showing ${byId(PR,pr).n} only. Tap “Show all” to clear`);break}
     case 'coll':{const k=b.dataset.k,i=S.coll.indexOf(k);i<0?S.coll.push(k):S.coll.splice(i,1);save();flip(()=>rGantt());break}
     case 'drill':{const d=+b.dataset.day,r=b.closest('.cell').getBoundingClientRect();S.anchor=d;animateCW(1,r.top+r.height/2);break}
-    case 'bmove':{const n=+b.dataset.n;snap();sel.forEach(id=>{const i=get(id);i.s+=n;i.e+=n});save();render();break}
+    case 'bmove':{const n=+b.dataset.n;snap();sel.forEach(id=>{const i=get(id);i.s+=n;i.e+=n;if(sibs(i).some(x=>!sel.has(x.id)))mark(i,'date')});save();render();break}
     case 'bcopy':{snap();const ids=[...sel];sel.clear();ids.forEach(id=>{const i=get(id);const c={...i,id:'i'+(uid++)};c.s+=7;c.e+=7;items.push(c);sel.add(c.id)});save();render();toast(`Copied ${ids.length} one week later`,true);break}
     case 'bcamp':{const ids=[...sel];const p=openPop(`<h5>Copy ${ids.length} items to</h5><div class="pbtns">${CP.map(c=>`<button class="pbtn" data-c="${c.id}" style="--c:${c.c}"><i></i>${c.n}</button>`).join('')}</div>`,b,'menu');
-      p.onclick=e=>{const x=e.target.closest('[data-c]');if(!x)return;snap();ids.forEach(id=>{const i=get(id);const ev=i.ev&&EV.find(v=>v.id===i.ev);const dl=ev&&ev.d[x.dataset.c]&&ev.d[i.cp]?ev.d[x.dataset.c]-ev.d[i.cp]:0;items.push({...i,id:'i'+(uid++),cp:x.dataset.c,s:i.s+dl,e:i.e+dl})});save();closePop();render();toast(`Copied to ${byId(CP,x.dataset.c).n}`,true)};break}
+      p.onclick=e=>{const x=e.target.closest('[data-c]');if(!x)return;snap();ids.forEach(id=>{const i=get(id);if(sibs(i).some(y=>y.cp===x.dataset.c)||i.cp===x.dataset.c)return;if(!i.grp)i.grp='g'+Date.now().toString(36)+id;const ev=i.ev&&EV.find(v=>v.id===i.ev);const dl=ev&&ev.d[x.dataset.c]&&ev.d[i.cp]?ev.d[x.dataset.c]-ev.d[i.cp]:0;items.push({...i,id:'i'+(uid++),cp:x.dataset.c,s:i.s+dl,e:i.e+dl,chg:[]})});save();closePop();render();toast(`Copied to ${byId(CP,x.dataset.c).n}`,true)};break}
     case 'bdel':softDelete([...sel]);sel.clear();render();break;
     case 'bclear':sel.clear();S.selMode=false;render();break;
   }
@@ -1381,7 +1470,7 @@ function openAdd(info,x,y){
   const box=document.createElement('div');box.className='addbox';box.id='addbox';
   const where=info.newproj?['New project · starts '+fmt(info.day)]:[fmt(info.day)];
   if(info.set)where.push(byId(CH,info.set.ch).s+' · '+byId(CP,info.set.cp).n+' · slot '+(info.slot+1));
-  if(info.key!=null){const L={ch:CH,cp:CP,pr:PR,mi:MI,st:ST}[info.field];where.push(byId(L,info.key).n||'')}
+  if(info.key!=null){const L={ch:CH,cp:CP,pr:PR,mi:MI,st:ST,cat:CAT}[info.field];where.push(byId(L,info.key).n||'')}
   box.innerHTML=`<input placeholder="Name, then Enter" enterkeyhint="done"><small>${esc(where.join(' · '))}</small>`;
   document.body.appendChild(box);
   box.style.left=Math.max(6,Math.min(innerWidth-box.offsetWidth-6,x-20))+'px';box.style.top=Math.max(6,Math.min(innerHeight-box.offsetHeight-6,y-18))+'px';
@@ -1397,7 +1486,7 @@ function createItem(t,info){
   snap();
   if(info.newproj){const pj=createProject(t,info.day);save();render();toast(`Project “${t}” added. Drag or stretch its bar`,true);return pj}
   const one=k=>{const v=CP.filter(c=>!S.hide.cp.includes(c.id));return v.length===1?v[0].id:k};
-  const it={id:'i'+(uid++),t,type:'tp',ch:lastCh,cp:one('all'),mi:'gen',pr:'',ev:'',asset:false,notes:'',del:false,s:info.day,e:info.day,st:'idea'};
+  const it={id:'i'+(uid++),t,type:'tp',ch:lastCh,cp:one('all'),mi:'gen',pr:'',ev:'',cat:'',sc:'',chg:[],asset:false,notes:'',del:false,s:info.day,e:info.day,st:'idea'};
   if(info.key!=null&&info.field)it[info.field]=info.key;
   if((S.view==='week'||S.view==='tasks')&&info.field==null&&!info.set)it.ch='task';
   if(info.set)Object.assign(it,info.set);
@@ -1437,7 +1526,7 @@ document.addEventListener('pointermove',e=>{
 document.addEventListener('touchmove',e=>{if(P&&(P.lifted||P.mode==='rz'))e.preventDefault()},{passive:false});
 document.addEventListener('pointerup',e=>{
   if(!P)return;const p=P;P=null;clearTimeout(p.t1);clearTimeout(p.t2);
-  if(p.mode==='rz'){if(p.days){const it=get(p.id);it.e=it.s+p.days-1;save()}render();return}
+  if(p.mode==='rz'){if(p.days){const it=get(p.id);if(isP(p.id))it.e=it.s+p.days-1;else edit(it,'date',i=>i.e=i.s+p.days-1,false);save()}render();return}
   if(p.drag){endDrag(e,p);return}
   p.el.classList.remove('lift');
   tap(p.id,p.el,e.target);
@@ -1482,12 +1571,22 @@ function endDrag(e,p){
     save();render();toast(`New project “${pj.n}”. The item is its first task`,true);return}
   let newS=it.s;if(dz==='row')newS=info.day-p.grabDay;else if(dz==='day'||dz==='slot')newS=info.day;else if(it.inbox)newS=info.day;
   const delta=newS-it.s;
-  const group=sel.has(it.id)?[...sel].map(get):[it];
+  const single=!sel.has(it.id),wasInbox=!!it.inbox;
+  const group=single?[it]:[...sel].map(get);
+  const fld=info.key!=null&&info.field&&info.field!=='cp'?info.field:null;
+  // copies of this item at other campuses that still follow the plan
+  const fol=single&&!wasInbox&&it.type!=='event'?sibs(it):[];
+  for(const x of fol){let moved=false;if(delta&&!x.chg.includes('date')){x.s+=delta;x.e+=delta;moved=true}
+    if(fld&&!x.chg.includes(fld)&&x[fld]!==info.key){x[fld]=info.key;if(fld==='ch')x.type=info.key==='task'?'task':info.key==='event'?'event':'tp';moved=true}x._f=moved}
+  const nf=fol.filter(x=>x._f).length;fol.forEach(x=>delete x._f);
+  const evN=single&&it.type==='event'&&delta?shiftEvent(it,delta):0;
   for(const x of group){x.s+=delta;x.e+=delta;if(info.key!=null&&info.field)x[info.field]=info.key;if(info.field==='ch')x.type=x.ch==='task'?'task':x.ch==='event'?'event':'tp';
     if(info.set){Object.assign(x,info.set);x.slot=info.slot;x.type=x.type==='task'?'tp':x.type}
     if(x.inbox){x.inbox=false;delete x.at}}
   save();render();
   if(fromDrawer){toast(`Scheduled for ${fmt(it.s)}`,true);return}
+  if(evN){toast(`Moved ${byId(CP,it.cp).n} ${it.t} and ${evN} of its touchpoints`,true);return}
+  if(nf){const id=it.id,cp=byId(CP,it.cp).n;toast(`Changed for ${nf+1} campuses`,false,`Only ${cp}`,()=>{undo();const y=get(id);y.s+=delta;y.e+=delta;if(fld){y[fld]=info.key;mark(y,fld)}if(delta)mark(y,'date');if(info.field==='cp')y.cp=info.key;save();render();toast(`Changed for ${cp} only`,true)},7000);return}
   toast(delta?`Moved ${delta>0?'+':''}${delta} day${Math.abs(delta)===1?'':'s'}`:'Moved',true);
 }
 
@@ -1582,7 +1681,7 @@ view.addEventListener('touchend',e=>{if(e.touches.length<2&&pz){pz=null;if(S.vie
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
 initCalScroll();load();renderTop();render();
-if(upgraded){save();setTimeout(()=>toast('v0.15 adds sample items for the new channels. To see them: More → Reset sample data',false,null,null,8000),700)}
+if(upgraded){save();setTimeout(()=>toast('Data updated for v0.16 (a backup was saved first). More → Reset sample data shows the new sample.',false,null,null,9000),700)}
 setTimeout(()=>checkUpdate(true),1500);
 setTimeout(bkAuto,2500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)bkAuto()});
