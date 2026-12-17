@@ -628,7 +628,7 @@ i.clsd{display:inline-block;font-style:normal;font-size:9.5px;margin:0 0 0 3px;p
 
 <script>
 "use strict";
-const VERSION='v0.23';
+const VERSION='v0.23.1';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -1597,6 +1597,7 @@ function openHelp(gl){
     <li>Tap <b>↻ Update</b> at the bottom of the menu (in More on a phone) to get the newest version. Your data is kept.</li></ul>
     <h4 id="hfiles" style="margin:16px 0 4px">Your files</h4>
     <p>Cadence keeps your plan in one file in Google Drive. Every device connected to that file shows the same plan.</p>
+    <p><a class="pbtn acc" href="guide/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;height:auto;min-height:40px;padding:8px 14px">How sync and backups work (with pictures) ›</a></p>
     <table class="htab"><tr><th>File</th><th>What it is</th></tr>
     <tr><td><b>Cadence data</b> <b class="rl">REAL</b></td><td>Kate's real plan. It lives in Kate's Google Drive.</td></tr>
     <tr><td><b>Cadence Backups</b> folder</td><td>Automatic backups: one a day for a month, then one a month for 6 months. Each Google account has its own folder.</td></tr></table>
@@ -1604,18 +1605,22 @@ function openHelp(gl){
     <li>The badge in More → Sync shows which file you're on. A <b>DEMO</b> file always has a striped amber banner, so you can't mistake it for the real plan.</li>
     <li>To find the files, open the <b>Google Drive</b> app or drive.google.com and search “Cadence”. You never need Google Cloud for this.</li>
     <li>Don't move or delete these files in Drive. To start over, use More → Backups and restore.</li>
+    <li>If the <b>Sync button has an amber dot</b>, backups to Drive have paused. Open More → Sync and tap “Sign in and sync”.</li>
     </ul>
     <p style="margin-top:10px"><b>For Muz / testing</b></p>
     <table class="htab"><tr><th>File or app</th><th>What it is</th></tr>
     <tr><td>Kate's <b class="rl">REAL</b> file</td><td>Shared with Muz, so Muz can edit the real plan from Muz's own devices.</td></tr>
     <tr><td>Muz's <b class="dm">DEMO</b> file</td><td>Practice data in Muz's Drive, used with the main app.</td></tr>
     <tr><td>Beta <b class="dm">DEMO</b> file</td><td>Practice data used only by the beta app.</td></tr>
-    <tr><td>“Cadence Backups – Kate REAL”</td><td>Muz's own backups of Kate's file, in Muz's Drive. Kate's backups are in Kate's own “Cadence Backups” folder.</td></tr></table>
+    <tr><td>“Cadence Backups – Kate REAL”</td><td>Muz's own backups of Kate's file, in Muz's Drive. Kate's backups are in Kate's own “Cadence Backups” folder.</td></tr>
+    <tr><td>“Cadence Backups – Demo” and “– Beta”</td><td>Backups of Muz's Demo file and the Beta Demo file, kept apart so they never mix.</td></tr></table>
     <ul>
     <li><b>Main app</b> (muz4x4.github.io/Cadence/) and <b>beta app</b> (…/Cadence/beta/) have separate addresses, home-screen icons (beta is amber with “BETA”), data and backups on each device. A change in one never shows in the other.</li>
     <li>Beta always shows the DEMO banner and refuses to open a REAL file, so testing can't touch Kate's plan.</li>
     <li><b>Mark as REAL / Demo</b> only changes the label inside the file and the badge in the app. It never renames the file, so you can name files however you like in Drive.</li>
     <li>Recent files in More → Sync switches between files with one tap. Any unsynced edits go to the old file first.</li>
+    <li>Restore from Drive lists only the current file's backups. A REAL file refuses backups from any other file.</li>
+    <li>The <a href="guide/#short" target="_blank" rel="noopener">full guide</a> has diagrams of every device and app, the backup folders, how long backups are kept, and annotated screens.</li>
     </ul>
     <h4 id="gloss" style="margin:16px 0 4px">Glossary</h4>
     <dl class="gl">
