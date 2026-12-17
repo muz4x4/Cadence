@@ -529,7 +529,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
 
 <script>
 "use strict";
-const VERSION='v0.22';
+const VERSION='v0.22.1';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -1820,7 +1820,6 @@ function openSync(){
     if(a==='dbkon'||a==='dbkoff'){SY.driveBk=a==='dbkon';sySave();setSync(SY.state||'ok');updSyncUI(true);toast(SY.driveBk?'Drive backups on for this device':'Drive backups off for this device');return}
     if(a==='new'){b.disabled=true;try{await driveCreate(b.dataset.l);setSync('ok');toast(`Drive file “${SY.name}” created. This device now syncs to it.`)}catch(err){setSync('error',err.message);toast("Couldn't create the Drive file: "+err.message)}return}
     if(a==='label'){if(BETA)return;SY.label=SY.label==='REAL'?'Demo':'REAL';SY.dirty=true;sySave();
-      try{await gapi_('PATCH',`${DAPI}/${SY.fileId}?fields=name`,JSON.stringify({name:'Cadence data – '+SY.label}),'application/json');SY.name='Cadence data – '+SY.label}catch(err){}
       addRecent();sySave();syncNow(false);setSync(SY.state||'ok');applyMode();updSyncUI(true);nowOn();return}
     if(a==='disc'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to disconnect';return}
       if(!(await flushFirst()))return;
