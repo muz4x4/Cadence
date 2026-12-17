@@ -569,6 +569,7 @@ html.dark .pop .lhead .rv{background:#7b8591}
   .lrows{max-height:none;overflow:visible}.listpop{display:block}
 }
 .mstat .vfoot{margin:0 0 10px}
+.livenote{background:#fff4d6;color:#5a4200;border:1px solid #e9c46a;border-radius:9px;padding:8px 10px;margin:6px 0;font-size:13px;display:flex;flex-direction:column;gap:6px}.livenote.gone{background:#fde8e8;color:#7a1f1f;border-color:#e8a0a0}html.dark .livenote{background:#3a3220;color:#f3e2b3;border-color:#6b5a2e}html.dark .livenote.gone{background:#3a2222;color:#f3c2c2;border-color:#6b3a3a}
 .bkb2{flex-wrap:wrap}.bkb2>div:first-child{flex:1;min-width:150px}.bkb2 .pbtns{flex:none}.bkconf{flex-basis:100%;background:var(--bg3);border-radius:8px;padding:8px;font-size:13px;display:flex;flex-direction:column;gap:6px}
 .lrow .lgrip{width:40px;height:40px;flex:none;border-radius:8px;background:var(--bg);color:var(--mut);font-size:22px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .lrow .lgrip:active{cursor:grabbing;background:var(--bg3)}
@@ -629,7 +630,7 @@ i.clsd{display:inline-block;font-style:normal;font-size:9.5px;margin:0 0 0 3px;p
 
 <script>
 "use strict";
-const VERSION='v0.24.1';
+const VERSION='v0.25';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -1386,6 +1387,40 @@ function setDone(){if(!popEl)return;const hs=[];if(EDIT())hs.push(...popEl.query
   if(!x.previousElementSibling||!x.previousElementSibling.classList.contains('rv'))x.insertAdjacentHTML('beforebegin','<button class="rv" data-revert="1">↶ Revert</button>')})}
 function setClose(){if(!popEl)return;popSavedF=false;popEl.querySelectorAll(':scope>.lhead .rv').forEach(x=>x.remove());popEl.querySelectorAll(':scope>.lhead .x').forEach(x=>{x.classList.remove('done');x.textContent='Close'})}
 function popRedraw(){if(popEl&&popEl._re){const f=popEl._re;f()}}
+/* after a sync (or another tab) brings in changes: redraw the open pop-up page in place.
+   The field you're typing in keeps your text; if the other device changed that same field, a note offers Use theirs / Keep mine. */
+let LIVEB=false; // while a sync redraws the pop-up, the old field going away must not save over the new data
+for(const ev of ['change','blur','focusout'])window.addEventListener(ev,e=>{if(LIVEB)e.stopImmediatePropagation()},true);
+function fieldKey(el){const c=el.closest('[data-lid],[data-id]');return [c?(c.dataset.lid||c.dataset.id):'',el.id||'',el.dataset.lf||el.dataset.f||el.name||'',el.tagName].join('|')}
+function findField(key){if(!popEl)return null;for(const el of popEl.querySelectorAll('input,textarea'))if(fieldKey(el)===key)return el;return null}
+function liveRefresh(){
+  if(!popEl||!popEl._re||restoring)return;
+  if(popEl.querySelector(':scope>.drill:not(.edit)'))return; // a field picker is open: leave it, it redraws when you go back
+  const a=document.activeElement,typing=a&&popEl.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='date'?a:null;
+  const F=typing&&{key:fieldKey(typing),mine:typing.value,base:typing.defaultValue,ss:typing.selectionStart,se:typing.selectionEnd,lab:typing.getAttribute('aria-label')||typing.placeholder||'This field'};
+  const scr=[popEl,...popEl.querySelectorAll('.lrows,.bklist,.drill,.dbody')].map(x=>x.scrollTop);
+  LIVEB=true;try{popRedraw()}finally{LIVEB=false}if(!popEl)return;
+  [popEl,...popEl.querySelectorAll('.lrows,.bklist,.drill,.dbody')].forEach((x,i)=>{if(scr[i]!=null)x.scrollTop=scr[i]});
+  if(F){const n=findField(F.key);if(n){const theirs=n.value,mineEdited=F.mine!==F.base;if(mineEdited)n.value=F.mine;n.focus({preventScroll:true});if(mineEdited)try{n.setSelectionRange(F.ss,F.se)}catch(e){}
+    if(mineEdited&&theirs!==F.mine&&theirs!==F.base)liveNote(n,F.lab,theirs,F.mine)}}
+  liveGone();
+}
+function liveNote(n,lab,theirs,mine){const d=document.createElement('div');d.className='livenote';
+  d.innerHTML=`<span>Changed on another device: ${esc(lab)} is now “${esc(theirs)}”.</span><span class="pbtns"><button class="pbtn acc" data-lv="t">Use theirs</button><button class="pbtn" data-lv="m">Keep mine</button></span>`;
+  n.insertAdjacentElement('afterend',d);
+  d.addEventListener('pointerdown',e=>e.preventDefault()); // keep the field focused
+  d.addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(!b)return;e.stopPropagation();
+    n.value=b.dataset.lv==='t'?theirs:mine;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));d.remove()})}
+function liveGone(){if(!popEl)return;let what=null,fix=null;
+  const id=popEl.dataset.id;
+  if(id&&!isP(id)){const it=get(id);if(it&&it.del&&!it.gone){what='This item';fix=()=>restoreItem(it)}}
+  else if(id&&isP(id)){const p=PR.find(x=>'P:'+x.id===id);if(p&&p.bin){what='This project';fix=()=>unbinEntry('pr',p)}}
+  const ld=popEl.querySelector(':scope>.drill .ldet[data-lid]');
+  if(!what&&ld){const o=listOf(LT).find(x=>x.id===ld.dataset.lid);if(o&&o.bin){what=`“${o.n}”`;fix=()=>unbinEntry(LT,o)}}
+  if(!what)return;const host=popEl.querySelector(':scope>.drill .dbody')||popEl.querySelector('.lhead')?.parentElement||popEl;
+  const d=document.createElement('div');d.className='livenote gone';d.innerHTML=`<span>${what} was deleted on another device. It's in the Bin.</span><span class="pbtns"><button class="pbtn acc" data-lvr="1">Restore</button></span>`;
+  const hd=host.querySelector(':scope>.lhead');hd?hd.insertAdjacentElement('afterend',d):host.prepend(d);
+  d.querySelector('[data-lvr]').addEventListener('click',e=>{e.stopPropagation();snap();fix();deriveProj();save();renderTop();render();popRedraw();toast('Restored',true)})}
 document.addEventListener('click',e=>{
   const rv=e.target.closest('[data-revert]');
   if(rv&&rv.closest('.drill')&&drillBase){e.stopPropagation();const before=capState(),base=drillBase,p=rv.closest('.pop');drillBase=null;restoreState(base);if(p._ud)p._ud();popUndo=null;popPrev=capState();if(popPrev===popBase)popSavedF=false;popRedraw();toast('Changes reverted',false,'Undo',()=>{restoreState(before);popRedraw()},6000);return}
@@ -1881,7 +1916,7 @@ async function doSync(manual,quiet){
     let push=SY.dirty,remote=null;const gen=chgGen;
     if(String(m.version)!==SY.ver){remote=await (await gapi_('GET',`${DAPI}/${SY.fileId}?alt=media`)).json();
       const res=mergeRemote(remote);push=push||res.push;
-      if(res.changed){seedSeen();save(true);renderTop();render();if(res.conflicts)toast(`${res.conflicts} item${res.conflicts>1?'s were':' was'} changed on two devices. The newest edit was kept; the other is in the Bin.`,false,null,null,8000)}}
+      if(res.changed){seedSeen();save(true);renderTop();render();liveRefresh();if(res.conflicts)toast(`${res.conflicts} item${res.conflicts>1?'s were':' was'} changed on two devices. The newest edit was kept; the other is in the Bin.`,false,null,null,8000)}}
     if(m.name)SY.name=m.name;if(m.owners)SY.owner=m.owners&&m.owners[0]?(m.owners[0].displayName||m.owners[0].emailAddress):SY.owner;if(m.capabilities)SY.canEdit=m.capabilities.canEdit!==false;
     if(remote&&remote.label!=null&&remote.label!==SY.label){SY.label=remote.label;applyMode();addRecent();
       if(BETA&&SY.label==='REAL'){SY.fileId='';sySave();setSync('');toast('This file was marked REAL, so beta disconnected from it.',false,null,null,8000);return}}
@@ -2672,7 +2707,7 @@ document.addEventListener('click',e=>{
   if(dn_){const d=+dn_.closest('[data-day]').dataset.day;const i=S.off.indexOf(d);i<0?S.off.push(d):S.off.splice(i,1);save();render();toast(i<0?'Marked as a day off':'Day off cleared');return}
   if(!e.target.closest('.addbox'))closeAdd();
 });
-addEventListener('storage',e=>{if(e.key!==LS||!e.newValue)return;try{const d=JSON.parse(e.newValue);if(!d||!d.items)return;closeAdd(false);closePop();adopt(d);renderTop();render();toast('Updated with changes made in another tab or window',false,null,null,5000)}catch(_){}});
+addEventListener('storage',e=>{if(e.key!==LS||!e.newValue)return;try{const d=JSON.parse(e.newValue);if(!d||!d.items)return;adopt(d);renderTop();render();liveRefresh();toast('Updated with changes made in another tab or window',false,null,null,5000)}catch(_){}});
 let INQ=''; // a half-typed Inbox idea survives redraws until Enter
 document.addEventListener('input',e=>{
   if(e.target.id==='q'){S.q=e.target.value;render()}
