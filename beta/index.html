@@ -74,7 +74,7 @@ body:not(.railx) .rail .vfoot .upd{font-size:15px!important}
 .bkh{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);padding:7px 8px 3px;background:var(--bg2)}
 .bki small{display:block;color:var(--mut);font-size:10.5px}
 .bki .pbtn{height:30px;flex:none}
-.help{width:min(460px,calc(100vw - 24px));font-size:13px;line-height:1.55}
+.help{width:min(460px,calc(100vw - 40px));font-size:13px;line-height:1.55}
 .help h4{font-size:17px;margin:0 40px 6px 0}
 .help p{margin:0 0 8px;color:var(--ink)}
 .help ul,.help ol{margin:0 0 8px 18px}
@@ -455,6 +455,8 @@ body:not(.railx) .rail .syl .lbl{display:none}
 .pickon{background:var(--accsoft);border-radius:10px;padding:8px 10px;font-size:12.5px;margin-bottom:8px}
 .lmore{display:flex;flex-direction:column;gap:6px}
 .lmore .bknote{margin:0}
+.htab{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}.htab th,.htab td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}.htab th{background:var(--bg2);font-size:11px;text-transform:uppercase;color:var(--mut)}
+.help b.rl,.help b.dm{font-size:10px;padding:1px 5px;border-radius:5px;color:#fff}.help b.rl{background:#c62828}.help b.dm{background:#b67a00}
 .gl dt{font-weight:700;margin-top:6px}.gl dd{margin:0 0 2px 0;color:var(--ink)}
 .forlink{background:var(--bg2);border-radius:10px;padding:6px 8px;font-size:12px;margin:6px 0;display:flex;align-items:center;gap:8px}
 .forlink span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -529,7 +531,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
 
 <script>
 "use strict";
-const VERSION='v0.22.1';
+const VERSION='v0.22.2';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -1421,6 +1423,28 @@ function openHelp(gl){
     <ul><li>Nothing is ever really deleted. Deleted items go to the Bin (More → Backups and restore), and Undo is in every message.</li>
     <li><b>Backups are automatic.</b> On this device, a snapshot every 5 minutes while you work, kept back to 6 months. In Google Drive's “Cadence Backups” folder, one a day for a month, then one a month for 6 months. Restore in More → Backups and restore.</li>
     <li>Tap <b>↻ Update</b> at the bottom of the menu (in More on a phone) to get the newest version. Your data is kept.</li></ul>
+    <h4 id="hfiles" style="margin:16px 0 4px">Your files</h4>
+    <p>Cadence keeps your plan in one file in Google Drive. Every device connected to that file shows the same plan.</p>
+    <table class="htab"><tr><th>File</th><th>What it is</th></tr>
+    <tr><td><b>Cadence data</b> <b class="rl">REAL</b></td><td>Kate's real plan. It lives in Kate's Google Drive.</td></tr>
+    <tr><td><b>Cadence Backups</b> folder</td><td>Automatic backups: one a day for a month, then one a month for 6 months. Each Google account has its own folder.</td></tr></table>
+    <ul>
+    <li>The badge in More → Sync shows which file you're on. A <b>DEMO</b> file always has a striped amber banner, so you can't mistake it for the real plan.</li>
+    <li>To find the files, open the <b>Google Drive</b> app or drive.google.com and search “Cadence”. You never need Google Cloud for this.</li>
+    <li>Don't move or delete these files in Drive. To start over, use More → Backups and restore.</li>
+    </ul>
+    <p style="margin-top:10px"><b>For Muz / testing</b></p>
+    <table class="htab"><tr><th>File or app</th><th>What it is</th></tr>
+    <tr><td>Kate's <b class="rl">REAL</b> file</td><td>Shared with Muz, so Muz can edit the real plan from Muz's own devices.</td></tr>
+    <tr><td>Muz's <b class="dm">DEMO</b> file</td><td>Practice data in Muz's Drive, used with the main app.</td></tr>
+    <tr><td>Beta <b class="dm">DEMO</b> file</td><td>Practice data used only by the beta app.</td></tr>
+    <tr><td>“Cadence Backups – Kate REAL”</td><td>Muz's own backups of Kate's file, in Muz's Drive. Kate's backups are in her own “Cadence Backups” folder.</td></tr></table>
+    <ul>
+    <li><b>Main app</b> (muz4x4.github.io/Cadence/) and <b>beta app</b> (…/Cadence/beta/) have separate addresses, home-screen icons (beta is amber with “BETA”), data and backups on each device. A change in one never shows in the other.</li>
+    <li>Beta always shows the DEMO banner and refuses to open a REAL file, so testing can't touch Kate's plan.</li>
+    <li><b>Mark as REAL / Demo</b> only changes the label inside the file and the badge in the app. It never renames the file, so you can name files however you like in Drive.</li>
+    <li>Recent files in More → Sync switches between files with one tap. Any unsynced edits go to the old file first.</li>
+    </ul>
     <h4 id="gloss" style="margin:16px 0 4px">Glossary</h4>
     <dl class="gl">
     <dt>Touchpoint</dt><dd>One piece of comms in one channel on a date, such as “Carols FB post, Mackenzie, 3 Dec”. It can run for several days, like a website banner. This is the main thing you plan.</dd>
@@ -1448,7 +1472,7 @@ function openHelp(gl){
     <li>A “Prepare asset” task is linked to its touchpoint. Tap it, then “Open touchpoint”.</li>
     </ul></div>`,null);
   centrePop();
-  if(gl){const g=p.querySelector('#gloss');const hd=p.querySelector('.lhead');p.scrollTop=g.offsetTop-(hd?hd.offsetHeight:0)-8}
+  if(gl){const g=p.querySelector(gl==='files'?'#hfiles':'#gloss');const hd=p.querySelector('.lhead');p.scrollTop=g.offsetTop-(hd?hd.offsetHeight:0)-8}
 }
 /* ================= backups: compressed snapshots in IndexedDB on this device ================= */
 const MIN=60e3;
@@ -1994,7 +2018,7 @@ function openMore(pg){
     <h5>Opens on</h5>${seg('startView',[['last','Last view'],['week','Week'],['gantt','Gantt'],['cal','Calendar'],['tasks','Tasks']],S.startView||'last')}
     <div class="bknote" style="margin-top:8px">It always opens on today.</div></div>`}
   if(pg==='help')h=W(380)+H('Help and version')+`<p class="pdesc">How to use Cadence, what the words mean, and which version you have.</p>
-    ${vfootHTML()}<div class="pbtns"><button class="pbtn" data-act="help">? Getting started</button><button class="pbtn" data-act="gloss">Glossary</button><a class="pbtn" href="${BETA?'../':''}privacy.html" target="_blank" rel="noopener">Privacy</a></div></div>`;
+    ${vfootHTML()}<div class="pbtns"><button class="pbtn" data-act="help">? Getting started</button><button class="pbtn" data-act="hfiles">Your files</button><button class="pbtn" data-act="gloss">Glossary</button><a class="pbtn" href="${BETA?'../':''}privacy.html" target="_blank" rel="noopener">Privacy</a></div></div>`;
   if(pg==='danger')h=W(360)+H('Danger zone')+`<p class="pdesc">These replace everything on this device. Each one saves a backup first and asks you to type RESET.</p>
     <div class="pbtns"><button class="pbtn" data-act="rsconf" data-k="sample">Reload sample data</button><button class="pbtn red" data-act="rsconf" data-k="clear">Clear all data</button></div></div>`;
   const p=openPop(h,null);p.dataset.page=pg;centrePop();
@@ -2094,6 +2118,7 @@ function act(b,e){
     case 'settings':openSettings(b.closest('.pop')?null:b);break;
     case 'mpage':openMore(b.dataset.v);break;
     case 'gloss':openHelp(true);break;
+    case 'hfiles':openHelp('files');break;
     case 'help':openHelp();break;
     case 'bkon':S.backups=true;save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();bkAuto().then(bkRefresh);toast('Automatic backups on');break;
     case 'bkoff':S.backups=false;save();bkRefresh();toast('Automatic backups off');break;
