@@ -359,12 +359,12 @@ body:not(.railx) .rail .syl .lbl{display:none}
 .lhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .lhead .x{float:none!important;margin:0!important;flex:none}
 .lhead{margin-bottom:8px}.lhead h4{margin:0!important}
-.listpop{width:min(620px,calc(100vw - 16px));max-height:calc(100vh - 24px);display:flex;flex-direction:column}
+.listpop{width:min(620px,calc(100vw - 16px));max-height:calc(100dvh - 16px);display:flex;flex-direction:column}
 .lists{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
 .lists h4{font-size:17px;margin:0 50px 0 0}
 .ltabs{display:flex;flex-wrap:wrap;gap:4px}
 .ltabs .pbtn{height:36px}
-.lrows{overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:120px;max-height:calc(100vh - 260px);padding:2px}
+.lrows{overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:120px;max-height:calc(100dvh - 280px);padding:2px}
 .lrow{display:flex;align-items:center;gap:6px;padding:4px;border-radius:10px;background:var(--bg2)}
 .lrow.hid{opacity:.5}
 .lrow .ln{flex:1;min-width:80px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:14px;outline:0}
@@ -433,8 +433,31 @@ body:not(.railx) .rail .syl .lbl{display:none}
 .card2 .foot{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
 .pop .x{float:right;position:relative;margin:-4px -4px 6px 10px;width:44px;height:44px;border-radius:22px;font-size:20px;font-weight:700;color:var(--ink);background:var(--bg2);display:flex;align-items:center;justify-content:center;z-index:2}
 .pop .x:hover,.pop .x:active{background:var(--bg3)}
-.card2 .ttl{width:calc(100% - 54px)}
-.card2 .ttl ~ *{clear:both}
+.card2 .lhead .ttl{flex:1;min-width:0;width:auto;border-bottom:0;padding:0}
+.pop{max-height:calc(100dvh - 16px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.pop .lhead{position:sticky;top:-12px;margin:-12px -12px 8px;padding:8px 8px 8px 12px;background:var(--bg);z-index:5;border-bottom:1px solid var(--line);border-radius:14px 14px 0 0}
+.pop .lhead h4{flex:1;min-width:0;font-size:15px}
+.pop .lhead .x,.pop .x{float:none;margin:0;width:auto;min-width:76px;padding:0 16px;height:44px;border-radius:22px;font-size:14px;font-weight:700}
+.pop .x.done{background:#1f9d55;color:#fff}
+.pop .lhead .bkb{flex:none;width:44px;height:44px;border-radius:22px;background:var(--bg2);font-size:20px;font-weight:700}
+.lhead .svh{font-size:12px;font-weight:700;color:#1f9d55;white-space:nowrap;transition:opacity .4s}
+.lhead .svh.ing,.svd.ing{color:var(--mut)}
+.svd{position:absolute;right:14px;font-size:11.5px;font-weight:700;color:#1f9d55;background:var(--bg);padding:2px 8px;border-radius:9px;box-shadow:0 1px 4px rgba(0,0,0,.15);pointer-events:none;z-index:6;transition:opacity .4s}
+.svd.out,.svh.out{opacity:0}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 12px;border-radius:12px;background:var(--bg2);margin-bottom:6px;min-height:56px}
+.mrow .mi{font-size:20px;width:28px;text-align:center;flex:none}
+.mrow b{display:block;font-size:14px}.mrow small{display:block;color:var(--mut);font-size:12px;line-height:1.35}
+.mrow .chev{margin-left:auto;color:var(--mut);font-size:18px}
+.mrow.danger{background:none;border:1px solid #e3b3b3;margin-top:14px}.mrow.danger b{color:#c62828}
+.pdesc{color:var(--mut);font-size:12.5px;margin:0 0 10px}
+.lsec{display:flex;align-items:center;gap:6px;margin:10px 0 5px}.lsec h5{margin:0!important;flex:1}
+.lsec .pbtn{height:26px;padding:0 9px;font-size:11.5px}
+.pickon{background:var(--accsoft);border-radius:10px;padding:8px 10px;font-size:12.5px;margin-bottom:8px}
+.lmore{display:flex;flex-direction:column;gap:6px}
+.lmore .bknote{margin:0}
+.gl dt{font-weight:700;margin-top:6px}.gl dd{margin:0 0 2px 0;color:var(--ink)}
+.forlink{background:var(--bg2);border-radius:10px;padding:6px 8px;font-size:12px;margin:6px 0;display:flex;align-items:center;gap:8px}
+.forlink span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .addbox{position:fixed;z-index:120;display:flex;gap:4px;align-items:center;background:var(--bg);border:2px solid var(--acc);border-radius:10px;padding:3px;box-shadow:var(--shadow)}
 .addbox input{border:0;outline:0;background:none;width:200px;height:28px;padding:0 6px;font-size:14px}
 .addbox small{font-size:10px;color:var(--mut);padding-right:6px;white-space:nowrap}
@@ -478,7 +501,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
   .fab svg{width:24px;height:24px}
   .fab.add{right:74px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
   .fab.add.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-  .card2{width:auto;left:6px!important;right:6px;top:auto!important;bottom:calc(60px + env(safe-area-inset-bottom));max-height:70vh}
+  .card2{width:auto;left:6px!important;right:6px;top:auto!important;bottom:calc(60px + env(safe-area-inset-bottom));max-height:calc(100dvh - 80px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
   .col{width:78vw}
   .bulk{bottom:calc(128px + env(safe-area-inset-bottom))}
   .toast{top:calc(env(safe-area-inset-top) + 88px);bottom:auto;transform:translateX(-50%) translateY(calc(-100% - 140px));max-width:calc(100vw - 16px)}
@@ -506,11 +529,11 @@ body:not(.railx) .rail .syl .lbl{display:none}
 
 <script>
 "use strict";
-const VERSION='v0.21';
+const VERSION='v0.22';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
-if(BETA){document.title='Cadence BETA';document.querySelector('meta[name=apple-mobile-web-app-title]').content='Cadence β'}
+if(BETA){document.title='Cadence Beta';document.querySelector('meta[name=apple-mobile-web-app-title]').content='Cadence Beta';document.querySelector('meta[name=theme-color]')&&(document.querySelector('meta[name=theme-color]').content='#e8a018')}
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -800,7 +823,7 @@ function adopt(d){ // take a saved data object (any schema) into the app; return
 }
 function load(){
   try{const raw=localStorage.getItem(LS),d=JSON.parse(raw||'null');
-    if(d&&d.items){const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.groupBy==='st')S.groupBy='ch';S.zoom=Object.assign({...ZDEF},S.zoom);
+    if(d&&d.items){const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.startView&&S.startView!=='last')S.view=S.startView;if(S.groupBy==='st')S.groupBy='ch';S.zoom=Object.assign({...ZDEF},S.zoom);
       if(pf.bkv!==2)S.backups=true; // v0.20: backups on by default for everyone
       S.hide=Object.assign({cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},S.hide);S.add=false;S.selMode=false;S.anchor=T0;S.inbd=false;
       if(d.dm){DM.epoch=d.dm.epoch;DM.listsMt=d.dm.listsMt||0}
@@ -810,18 +833,19 @@ function load(){
 }
 function setPR(list){PR.splice(0,PR.length,...list.filter(p=>p.id));PR.push({id:'',n:'No project',c:'#9aa3ae'})}
 function save(nostamp){
-  if(!nostamp&&stamp())syncSoon();
-  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile}}))}catch(e){}}
-function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV}));if(hist.length>40)hist.shift()}
-function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);save();closePop();render();toast('Undone')}
+  if(!nostamp&&stamp())syncSoon();if(typeof popSaved==='function')popSaved();
+  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView}}))}catch(e){}}
+function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT},off:S.chOff}));if(hist.length>40)hist.shift()}
+function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);if(o.l){setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat)}if(o.off)S.chOff=o.off;save();renderTop();closePop();render();toast('Undone')}
 const isP=id=>typeof id==='string'&&id.startsWith('P:');
 const get=id=>isP(id)?PR.find(p=>'P:'+p.id===id):items.find(i=>i.id===id);
 
 /* ================= filters ================= */
 function visible(it){
   if(it.del||it.inbox)return false;if(S.chOff.includes(it.ch))return false;const h=S.hide;
-  if(h.cp.includes(it.cp)||h.ch.includes(it.ch)||h.mi.includes(it.mi)||h.pr.includes(it.pr)||h.st.includes(it.st)||h.cat.includes(it.cat||''))return false;
-  if(it.ev&&h.ev.includes(it.ev))return false;
+  if(h.cp.includes(it.cp)||h.ch.includes(it.ch)||h.st.includes(it.st))return false;
+  if(S.lpick){if(!(!h.mi.includes(it.mi)||!h.pr.includes(it.pr||'')||!h.cat.includes(it.cat||'')||(it.ev&&!h.ev.includes(it.ev))))return false}
+  else{if(h.mi.includes(it.mi)||h.pr.includes(it.pr||'')||h.cat.includes(it.cat||''))return false;if(it.ev&&h.ev.includes(it.ev))return false}
   if(byId(CP,it.cp).hid||byId(MI,it.mi).hid||(it.cat&&byId(CAT,it.cat).hid)||(it.ev&&byId(EV,it.ev).hid))return false;
   if(S.q){const q=S.q.toLowerCase();const hay=(it.t+' '+it.notes+' '+byId(CP,it.cp).n+' '+byId(CH,it.ch).n+' '+(it.pr?byId(PR,it.pr).n:'')+' '+byId(MI,it.mi).n+' '+(it.cat?byId(CAT,it.cat).n:'')+' '+(it.sc?byId(subsOf(it.ch),it.sc).n:'')).toLowerCase();if(!hay.includes(q))return false}
   return true;
@@ -870,13 +894,13 @@ function titleText(){
   return 'Timeline';
 }
 function renderTop(){
-  const nHid=['mi','pr','ev','st','cat'].reduce((s,k)=>s+S.hide[k].length,0);
+  const nHid=['mi','pr','ev','st','cat'].reduce((s,k)=>s+S.hide[k].length,0),nPick=S.lpick?LPD.reduce((s,k)=>s+layerList(k).filter(o=>!S.hide[k].includes(o.id)).length,0):0;
   const tp=document.getElementById('top');tp.innerHTML=
    `<div class="tline"><button id="sybtn" class="sybtn" data-act="syncnow"${SY.fileId?'':' hidden'}><span class="sd"></span><span class="t">Sync</span><span class="a"></span></button><div class="ttl" id="ttl">${titleText()}</div>
     <label class="search">${IC.search}<input id="q" placeholder="Search" value="${esc(S.q)}" autocomplete="off"></label>
     <div class="grp"><b>Campus</b>${vl(CP).map(o=>chip('cp',o)).join('')}</div>
-    <div class="grp"><button class="chip${nHid?' hl':''}" data-act="more" style="--c:var(--acc)">${IC.filter.replace('<svg','<svg width="14" height="14"')} Layers${nHid?' · '+nHid+' off':''}</button>
-    ${Object.values(S.hide).some(a=>a.length)||S.q?'<button class="chip" data-act="clearf">Show all</button>':''}</div></div>
+    <div class="grp"><button class="chip${nHid?' hl':''}" data-act="more" style="--c:var(--acc)">${IC.filter.replace('<svg','<svg width="14" height="14"')} Layers${S.lpick?' · '+nPick+' picked':nHid?' · '+nHid+' off':''}</button>
+    ${Object.values(S.hide).some(a=>a.length)||S.q||S.lpick?'<button class="chip" data-act="clearf">Show all</button>':''}</div></div>
     <div class="tline"><div class="grp"><b>Channel</b>${CHV().map(o=>chip('ch',o)).join('')}</div></div>`;
   if(typeof updSyncUI==='function')updSyncUI();
 }
@@ -995,7 +1019,7 @@ function rGantt(keepCenter,focusPx){
   const field=S.rowsBy;const LH=24;
   let body='';
   for(const r of rowsFor(field)){
-    if(S.hide[field]&&S.hide[field].includes(r.k))continue;
+    if(S.hide[field]&&S.hide[field].includes(r.k)&&!(S.lpick&&LPD.includes(field)))continue;
     const its=L.filter(i=>(i[field]||'')===r.k);
     // pack: folded long items in thin lanes on top, others in tile lanes (layered like Toggl Plan)
     const col=S.coll.includes(field+':'+r.k);const thin=col?its.slice():S.fold?its.filter(isLong):[],norm=its.filter(i=>!thin.includes(i));
@@ -1097,7 +1121,7 @@ function rBoard(){
   const f=S.groupBy;const groups=f==='st'?ST.map(o=>({k:o.id,n:o.g+' '+o.n,c:'#888'})):rowsFor(f);
   let h='<div class="board">';
   for(const g of groups){
-    if(S.hide[f]&&S.hide[f].includes(g.k))continue;
+    if(S.hide[f]&&S.hide[f].includes(g.k)&&!(S.lpick&&LPD.includes(f)))continue;
     const its=L.filter(i=>(i[f]||'')===g.k).sort((a,b)=>a.s-b.s);
     if(!its.length&&f!=='st')continue;
     h+=`<div class="col" data-k="${g.k}" style="--c:${g.c}"><h4><i></i>${esc(g.n)}<small>${its.length}</small></h4><div class="cards" data-drop="col" data-key="${g.k}">
@@ -1196,17 +1220,37 @@ function renderInbd(){
 
 /* ================= popups ================= */
 const scrim=document.getElementById('scrim');let popEl=null;
-function closePop(){if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
+let popSavedF=false,popTouch=null;
+function closePop(keep){if(!keep)popSavedF=false;if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
 function openPop(html,anchor,cls=''){
-  closePop();popEl=document.createElement('div');popEl.className='pop '+cls;popEl.innerHTML=html;document.body.appendChild(popEl);scrim.classList.add('show');
+  closePop(true);popEl=document.createElement('div');popEl.className='pop '+cls;popEl.innerHTML=html;document.body.appendChild(popEl);scrim.classList.add('show');if(popSavedF)setDone();
   const r=anchor?anchor.getBoundingClientRect?anchor.getBoundingClientRect():anchor:{left:innerWidth/2,right:innerWidth/2,top:80,bottom:80};
   const pw=popEl.offsetWidth,ph=popEl.offsetHeight;
   let x=r.right+8;if(x+pw>innerWidth-8)x=r.left-pw-8;if(x<8)x=Math.max(8,Math.min(innerWidth-pw-8,r.left));
   let y=r.top;if(y+ph>innerHeight-8)y=Math.max(8,innerHeight-ph-8);
+  x=Math.max(8,Math.min(x,innerWidth-pw-8));y=Math.max(8,Math.min(y,innerHeight-ph-8));
   popEl.style.left=x+'px';popEl.style.top=y+'px';
   return popEl;
 }
 scrim.addEventListener('pointerdown',e=>{e.preventDefault();closePop()});
+/* save feedback: "Saving… ✓ Saved" next to what you changed; the header button turns from Close to Done */
+const popNote=e=>{if(popEl&&popEl.contains(e.target)&&!e.target.closest('.x,.bkb'))popTouch={el:e.target.closest('button,input,textarea,select,label')||e.target,t:Date.now()}};
+['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,popNote,true));
+function setDone(){if(!popEl)return;popEl.querySelectorAll('.lhead .x,.pop>.x').forEach(x=>{x.classList.add('done');x.textContent='Done'})}
+let svT;
+function popSaved(){
+  if(!popEl||!popTouch||Date.now()-popTouch.t>5000)return;
+  popSavedF=true;const el=popTouch.el;popTouch=null;
+  requestAnimationFrame(()=>{if(!popEl)return;setDone();
+    popEl.querySelectorAll('.svd,.svh').forEach(x=>x.remove());clearTimeout(svT);
+    let tag;const hd=popEl.querySelector('.lhead');
+    if(el&&el.isConnected&&popEl.contains(el)){const pr=popEl.getBoundingClientRect(),r=el.getBoundingClientRect();
+      tag=document.createElement('span');tag.className='svd ing';const hb=hd?hd.getBoundingClientRect().bottom:pr.top;
+      tag.style.top=Math.max(hb-pr.top+2,r.top-pr.top-20)+popEl.scrollTop+'px';popEl.appendChild(tag)}
+    else if(hd){tag=document.createElement('span');tag.className='svh ing';hd.insertBefore(tag,hd.querySelector('.x'))}
+    if(!tag)return;tag.textContent='Saving…';
+    setTimeout(()=>{tag.classList.remove('ing');tag.textContent='✓ Saved';svT=setTimeout(()=>{tag.classList.add('out');setTimeout(()=>tag.remove(),450)},2000)},350)});
+}
 
 function pickBtns(list,cur,attr){return `<div class="pbtns">${list.map(o=>`<button class="pbtn${o.id===cur?' on':''}" data-set="${attr}" data-v="${o.id}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${o.g?o.g+' ':''}${esc(o.n)}</button>`).join('')}</div>`}
 const FLD=[['Channel','ch',()=>CH,()=>CHV()],['Page / list','sc',it=>subsOf(it.ch,true),it=>subsOf(it.ch)],['Campus','cp',()=>CP,()=>vl(CP)],['Project','pr',()=>PR,()=>PR.filter(p=>!p.hid)],['Ministry','mi',()=>MI,()=>vl(MI)],['Category','cat',()=>CAT,()=>vl(CAT)]];
@@ -1225,8 +1269,9 @@ function openCard(id,anchor){
   const it=get(id);if(!it)return;let only=false;
   const ev=it.ev?EV.find(e=>e.id===it.ev):null,pr=it.pr?byId(PR,it.pr):null;
   const flds=FLD.filter(([,k])=>k!=='sc'||(byId(CH,it.ch).subs||[]).length);
-  const p=openPop(`<button class="x" data-act="close">✕</button>
-    <input class="ttl" id="cT" value="${esc(it.t)}">
+  const fo4=it.for?items.find(x=>x.id===it.for&&!x.del):null;
+  const p=openPop(`<div class="lhead"><input class="ttl" id="cT" value="${esc(it.t)}" aria-label="Name"><button class="x" data-act="close">Close</button></div>
+    ${fo4?`<div class="forlink">◪ <span>Asset for <b>${esc(fo4.t)}</b> · ${dd(fo4.s)} ${MON[mm(fo4.s)]}</span><button class="pbtn acc" data-act="edit" data-id="${fo4.id}">Open touchpoint</button></div>`:''}
     ${it.inbox?`<div class="inbnote">Parked in the Inbox, so it has no date yet. <button class="pbtn acc" data-act="unpark" data-id="${id}">Schedule today</button></div>`:''}
     <div id="clink">${linkHTML(it,only)}</div>
     <h5>When</h5><div class="row"><input type="date" id="cS" value="${iso(it.s)}"><span>→</span><input type="date" id="cE" value="${iso(it.e)}">
@@ -1234,7 +1279,7 @@ function openCard(id,anchor){
     <h5>Status</h5>${pickBtns(ST,it.st,'st')}
     <div class="fgrid">${flds.map(([lab,k,LF])=>`<div class="fld"><h5>${lab}</h5>${curBtn(k,LF(it),it[k])}</div>`).join('')}
       <div class="fld"><h5>Asset</h5><button class="pbtn cur" data-tog="asset">${it.asset?'◪ Needed':'Not needed'}</button></div></div>
-    <div class="fopts" id="fopts"></div>
+    <div id="assoff"></div><div class="fopts" id="fopts"></div>
     ${ev?`<h5>Event</h5><div style="font-size:12px">${esc(ev.n)} · ${Object.entries(ev.d).map(([c,d])=>`${byId(CP,c).s} ${dd(d)} ${MON[mm(d)]}`).join(', ')}</div>`:''}
     <h5>Message / notes</h5><textarea id="cN" placeholder="Caption, message, details…">${esc(it.notes)}</textarea>
     <div class="foot">${pr&&it.pr?`<button class="pbtn acc" data-act="openproj" data-v="${it.pr}">Open project</button>`:''}
@@ -1242,8 +1287,9 @@ function openCard(id,anchor){
   p.dataset.id=id;
   const relinkUI=()=>{p.querySelector('#clink').innerHTML=linkHTML(it,only)};
   const upd=(f,fn)=>{snap();const n=edit(it,f,fn,only);save();rerenderKeep();relinkUI();if(n)toast(it.type==='event'?`Moved ${n} touchpoint${n>1?'s':''} with it`:`Also changed ${n} other campus${n>1?'es':''}`,true)};
-  p.querySelector('#cT').addEventListener('change',e=>upd('t',i=>i.t=e.target.value||i.t));
-  p.querySelector('#cN').addEventListener('change',e=>upd('notes',i=>i.notes=e.target.value));
+  const txt=(sel,f)=>{const el=p.querySelector(sel);let tt;const go=()=>{clearTimeout(tt);const v=el.value;if(f==='t'&&!v.trim())return;if(v===it[f])return;upd(f,i=>i[f]=v)};
+    el.addEventListener('input',()=>{clearTimeout(tt);tt=setTimeout(go,800)});el.addEventListener('change',go)};
+  txt('#cT','t');txt('#cN','notes');
   p.querySelector('#cS').addEventListener('change',e=>{if(!e.target.value)return;upd('date',i=>{const n=fromIso(e.target.value),len=i.e-i.s;i.s=n;i.e=n+len});p.querySelector('#cE').value=iso(it.e)});
   p.querySelector('#cE').addEventListener('change',e=>{if(!e.target.value)return;upd('date',i=>{i.e=Math.max(i.s,fromIso(e.target.value))})});
   p.addEventListener('click',e=>{
@@ -1254,7 +1300,10 @@ function openCard(id,anchor){
     if(b.dataset.pick){const k=b.dataset.pick,open=fo.dataset.k===k;p.querySelectorAll('[data-pick]').forEach(x=>x.classList.remove('open'));
       if(open){fo.innerHTML='';fo.dataset.k='';return}
       const [lab,,,LF]=FLD.find(f=>f[1]===k);fo.dataset.k=k;b.classList.add('open');fo.innerHTML=`<h5>Change ${lab.toLowerCase()}</h5>`+pickBtns(LF(it),it[k],k);return}
-    if(b.dataset.tog){upd('asset',i=>i.asset=!i.asset);b.textContent=it.asset?'◪ Needed':'Not needed';return}
+    if(b.dataset.tog){upd('asset',i=>i.asset=!i.asset);b.textContent=it.asset?'◪ Needed':'Not needed';
+      const ao=p.querySelector('#assoff');const ids=[it.id,...sibs(it).map(x=>x.id)];
+      ao.innerHTML=it.asset&&it.type!=='task'&&!items.some(x=>!x.del&&ids.includes(x.for))?`<div class="inbnote"><span>Add a “Prepare asset” task${assetDay(it)<it.s?' on '+dd(assetDay(it))+' '+MON[mm(assetDay(it))]:''}, in the same project? You can drag it anywhere after.</span> <button class="pbtn acc" data-mkasset="1">Add task</button></div>`:'';return}
+    if(b.dataset.mkasset){snap();const t=mkAssetTask(it);save();rerenderKeep();p.querySelector('#assoff').innerHTML='';toast(`Added “${t.t}” on ${dd(t.s)} ${MON[mm(t.s)]}`,true);return}
     if(b.dataset.set){const k=b.dataset.set;let v=b.dataset.v;
       upd(k,i=>{i[k]=v;if(k==='ch'){i.sc='';if(v==='task')i.type='task';else if(i.type==='task')i.type='tp'}});
       if(k==='ch'){openCard(id,anchor);return}
@@ -1263,6 +1312,11 @@ function openCard(id,anchor){
     if(b.dataset.mv){const n=+b.dataset.mv;upd('date',i=>{i.s+=n;i.e+=n});p.querySelector('#cS').value=iso(it.s);p.querySelector('#cE').value=iso(it.e)}
   });
 }
+// asset prep task: 3 days before, moved back off a weekend, never before today
+function assetDay(it){let d=it.s-3;const w=dow(d);if(w===6)d-=1;if(w===0)d-=2;return Math.max(Math.min(d,it.s),Math.min(T0,it.s))}
+function mkAssetTask(it){const sb=sibs(it),d=assetDay(it);
+  const t={id:nid(),t:'Prepare asset: '+it.t,type:'task',ch:'task',cp:sb.length?'all':it.cp,mi:it.mi,pr:it.pr||'',ev:it.ev||'',cat:it.cat||'',sc:'',chg:[],asset:false,notes:'',del:false,s:d,e:d,st:'prep',for:it.id};
+  items.push(t);return t}
 function rerenderKeep(){const id=popEl&&popEl.dataset.id;const keep=popEl;popEl=null;render();popEl=keep;if(id){const t=document.querySelector(`[data-id="${id}"]`);}}
 
 function openMenu(id,anchor){
@@ -1272,6 +1326,7 @@ function openMenu(id,anchor){
   openPop(`<button class="pbtn" data-act="edit" data-id="${id}">✎ Edit details</button>
     <button class="pbtn" data-act="dup" data-id="${id}">⧉ Copy</button>
     <button class="pbtn" data-act="copyto" data-id="${id}">⇉ Copy to campuses…</button>
+    ${it.for&&get(it.for)?`<button class="pbtn" data-act="edit" data-id="${it.for}">◪ Open touchpoint</button>`:''}
     ${it.pr?`<button class="pbtn" data-act="openproj" data-v="${it.pr}">▤ Open project</button>`:''}
     <button class="pbtn" data-act="ready" data-id="${id}">● Mark ready</button>
     ${it.inbox?`<button class="pbtn" data-act="unpark" data-id="${id}">▸ Schedule today</button>`:`<button class="pbtn" data-act="park" data-id="${id}">⇣ Park in Inbox</button>`}
@@ -1282,8 +1337,7 @@ function openMenu(id,anchor){
 function openProj(pid,anchor){
   const pj=PR.find(p=>p.id===pid);if(!pj)return;
   const n=items.filter(i=>i.pr===pid&&!i.del).length;
-  const p=openPop(`<button class="x" data-act="close">✕</button>
-    <input class="ttl" id="pT" value="${esc(pj.n)}">
+  const p=openPop(`<div class="lhead"><input class="ttl" id="pT" value="${esc(pj.n)}" aria-label="Project name"><button class="x" data-act="close">Close</button></div>
     <h5>Project dates</h5><div class="row"><input type="date" id="pS" value="${iso(pj.s)}"><span>→</span><input type="date" id="pE" value="${iso(pj.e)}"></div>
     <h5>Ready date</h5><div class="row"><input type="date" id="pR" value="${pj.ready!=null?iso(pj.ready):''}"><button class="pbtn" data-pclr="1">Clear</button></div>
     <small class="hint">Prep work happens before this line. Comms go out after it.</small>
@@ -1319,14 +1373,36 @@ function openCopyTo(id,anchor){
       save();closePop();render();toast(`Copied to ${picked.size} campus${picked.size>1?'es':''}`,true);}
   });
 }
+const LPD=['mi','cat','pr','ev'];
+const LSECS=[['Ministries','mi'],['Categories','cat'],['Projects','pr'],['Events','ev'],['Status','st']];
+function layerList(dim){return dim==='mi'?vl(MI):dim==='cat'?vl(CAT):dim==='pr'?PR.filter(p=>!p.hid):dim==='ev'?vl(EV).map(e=>({id:e.id,n:e.n,c:'#1f2329'})):ST}
 function openLayers(anchor){
-  const sec=(t,dim,list)=>`<h5>${t}</h5><div class="pbtns">${list.map(o=>`<button class="pbtn${S.hide[dim].includes(o.id)?'':' on'}" data-f="${dim}" data-k="${o.id}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${o.g?o.g+' ':''}${esc(o.n)}</button>`).join('')}</div>`;
-  const p=openPop(`<div style="width:min(520px,calc(100vw - 40px))"><div class="lhead"><h4>Layers</h4><button class="x" data-act="close" aria-label="Close">✕</button></div>${sec('Ministries','mi',vl(MI))}${sec('Categories','cat',vl(CAT))}${sec('Projects','pr',PR.filter(p=>!p.hid))}${sec('Events','ev',vl(EV).map(e=>({id:e.id,n:e.n,c:'#1f2329'})))}${sec('Status','st',ST)}
-    <div class="foot" style="display:flex;gap:6px;margin-top:12px"><button class="pbtn" data-act="clearf">Show everything</button><button class="pbtn acc" data-act="close">Done</button></div></div>`,anchor);
-  p.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;toggleF(b.dataset.f,b.dataset.k);b.classList.toggle('on')});
+  if(!anchor||!anchor.isConnected)anchor=document.querySelector('#top [data-act=more]');
+  const sec=(t,dim)=>{const list=layerList(dim);return `<div class="lsec"><h5>${t}</h5><button class="pbtn" data-lall="${dim}">All</button><button class="pbtn" data-lnone="${dim}">None</button></div><div class="pbtns">${list.map(o=>`<button class="pbtn${S.hide[dim].includes(o.id)?'':' on'}" data-f="${dim}" data-k="${o.id}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${o.g?o.g+' ':''}${esc(o.n)}</button>`).join('')}</div>`};
+  const keep=popEl&&popEl.dataset.page==='layers'?popEl.scrollTop:0;
+  const p=openPop(`<div style="width:min(520px,calc(100vw - 40px))"><div class="lhead"><h4>Layers</h4><button class="x" data-act="close">Close</button></div>
+    <div class="pbtns" style="margin-bottom:6px"><button class="pbtn" data-lclear="1">Clear all</button><button class="pbtn" data-lshow="1">Show all</button></div>
+    ${S.lpick?'<div class="pickon"><b>Picking.</b> Only items that match something you turn on below are shown. <b>Show all</b> goes back to normal.</div>':'<div class="pdesc">Turn things off to hide them. <b>Clear all</b>, then tap what you want, to see only that. Long-press a button for <b>only this</b>.</div>'}
+    ${LSECS.map(([t,d])=>sec(t,d)).join('')}</div>`,anchor);
+  p.dataset.page='layers';p.scrollTop=keep;
+  const redo=()=>{save();renderTop();render();openLayers(anchor)};
+  let lp=null;
+  p.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-f]');if(!b)return;clearTimeout(lp);
+    lp=setTimeout(()=>{LPAT=Date.now();const d=b.dataset.f;snapL();S.hide[d]=layerList(d).map(o=>o.id).filter(id=>id!==b.dataset.k);if(navigator.vibrate)navigator.vibrate(15);redo();toast('Showing only '+b.textContent.trim())},550)});
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>p.addEventListener(t,()=>clearTimeout(lp)));
+  p.addEventListener('contextmenu',e=>{if(e.target.closest('[data-f]'))e.preventDefault()});
+  p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.f){if(Date.now()-LPAT<1500)return;toggleF(b.dataset.f,b.dataset.k);b.classList.toggle('on');return}
+    if(b.dataset.lall){S.hide[b.dataset.lall]=[];redo()}
+    if(b.dataset.lnone){const d=b.dataset.lnone;S.hide[d]=layerList(d).map(o=>o.id);redo()}
+    if(b.dataset.lclear){for(const d of LPD)S.hide[d]=layerList(d).map(o=>o.id);S.lpick=true;redo()}
+    if(b.dataset.lshow){for(const k of ['mi','cat','pr','ev','st'])S.hide[k]=[];S.lpick=false;redo()}
+  });
 }
-function openHelp(){
-  openPop(`<div class="help"><div class="lhead"><h4>Getting started</h4><button class="x" data-act="close" aria-label="Close">✕</button></div>
+function snapL(){}
+let LPAT=0;
+function openHelp(gl){
+  const p=openPop(`<div class="help"><div class="lhead">${BACK}<h4>Getting started</h4><button class="x" data-act="close">Close</button></div>
     <p>Cadence is your planning board for comms across every campus. It plans only. It doesn't post anything.</p>
     <ol>
     <li><b>Connect Google Drive</b> (once per device): More → Sync → Connect. Your plan is then saved to Drive and the same on your iPad, phone and laptop.</li>
@@ -1334,7 +1410,7 @@ function openHelp(){
     <li><b>Park ideas</b> in the <b>Inbox</b> when they have no date yet. Later, open the Inbox panel and drag an idea onto a day.</li>
     <li><b>Plan once for all campuses.</b> On an item, tap <b>Copy to campuses</b>. The copies stay linked: change one and they all change. Tap <b>Only &lt;campus&gt;</b> first to change just one.</li>
     <li><b>Move and change.</b> Drag to move. Tap for details. Long-press for more. Pinch to zoom on a touch screen or trackpad.</li>
-    <li><b>Set up your lists</b> in More → Edit lists: campuses, channels and their pages, ministries, categories, events (a date for each campus) and projects.</li>
+    <li><b>Set up your lists</b> in More → Lists: campuses, channels and their pages, ministries, categories, events (a date for each campus) and projects.</li>
     </ol>
     <p><b>The views</b> (left side)</p>
     <ul><li><b>Week</b>: this week at a glance. <b>Gantt</b>: everything on a timeline, rows by channel, campus or project.</li>
@@ -1342,10 +1418,37 @@ function openHelp(){
     <li><b>Tasks</b>: your Mon–Fri workload. <b>Flatten</b> spreads it out. Tap a day number to mark a day off.</li>
     <li><b>Slots</b>: Sunday announcements, emails and the bulletin, week by week, showing the gaps.</li></ul>
     <p><b>Safety</b></p>
-    <ul><li>Nothing is ever really deleted. Deleted items go to the Bin in More, and Undo is in every message.</li>
-    <li><b>Backups are automatic.</b> On this device, a snapshot every 5 minutes while you work, kept back to 6 months. In Google Drive's “Cadence Backups” folder, one a day for a month, then one a month for 6 months. Restore in More.</li>
-    <li>Tap <b>↻ Update</b> at the bottom of the menu (in More on a phone) to get the newest version. Your data is kept.</li></ul></div>`,null);
+    <ul><li>Nothing is ever really deleted. Deleted items go to the Bin (More → Backups and restore), and Undo is in every message.</li>
+    <li><b>Backups are automatic.</b> On this device, a snapshot every 5 minutes while you work, kept back to 6 months. In Google Drive's “Cadence Backups” folder, one a day for a month, then one a month for 6 months. Restore in More → Backups and restore.</li>
+    <li>Tap <b>↻ Update</b> at the bottom of the menu (in More on a phone) to get the newest version. Your data is kept.</li></ul>
+    <h4 id="gloss" style="margin:16px 0 4px">Glossary</h4>
+    <dl class="gl">
+    <dt>Touchpoint</dt><dd>One piece of comms in one channel on a date, such as “Carols FB post, Mackenzie, 3 Dec”. It can run for several days, like a website banner. This is the main thing you plan.</dd>
+    <dt>Channel</dt><dd>Where a touchpoint goes: Facebook, Instagram, campus email, Sunday announcement and so on. Turn channels on or off in More → Lists.</dd>
+    <dt>Page</dt><dd>A specific outlet inside a channel, such as the Mackenzie Facebook page. Also called a sub-channel.</dd>
+    <dt>Campus</dt><dd>Mackenzie, Ormeau, Redlands, Logan, City and Online. “Whole church” is for things meant for everyone.</dd>
+    <dt>Event</dt><dd>Something that happens, such as Carols. It's one event with its own date at each campus, so you never enter it six times.</dd>
+    <dt>Series</dt><dd>A sermon series, shown as a long bar across its weeks.</dd>
+    <dt>Project</dt><dd>The prep and the campaign around something, such as “Christmas 2026”, with a start, an end and a <b>ready</b> line. Prep happens before the ready line; comms go out after it.</dd>
+    <dt>Task</dt><dd>A to-do for a day, with no time, such as “Film volunteer video”. Tasks fill the Tasks view, your Mon–Fri workload.</dd>
+    <dt>Inbox</dt><dd>A parking spot for ideas with no date yet. Drag them onto a day or a project later.</dd>
+    <dt>Ministry</dt><dd>The area or audience, such as Kids, Youth or Alpha. “General” means none in particular.</dd>
+    <dt>Category</dt><dd>Ongoing work that never really ends, such as Membership.</dd>
+    <dt>Slot</dt><dd>A recurring place to fill each week: Sunday announcements, the weekly email and the bulletin, per campus. The Slots view shows what's full and where the gaps are.</dd>
+    <dt>Status</dt><dd>Idea, Prep, Ready or Done.</dd>
+    <dt>Layers</dt><dd>Filters that show or hide ministries, categories, projects, events and statuses.</dd>
+    <dt>REAL and DEMO</dt><dd>REAL is Kate's actual plan. DEMO is practice data, always shown with a striped amber banner.</dd>
+    </dl>
+    <p style="margin-top:10px"><b>How they fit together</b></p>
+    <ul>
+    <li>A channel can have many pages.</li>
+    <li>Each touchpoint or task has one channel and one campus. It can also have one project, ministry, category and event.</li>
+    <li>An event has a date at each campus where it happens, and belongs to at most one project. A project can hold several events, or none.</li>
+    <li>When you plan something once for several campuses, the copies stay linked. Change one and they all change, unless you pick “Only &lt;campus&gt;” first.</li>
+    <li>A “Prepare asset” task is linked to its touchpoint. Tap it, then “Open touchpoint”.</li>
+    </ul></div>`,null);
   centrePop();
+  if(gl){const g=p.querySelector('#gloss');const hd=p.querySelector('.lhead');p.scrollTop=g.offsetTop-(hd?hd.offsetHeight:0)-8}
 }
 /* ================= backups: compressed snapshots in IndexedDB on this device ================= */
 const MIN=60e3;
@@ -1458,7 +1561,7 @@ function openPreview(json,label,onLoad){ // look before loading: summary of a ba
   const cnt=(arr,k,L)=>{const m={};arr.forEach(i=>m[i[k]]=(m[i[k]]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([id,n])=>`${esc(byId(L,id).s||byId(L,id).n)} ${n}`).join(' · ')};
   const mn=dated.length?Math.min(...dated.map(i=>i.s)):null,mx=dated.length?Math.max(...dated.map(i=>i.e)):null;
   const nPr=(d.projects||[]).filter(x=>x.id).length,nEv=d.lists&&d.lists.ev?d.lists.ev.length:null;
-  const p=openPop(`<div style="width:min(400px,calc(100vw - 40px))"><div class="lhead"><h4>Load ${esc(label)}?</h4><button class="x" data-act="close" aria-label="Close">✕</button></div>
+  const p=openPop(`<div style="width:min(400px,calc(100vw - 40px))"><div class="lhead"><h4>Load ${esc(label)}?</h4><button class="x" data-act="close">Close</button></div>
     <div class="pvw"><div><b>${live.length}</b> items${live.length-dated.length?` (${live.length-dated.length} in Inbox)`:''}</div>
       <div><b>${nPr}</b> projects${nEv!=null?` · <b>${nEv}</b> events`:''}</div>
       <div>${mn!=null?`${fmt(mn)} ${yy(mn)} to ${fmt(mx)} ${yy(mx)}`:'No dated items'}</div>
@@ -1472,8 +1575,8 @@ function openPreview(json,label,onLoad){ // look before loading: summary of a ba
 }
 function openReset(kind){
   const clear=kind==='clear';
-  if(SY.fileId&&SY.label==='REAL'){openPop(`<div style="width:min(340px,calc(100vw - 40px))"><div class="lhead"><h4>Blocked on the REAL file</h4><button class="x" data-act="close" aria-label="Close">✕</button></div><p class="bknote" style="color:var(--ink);font-size:12.5px">This device is synced to “${esc(SY.name||'Cadence data')}”, which is marked REAL. To ${clear?'clear':'reload sample'} data here, first disconnect this device in More → Sync, or connect it to a Demo file.</p><div class="foot" style="display:flex;justify-content:flex-end;margin-top:10px"><button class="pbtn acc" data-act="sync">Open Sync</button></div></div>`,null);centrePop();return}
-  const p=openPop(`<div style="width:min(360px,calc(100vw - 40px))"><div class="lhead"><h4>${clear?'Clear all data':'Reload sample data'}</h4><button class="x" data-act="close" aria-label="Close">✕</button></div>
+  if(SY.fileId&&SY.label==='REAL'){openPop(`<div style="width:min(340px,calc(100vw - 40px))"><div class="lhead"><h4>Blocked on the REAL file</h4><button class="x" data-act="close">Close</button></div><p class="bknote" style="color:var(--ink);font-size:12.5px">This device is synced to “${esc(SY.name||'Cadence data')}”, which is marked REAL. To ${clear?'clear':'reload sample'} data here, first disconnect this device in More → Sync, or connect it to a Demo file.</p><div class="foot" style="display:flex;justify-content:flex-end;margin-top:10px"><button class="pbtn acc" data-act="sync">Open Sync</button></div></div>`,null);centrePop();return}
+  const p=openPop(`<div style="width:min(360px,calc(100vw - 40px))"><div class="lhead"><h4>${clear?'Clear all data':'Reload sample data'}</h4><button class="x" data-act="close">Close</button></div>
     <p class="bknote" style="color:var(--ink);font-size:12.5px">${clear?'Removes every item, event and project so you can start fresh. Campuses, channels, ministries and categories are kept.':'Replaces everything with the Gateway sample data and the original lists.'}</p>
     <p class="bknote">A backup of your current data is saved first. Restore it from More if you change your mind.</p>
     <input id="rsx" class="rsx" placeholder="Type RESET to confirm" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -1704,7 +1807,7 @@ function syncPanelHTML(){
   return h;
 }
 function openSync(){
-  const p=openPop(`<div style="width:min(420px,calc(100vw - 40px))"><div class="lhead"><h4 style="margin:0">Sync with Google Drive</h4><button class="x" data-act="close" aria-label="Close">✕</button></div><div id="sypanel">${syncPanelHTML()}</div></div>`,null);
+  const p=openPop(`<div style="width:min(420px,calc(100vw - 40px))"><div class="lhead">${BACK}<h4>Sync with Google Drive</h4><button class="x" data-act="close">Close</button></div><div id="sypanel">${syncPanelHTML()}</div></div>`,null);
   centrePop();
   if(tokenOk()&&!SY.fileId)driveList().then(fs=>{const el=document.getElementById('sylist');if(el&&fs.length)el.insertAdjacentHTML('afterbegin',fs.map(f=>`<button class="pbtn" data-sy="open" data-id="${f.id}">${esc(f.name)}</button>`).join(''))}).catch(()=>{});
   p.addEventListener('change',e=>{const k=e.target.dataset.cfg;if(!k)return;SY.cfg[k]=e.target.value.trim();sySave();toast('Saved')});
@@ -1749,6 +1852,37 @@ const LNOTE={cp:'Hide a campus to remove it from filters and pickers. Its items 
   ev:'One event, a date for each campus. Moving a campus date moves that campus’s touchpoints for the event.',pr:'Tap Edit for dates, ready line, colour and ministry.'};
 const listOf=k=>({cp:CP,ch:CH,mi:MI,cat:CAT,ev:EV,pr:PR})[k];
 const lfixed=o=>o.kind||o.id===''||o.id==='all'||o.id==='gen';
+const lkeep=o=>LT==='ch'&&!!SLOTDEF[o.id];  // slot channels can't be removed
+let LMT='';
+function lUses(k,id){
+  const its=items.filter(i=>k==='ev'?i.ev===id&&i.type!=='event':(i[k]||'')===id);
+  let other=0;
+  if(k==='mi')other=PR.filter(p=>p.id&&p.mi===id).length+EV.filter(e=>e.mi===id).length;
+  if(k==='pr')other=EV.filter(e=>e.pr===id).length;
+  if(k==='cat')other=EV.filter(e=>(e.cat||'')===id).length;
+  if(k==='cp')other=EV.filter(e=>e.d&&e.d[id]!=null).length;
+  return {live:its.filter(i=>!i.del).length,bin:its.filter(i=>i.del).length,other}}
+function lMoreHTML(o){
+  const t=LTABS.find(x=>x[0]===LT)[2],u=lUses(LT,o.id),n=u.live+u.bin+u.other;
+  const others=listOf(LT).filter(x=>x.id!==o.id&&!x.kind&&(x.id!==''||LT==='pr'||LT==='cat')&&!(x.hid)&&!(LT==='ch'&&S.chOff.includes(x.id)));
+  const desc=n?`Used by ${[u.live?u.live+' item'+(u.live>1?'s':''):'',u.bin?u.bin+' in the Bin':'',u.other?u.other+(LT==='cp'?' event date':' event or project setting')+(u.other>1?'s':''):''].filter(Boolean).join(', ')}.`:`Nothing uses this ${t}.`;
+  let h=`<div class="bknote">${desc} ${n?`To remove it, merge it into another ${t}: everything moves there, then this one is removed.`:'You can delete it.'}</div>`;
+  if(!n)h+=`<div><button class="pbtn red" data-ldel="1">Delete ${esc(o.n)}</button></div>`;
+  h+=`<h5 style="margin:4px 0 0">Merge into…</h5><div class="pbtns">${others.map(x=>`<button class="pbtn${LMT===x.id?' on':''}" data-lmt="${esc(x.id)}" style="--c:${x.c||'#888'}"><i></i>${esc(x.n)}</button>`).join('')}</div>`;
+  if(LMT&&others.some(x=>x.id===LMT))h+=`<div><button class="pbtn red" data-lmerge="1">Merge “${esc(o.n)}” into “${esc(byId(listOf(LT),LMT).n)}”</button></div>`;
+  return h}
+function lRemove(o){const L=listOf(LT);L.splice(L.indexOf(o),1);for(const k in S.hide)S.hide[k]=S.hide[k].filter(x=>!(k===LT&&x===o.id));S.chOff=S.chOff.filter(x=>!(LT==='ch'&&x===o.id))}
+function lMerge(o,to){const k=LT;let n=0;
+  if(k==='ev'){const T=EV.find(e=>e.id===to);
+    for(const i of items){if(i.ev!==o.id)continue;n++;
+      if(i.type==='event'){if(T.d[i.cp]==null&&o.d[i.cp]!=null){T.d[i.cp]=o.d[i.cp];i.ev=to;i.t=T.s||T.n;i.grp='e-'+to}else i.del=true}
+      else i.ev=to}}
+  else for(const i of items){if((i[k]||'')===o.id){i[k]=to;n++;if(k==='ch'){i.sc='';if(to==='task')i.type='task'}}}
+  if(k==='mi'){PR.forEach(p=>{if(p.id&&p.mi===o.id)p.mi=to});EV.forEach(e=>{if(e.mi===o.id)e.mi=to})}
+  if(k==='pr')EV.forEach(e=>{if(e.pr===o.id)e.pr=to});
+  if(k==='cat')EV.forEach(e=>{if((e.cat||'')===o.id)e.cat=to});
+  if(k==='cp')EV.forEach(e=>{if(e.d&&e.d[o.id]!=null){if(e.d[to]==null)e.d[to]=e.d[o.id];delete e.d[o.id]}});
+  lRemove(o);return n}
 const lhid=o=>LT==='ch'?S.chOff.includes(o.id):!!o.hid;
 function listRows(){
   const L=listOf(LT).filter(o=>!o.kind&&o.id!=='');
@@ -1761,7 +1895,9 @@ function listRows(){
       ${LT==='ch'?`<button class="pbtn" data-lx="sub">Pages ${(o.subs||[]).filter(x=>!x.hid).length}</button>`:''}
       ${LT==='ev'?`<button class="pbtn" data-lx="dates">Dates ${Object.keys(o.d||{}).length}</button>`:''}
       ${LT==='pr'?`<button class="pbtn" data-lpr="1">Edit</button>`:''}
-      ${lfixed(o)?'<span class="lfix">Always on</span>':`<button class="pbtn${h?' acc':''}" data-lhide="1">${h?'Show':'Hide'}</button>`}</div>`;
+      ${lfixed(o)?'<span class="lfix">Always on</span>':`<button class="pbtn${h?' acc':''}" data-lhide="1">${h?'Show':'Hide'}</button>`}
+      ${lfixed(o)||lkeep(o)?'':`<button class="lb${LX===o.id+':more'?' on':''}" data-lx="more" title="Delete or merge" aria-label="Delete or merge">⋯</button>`}</div>`;
+    if(LX===o.id+':more')x+=`<div class="lsub2 lmore">${lMoreHTML(o)}</div>`;
     if(LX===o.id+':col')x+=`<div class="lsub2 sw">${PAL.map(c=>`<button class="swb${c===o.c?' on':''}" data-lpc="${c}" style="--c:${c}"></button>`).join('')}</div>`;
     if(LX===o.id+':sub')x+=`<div class="lsub2">${(o.subs||[]).map(sb=>`<div class="lrow sm${sb.hid?' hid':''}" data-sid="${esc(sb.id)}"><input class="ln" data-sf="n" value="${esc(sb.n)}"><button class="pbtn${sb.hid?' acc':''}" data-shide="1">${sb.hid?'Show':'Hide'}</button></div>`).join('')}<button class="pbtn" data-sadd="1">+ Add page or list</button></div>`;
     if(LX===o.id+':dates')x+=`<div class="lsub2">${vl(CP).filter(c=>c.id!=='all').map(c=>`<div class="lrow sm"><span class="lcp" style="--c:${c.c}"><i></i>${esc(c.n)}</span><input type="date" data-evd="${c.id}" value="${o.d&&o.d[c.id]!=null?iso(o.d[c.id]):''}"><button class="pbtn" data-evclr="${c.id}">Not here</button></div>`).join('')}
@@ -1772,7 +1908,7 @@ function openLists(tab){
   if(tab)LT=tab;
   const t=LTABS.find(x=>x[0]===LT);
   const keepTop=popEl&&popEl.classList.contains('listpop')?popEl.querySelector('.lrows').scrollTop:0;
-  const p=openPop(`<div class="lists"><div class="lhead"><h4>Lists</h4><button class="x" data-act="close" aria-label="Close">✕</button></div>
+  const p=openPop(`<div class="lists"><div class="lhead">${BACK}<h4>Lists</h4><button class="x" data-act="close">Close</button></div>
     <div class="ltabs">${LTABS.map(([k,n])=>`<button class="pbtn${k===LT?' on':''}" data-lt="${k}">${n}</button>`).join('')}</div>
     <div class="bknote">${LNOTE[LT]}</div><div class="lrows">${listRows()}</div>
     <button class="pbtn acc" data-ladd="1">+ Add ${t[2]}</button></div>`,null,'listpop');
@@ -1797,9 +1933,12 @@ function openLists(tab){
     const o=b.closest('.lsub2,.lrow')&&objOf(b);if(!o)return;
     if(b.dataset.lcol){LX=LX===o.id+':col'?'':o.id+':col';openLists();return}
     if(b.dataset.lpc){snap();o.c=b.dataset.lpc;changed();openLists();return}
-    if(b.dataset.lx){LX=LX===o.id+':'+b.dataset.lx?'':o.id+':'+b.dataset.lx;openLists();return}
+    if(b.dataset.lx){LMT='';LX=LX===o.id+':'+b.dataset.lx?'':o.id+':'+b.dataset.lx;openLists();return}
     if(b.dataset.lpr){openProj(o.id,null);centrePop();return}
     if(b.dataset.lmv){const L=listOf(LT),i=L.indexOf(o),dir=+b.dataset.lmv;let j=i+dir;while(L[j]&&(L[j].kind||L[j].id===''))j+=dir;if(!L[j])return;snap();L[i]=L[j];L[j]=o;changed();openLists();return}
+    if(b.dataset.lmt){LMT=LMT===b.dataset.lmt?'':b.dataset.lmt;openLists();return}
+    if(b.dataset.ldel){const u=lUses(LT,o.id);if(u.live+u.bin+u.other)return;snap();if(LT==='ev')items.forEach(i=>{if(i.ev===o.id)i.del=true});lRemove(o);LX='';changed();openLists();toast(`Deleted “${o.n}”`,true);return}
+    if(b.dataset.lmerge){const to=byId(listOf(LT),LMT);snap();const n=lMerge(o,LMT);LX='';LMT='';deriveProj();changed();openLists();toast(`Merged into “${to.n}”${n?`: ${n} item${n>1?'s':''} moved`:''}`,true);return}
     if(b.dataset.lhide){snap();if(LT==='ch'){const k=S.chOff.indexOf(o.id);k<0?S.chOff.push(o.id):S.chOff.splice(k,1)}else o.hid=!o.hid;changed();openLists();return}
     if(b.dataset.sadd){snap();(o.subs=o.subs||[]).push({id:o.id+'-'+Date.now().toString(36),n:'New page'});changed();openLists();const r=popEl.querySelectorAll('.lsub2 .ln');const l=r[r.length-1];if(l){l.focus();l.select()}return}
     if(b.dataset.shide){const sb=o.subs.find(x=>x.id===b.closest('[data-sid]').dataset.sid);snap();sb.hid=!sb.hid;changed();openLists();return}
@@ -1822,22 +1961,47 @@ async function bkPanelHTML(){
 async function openDriveBackups(){
   if(!tokenOk())return signIn('setup');
   let fs=[];try{fs=await driveBkList()}catch(e){return toast("Couldn't list Drive backups: "+e.message)}
-  const p=openPop(`<div style="width:min(400px,calc(100vw - 40px))"><div class="lhead"><h4 style="margin:0">Backups in Google Drive</h4><button class="x" data-act="close" aria-label="Close">✕</button></div>
+  const p=openPop(`<div style="width:min(400px,calc(100vw - 40px))"><div class="lhead"><h4 style="margin:0">Backups in Google Drive</h4><button class="x" data-act="close">Close</button></div>
     <div class="bknote">One a day for the last month, then one a month. Tap one to see what's in it before loading.</div>
     <div class="bklist" style="max-height:60vh">${fs.map(f=>`<div class="bki"><div><b>${esc(f.appProperties.day)}</b><small>${esc(f.appProperties.label||'')}${f.appProperties.src===SY.fileId?' · this file':''} · ${Math.max(1,Math.round((+f.size||0)/1024))} KB</small></div><button class="pbtn" data-dbk="${f.id}" data-day="${esc(f.appProperties.day)}">Restore</button></div>`).join('')||'<div class="bknote" style="padding:8px">No Drive backups yet.</div>'}</div></div>`,null);
   centrePop();
   p.addEventListener('click',async e=>{const b=e.target.closest('[data-dbk]');if(!b)return;
     try{const txt=await (await gapi_('GET',`${DAPI}/${b.dataset.dbk}?alt=media`)).text();openPreview(txt,'Drive backup from '+b.dataset.day)}catch(err){toast("Couldn't read that backup: "+err.message)}});
 }
+const BACK='<button class="bkb" data-act="settings" aria-label="Back to More">‹</button>';
 function openSettings(anchor){
-  const bin=items.filter(i=>i.del);
-  const p=openPop(`<div style="width:min(380px,calc(100vw - 40px))"><div class="lhead"><h4>More</h4><button class="x" data-act="close" aria-label="Close">✕</button></div>${vfootHTML()}<div class="pbtns" style="margin-bottom:4px"><button class="pbtn" data-act="help">? Help</button><button class="pbtn" data-act="theme">◐ ${S.dark?'Light':'Dark'} mode</button></div>
-    <h5>Sync</h5><button class="pbtn big" data-act="sync">☁ Google Drive<span style="color:var(--mut);font-size:11px;margin-left:auto">${SY.fileId?esc(SY.name||'Connected')+(SY.label?' · '+SY.label:''):'Not set up'}</span></button>
-    <h5>Lists</h5><button class="pbtn big" data-act="lists">☰ Edit lists<span style="color:var(--mut);font-size:11px;margin-left:auto">campuses, channels, ministries, categories, events, projects</span></button>
-    <h5>Settings</h5><div id="bkpanel" class="bkpanel">…</div>
-    <h5>Bin (${bin.length})</h5><div class="pbtns">${bin.slice(-8).map(i=>`<button class="pbtn" data-act="restore" data-id="${i.id}">↺ ${esc(i.t)}</button>`).join('')||'<span style="font-size:12px;color:var(--mut)">Nothing deleted. Deleted items are kept here.</span>'}</div>
-    <h5>Data</h5><div class="pbtns"><button class="pbtn" data-act="rsconf" data-k="sample">Reload sample data</button><button class="pbtn red" data-act="rsconf" data-k="clear">Clear all data</button></div><div class="bknote">Both save a backup first and ask you to type RESET.</div></div>`,anchor);
-  bkRefresh();
+  if(anchor&&!anchor.isConnected)anchor=null;
+  const bin=items.filter(i=>i.del).length,row=(act,ic,t,d,cls='')=>`<button class="mrow${cls}" data-act="${act}"><span class="mi">${ic}</span><span><b>${t}</b><small>${d}</small></span><span class="chev">›</span></button>`;
+  const p=openPop(`<div style="width:min(400px,calc(100vw - 40px))"><div class="lhead"><h4>More</h4><button class="x" data-act="close">Close</button></div>
+    ${row('sync','☁','Sync',SY.fileId?`${esc(SY.name||'Connected')}${SY.label?' · '+(SY.label==='REAL'?'REAL':'DEMO'):''}. Keep this device in step with Google Drive.`:'Not set up. Keep your plan the same on every device.')}
+    ${row('mpage" data-v="bk','⛑','Backups and restore',`Automatic backups ${S.backups?'on':'off'}. Go back to an earlier copy, or get deleted items back${bin?' ('+bin+' in the Bin)':''}.`)}
+    ${row('lists','☰','Lists','Campuses, channels, ministries, categories, events and projects.')}
+    ${row('mpage" data-v="disp','◐','Display',`Light or dark, tile colours, and which view opens first.`)}
+    ${row('mpage" data-v="help','?','Help and version',`Getting started, the glossary, and updates. You're on ${VERSION}.`)}
+    ${row('mpage" data-v="danger','⚠','Danger zone','Reload the sample data or clear everything.',' danger')}</div>`,anchor&&anchor.getBoundingClientRect?anchor:null);
+  if(!anchor)centrePop();
+}
+function openMore(pg){
+  const W=w=>`<div style="width:min(${w}px,calc(100vw - 40px))">`,H=t=>`<div class="lhead">${BACK}<h4>${t}</h4><button class="x" data-act="close">Close</button></div>`;
+  let h='';
+  if(pg==='bk'){const bin=items.filter(i=>i.del);
+    h=W(420)+H('Backups and restore')+`<p class="pdesc">Copies of your plan are saved automatically. Pick one to go back to it. Deleted items wait in the Bin.</p>
+    <div id="bkpanel" class="bkpanel">…</div>
+    <h5>Bin (${bin.length})</h5><div class="pbtns">${bin.slice(-12).reverse().map(i=>`<button class="pbtn" data-act="restore" data-id="${i.id}">↺ ${esc(i.t)}</button>`).join('')||'<span style="font-size:12px;color:var(--mut)">Nothing deleted. Deleted items are kept here.</span>'}</div></div>`}
+  if(pg==='disp'){const seg=(k,opts,cur)=>`<div class="seg">${opts.map(([v,n])=>`<button class="pbtn${cur===v?' on':''}" data-dset="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;
+    h=W(380)+H('Display')+`<p class="pdesc">How Cadence looks on this device.</p>
+    <h5>Theme</h5>${seg('dark',[['0','Light'],['1','Dark']],S.dark?'1':'0')}
+    <h5>Tile colour</h5>${seg('colorBy',[['ch','By channel'],['cp','By campus']],S.colorBy)}
+    <h5>Opens on</h5>${seg('startView',[['last','Last view'],['week','Week'],['gantt','Gantt'],['cal','Calendar'],['tasks','Tasks']],S.startView||'last')}
+    <div class="bknote" style="margin-top:8px">It always opens on today.</div></div>`}
+  if(pg==='help')h=W(380)+H('Help and version')+`<p class="pdesc">How to use Cadence, what the words mean, and which version you have.</p>
+    ${vfootHTML()}<div class="pbtns"><button class="pbtn" data-act="help">? Getting started</button><button class="pbtn" data-act="gloss">Glossary</button><a class="pbtn" href="${BETA?'../':''}privacy.html" target="_blank" rel="noopener">Privacy</a></div></div>`;
+  if(pg==='danger')h=W(360)+H('Danger zone')+`<p class="pdesc">These replace everything on this device. Each one saves a backup first and asks you to type RESET.</p>
+    <div class="pbtns"><button class="pbtn" data-act="rsconf" data-k="sample">Reload sample data</button><button class="pbtn red" data-act="rsconf" data-k="clear">Clear all data</button></div></div>`;
+  const p=openPop(h,null);p.dataset.page=pg;centrePop();
+  if(pg==='bk')bkRefresh();
+  if(pg==='disp')p.addEventListener('click',e=>{const b=e.target.closest('[data-dset]');if(!b)return;const k=b.dataset.dset,v=b.dataset.v;
+    if(k==='dark')S.dark=v==='1';else S[k]=v;save();render();renderRail&&renderRail();b.parentElement.querySelectorAll('.pbtn').forEach(x=>x.classList.toggle('on',x===b))});
 }
 async function bkRefresh(){const el=document.getElementById('bkpanel');if(el){el.innerHTML=await bkPanelHTML();if(popEl){const r=popEl.getBoundingClientRect();if(r.bottom>innerHeight-8)popEl.style.top=Math.max(8,innerHeight-r.height-8)+'px'}}}
 
@@ -1928,7 +2092,9 @@ function act(b,e){
   switch(a){
     case 'theme':S.dark=!S.dark;save();render();break;
     case 'railx':S.railx=!S.railx;save();render();if(S.view==='gantt')rGantt();break;
-    case 'settings':openSettings(b);break;
+    case 'settings':openSettings(b.closest('.pop')?null:b);break;
+    case 'mpage':openMore(b.dataset.v);break;
+    case 'gloss':openHelp(true);break;
     case 'help':openHelp();break;
     case 'bkon':S.backups=true;save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();bkAuto().then(bkRefresh);toast('Automatic backups on');break;
     case 'bkoff':S.backups=false;save();bkRefresh();toast('Automatic backups off');break;
@@ -1955,7 +2121,7 @@ function act(b,e){
     case 'group':{const p=openPop(`<h5>Board columns by</h5>${pickBtns([{id:'ch',n:'Channel'},{id:'cp',n:'Campus'},{id:'pr',n:'Project'},{id:'mi',n:'Ministry'},{id:'cat',n:'Category'}],S.groupBy,'grp')}`,b);
       p.onclick=e=>{const x=e.target.closest('[data-v]');if(x){S.groupBy=x.dataset.v;save();closePop();render()}};break}
     case 'more':openLayers(b);break;
-    case 'clearf':for(const k in S.hide)S.hide[k]=[];S.q='';save();closePop();renderTop();render();break;
+    case 'clearf':for(const k in S.hide)S.hide[k]=[];S.q='';S.lpick=false;save();closePop();renderTop();render();break;
     case 'close':closePop();break;
     case 'edit':openCard(id,document.querySelector(`.view [data-id="${id}"]`)||b);break;
     case 'dup':{snap();const it=get(id),c={...it,id:nid(),t:it.t,chg:[]};delete c.grp;items.push(c);save();closePop();render();toast('Copied. Drag the copy where you want it',true);break}
@@ -1963,7 +2129,7 @@ function act(b,e){
     case 'ready':{snap();const n=edit(get(id),'st',i=>i.st='ready',false);save();closePop();render();if(n)toast(`Marked ready at ${n+1} campuses`,true);break}
     case 'del':softDelete([id]);break;
     case 'delall':softDelete([id,...sibs(get(id)).map(x=>x.id)]);break;
-    case 'restore':snap();get(id).del=false;save();closePop();render();toast('Restored',true);break;
+    case 'restore':{snap();get(id).del=false;save();const pg=popEl&&popEl.dataset.page;closePop(true);render();if(pg==='bk')openMore('bk');toast('Restored',true);break}
     case 'update':closePop();toast('Checking for update…');checkUpdate(false);break;
     case 'chtog__':{const k=b.dataset.k,i=S.chOff.indexOf(k);i<0?S.chOff.push(k):S.chOff.splice(i,1);b.classList.toggle('on',i>=0);save();renderTop();render();toast(`${byId(CH,k).n} ${i<0?'off':'on'}`);break}
     case 'projedit':openProj(b.dataset.v,null);centrePop();break;
