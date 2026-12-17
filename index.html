@@ -71,6 +71,7 @@ body:not(.railx) .rail .vfoot .upd{font-size:15px!important}
 .bklist{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .bki{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);font-size:12px}
 .bki:last-child{border-bottom:0}
+.bkh{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);padding:7px 8px 3px;background:var(--bg2)}
 .bki small{display:block;color:var(--mut);font-size:10.5px}
 .bki .pbtn{height:30px;flex:none}
 .help{width:min(460px,calc(100vw - 24px));font-size:13px;line-height:1.55}
@@ -483,7 +484,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
 
 <script>
 "use strict";
-const VERSION='v0.19';
+const VERSION='v0.20';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -755,7 +756,7 @@ function stamp(){const now=Date.now();let ch=false;
   return ch}
 const ZDEF={week:3,gw:36,cw:5,board:3,tasks:0,slots:2};
 const S={view:'week',anchor:T0,zoom:{...ZDEF},colorBy:'ch',rowsBy:'ch',groupBy:'ch',fold:true,add:false,selMode:false,
-  hide:{cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},q:'',dark:false,railx:false,off:[],coll:[],backups:false,lastFile:0,chOff:[],slot:{ch:'ann',cp:'mac',n:{}},inbd:false};
+  hide:{cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},q:'',dark:false,railx:false,off:[],coll:[],backups:true,bkv:2,lastFile:0,chOff:[],slot:{ch:'ann',cp:'mac',n:{}},inbd:false};
 const SCHEMA=3;let upgraded=false;
 const sel=new Set();
 function adopt(d){ // take a saved data object (any schema) into the app; returns true if it was converted
@@ -774,6 +775,7 @@ function adopt(d){ // take a saved data object (any schema) into the app; return
 function load(){
   try{const raw=localStorage.getItem(LS),d=JSON.parse(raw||'null');
     if(d&&d.items){const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.groupBy==='st')S.groupBy='ch';S.zoom=Object.assign({...ZDEF},S.zoom);
+      if(pf.bkv!==2)S.backups=true; // v0.20: backups on by default for everyone
       S.hide=Object.assign({cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},S.hide);S.add=false;S.selMode=false;S.anchor=T0;S.inbd=false;
       if(d.dm){DM.epoch=d.dm.epoch;DM.listsMt=d.dm.listsMt||0}
       if(adopt(d)){upgraded=true;bkMake('pre-upgrade',raw).catch(()=>{})}
@@ -783,7 +785,7 @@ function load(){
 function setPR(list){PR.splice(0,PR.length,...list.filter(p=>p.id));PR.push({id:'',n:'No project',c:'#9aa3ae'})}
 function save(nostamp){
   if(!nostamp&&stamp())syncSoon();
-  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,lastFile:S.lastFile}}))}catch(e){}}
+  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile}}))}catch(e){}}
 function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV}));if(hist.length>40)hist.shift()}
 function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);save();closePop();render();toast('Undone')}
 const isP=id=>typeof id==='string'&&id.startsWith('P:');
@@ -1321,6 +1323,10 @@ function openHelp(){
   centrePop();
 }
 /* ================= backups: compressed snapshots in IndexedDB on this device ================= */
+const MIN=60e3;
+const TIERS=[5*MIN,60*MIN,180*MIN,DAY,3*DAY,7*DAY,14*DAY,30*DAY,91*DAY,182*DAY]; // 5m 1h 3h 1d 3d 1w 2w 1m 3m 6m
+const TIERLAB=['In the last 5 minutes','5 minutes to an hour ago','1 to 3 hours ago','3 hours to a day ago','1 to 3 days ago','3 days to a week ago','1 to 2 weeks ago','2 weeks to a month ago','1 to 3 months ago','3 to 6 months ago','Over 6 months ago'];
+const tierOf=age=>{let k=0;while(k<TIERS.length&&age>=TIERS[k])k++;return k};
 const BK={db:null,KEEP_DAILY:7,KEEP_WEEK_DAYS:91,KEEP_PRE:5,KEEP_MANUAL:10};
 function bkDB(){return BK.db||(BK.db=new Promise((res,rej)=>{const r=indexedDB.open('cadence-backups',1);
   r.onupgradeneeded=()=>r.result.createObjectStore('snaps',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
@@ -1329,37 +1335,83 @@ const bkList=async()=>((await bkTx('readonly',st=>st.getAll()))||[]).sort((a,b)=
 async function gz(str){if(!window.CompressionStream)return{raw:str};return{gz:await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()}}
 async function gunz(o){if(o.raw!=null)return o.raw;return await new Response(new Blob([o.gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
 const localDay=(t=new Date())=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+const bkJSON=()=>JSON.stringify({app:'Cadence',version:VERSION,schema:SCHEMA,saved:new Date().toISOString(),epoch:DM.epoch,listsMt:DM.listsMt,items,projects:PR,lists:LISTS(),chOff:S.chOff});
+const hashOf=str=>{let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+'.'+str.length};
+const dataHash=()=>hashOf(JSON.stringify([items,PR,LISTS()]));
 async function bkMake(kind,raw){
-  const json=raw||JSON.stringify({app:'Cadence',version:VERSION,schema:SCHEMA,items,projects:PR,lists:LISTS()});const ts=Date.now();
+  const json=raw||bkJSON();const ts=Date.now();
   const body=await gz(json);const bytes=body.gz?body.gz.byteLength:json.length;
-  const rec={id:kind+'-'+ts,ts,day:localDay(),kind,count:(raw?JSON.parse(raw).items:items).filter(i=>!i.del).length,bytes,size:json.length,...body};
+  const rec={id:kind+'-'+ts,ts,day:localDay(),kind,hash:raw?'':dataHash(),count:(raw?JSON.parse(raw).items:items).filter(i=>!i.del).length,bytes,size:json.length,...body};
   await bkTx('readwrite',st=>st.put(rec));await bkPrune();return rec;
 }
 async function bkPrune(){
   const L=await bkList(),now=Date.now(),drop=[];
   const by=k=>L.filter(x=>x.kind===k);
-  by('daily').slice(BK.KEEP_DAILY).forEach(x=>drop.push(x.id));
-  by('weekly').forEach(x=>{if(now-x.ts>BK.KEEP_WEEK_DAYS*DAY)drop.push(x.id)});
+  // automatic snapshots: keep the newest, then the OLDEST one inside each age band, so a snapshot "ages up" through the tiers
+  const auto=L.filter(x=>['auto','daily','weekly'].includes(x.kind));
+  if(auto.length){const keep=new Set([auto[0].id]);
+    for(let k=0;k<TIERS.length;k++){const lo=TIERS[k],hi=TIERS[k+1]||TIERS[k]*7/6;
+      const inBand=auto.filter(x=>now-x.ts>=lo&&now-x.ts<hi);if(inBand.length)keep.add(inBand[inBand.length-1].id)}
+    auto.forEach(x=>{if(!keep.has(x.id))drop.push(x.id)})}
   by('pre-restore').slice(BK.KEEP_PRE).forEach(x=>drop.push(x.id));
   by('pre-reset').slice(BK.KEEP_PRE).forEach(x=>drop.push(x.id));
   by('pre-upgrade').slice(BK.KEEP_PRE).forEach(x=>drop.push(x.id));
   by('manual').slice(BK.KEEP_MANUAL).forEach(x=>drop.push(x.id));
   if(drop.length)await bkTx('readwrite',st=>drop.forEach(id=>st.delete(id)));
 }
-async function bkAuto(){ // daily snapshot + weekly snapshot, only when switched on
-  if(!S.backups||!window.indexedDB)return;
-  try{const L=await bkList(),today=localDay();
-    if(!L.some(x=>x.kind==='daily'&&x.day===today))await bkMake('daily');
-    if(!L.some(x=>x.kind==='weekly'&&Date.now()-x.ts<7*DAY))await bkMake('weekly');
-    if(Date.now()-(S.lastFile||0)>7*DAY&&L.length>2)toast('Weekly reminder: save a backup file off this device?',false,'Save',bkSaveFile,9000);
-  }catch(e){console.warn('backup failed',e)}
+let bkBusy=false;
+async function bkAuto(){ // snapshot at most every 5 minutes, and only if something changed since the last one
+  if(!S.backups||!window.indexedDB||bkBusy)return;bkBusy=true;
+  try{const L=await bkList(),last=L.find(x=>['auto','daily','weekly'].includes(x.kind));
+    const h=dataHash();
+    if(!last||(Date.now()-last.ts>=5*MIN-5e3&&last.hash!==h))await bkMake('auto');else await bkPrune();
+    if(!SY.fileId&&Date.now()-(S.lastFile||0)>7*DAY&&L.length>2)toast('Weekly reminder: save a backup file off this device, or connect Google Drive?',false,'Save',bkSaveFile,9000);
+  }catch(e){console.warn('backup failed',e)}finally{bkBusy=false}
+  driveBackup();
+}
+/* ---- Drive backups: one file a day kept for a month, then one a month kept for 6 months ---- */
+let dbkBusy=false;
+async function bkFolder(){
+  if(SY.bkFolder)return SY.bkFolder;
+  const q=encodeURIComponent("appProperties has { key='cadenceBackups' and value='1' } and trashed=false and mimeType='application/vnd.google-apps.folder'");
+  const f=(await (await gapi_('GET',`${DAPI}?q=${q}&fields=files(id)&pageSize=1`)).json()).files||[];
+  if(f[0])SY.bkFolder=f[0].id;
+  else SY.bkFolder=(await (await gapi_('POST',`${DAPI}?fields=id`,JSON.stringify({name:'Cadence Backups',mimeType:'application/vnd.google-apps.folder',appProperties:{cadenceBackups:'1'}}),'application/json')).json()).id;
+  sySave();return SY.bkFolder;
+}
+async function driveBkList(){
+  const q=encodeURIComponent("appProperties has { key='cadenceBackup' and value='1' } and trashed=false");
+  return ((await (await gapi_('GET',`${DAPI}?q=${q}&fields=files(id,name,appProperties,modifiedTime,size)&pageSize=200&orderBy=name desc`)).json()).files)||[];
+}
+async function driveBackup(force){ // runs with the 5-minute snapshot; writes today's file at most every 30 minutes
+  if(!S.backups||!SY.fileId||!tokenOk()||!navigator.onLine||dbkBusy)return;
+  const day=localDay(),h=dataHash();
+  if(!force&&SY.bkDay===day&&(SY.bkHash===h||Date.now()-(SY.bkAt||0)<30*MIN))return;
+  dbkBusy=true;
+  try{
+    const folder=await bkFolder(),all=await driveBkList(),mine=all.filter(f=>f.appProperties&&f.appProperties.src===SY.fileId);
+    const name=`Cadence backup ${SY.label?SY.label+' ':''}${day}.json`,body=bkJSON();
+    const today=mine.find(f=>f.appProperties.day===day);
+    if(today)await gapi_('PATCH',`${UAPI}/${today.id}?uploadType=media&fields=id`,body,'application/json');
+    else{const bd='cadence'+rid();
+      const meta={name,parents:[folder],mimeType:'application/json',appProperties:{cadenceBackup:'1',day,src:SY.fileId,label:SY.label||''}};
+      await gapi_('POST',`${UAPI}?uploadType=multipart&fields=id`,`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bd}--`,'multipart/related; boundary='+bd)}
+    // thin out: every day for 31 days, then the last file of each month for 6 months; the rest go to Drive's bin
+    const now=Date.now(),keepMonth=new Set(),old=[];
+    for(const f of mine.filter(f=>f.appProperties.day!==day)){const age=(now-Date.parse(f.appProperties.day))/DAY;
+      if(age<=31)continue;if(age>186){old.push(f);continue}
+      const m=f.appProperties.day.slice(0,7);if(keepMonth.has(m))old.push(f);else keepMonth.add(m)} // list is newest first, so the first seen in a month is its last day
+    for(const f of old)await gapi_('PATCH',`${DAPI}/${f.id}?fields=id`,JSON.stringify({trashed:true}),'application/json');
+    SY.bkDay=day;SY.bkHash=h;SY.bkAt=Date.now();sySave();
+  }catch(e){console.warn('Drive backup failed',e.message);if(e.code===404){SY.bkFolder='';sySave()}}
+  finally{dbkBusy=false}
 }
 function bkDownload(json,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 function bkSaveFile(){bkDownload(JSON.stringify({app:'Cadence',version:VERSION,saved:new Date().toISOString(),schema:SCHEMA,items,projects:PR,lists:LISTS()}),`cadence-backup-${localDay()}.json`);S.lastFile=Date.now();save();toast('Backup file saved. On iPad choose “Save to Files”.')}
 async function bkRestoreData(json,label){
   const d=JSON.parse(json);if(!d||!Array.isArray(d.items))throw new Error('Not a Cadence backup');
   try{await bkMake('pre-restore')}catch(e){}
-  snap();adopt(d);newEpoch();save();closePop();renderTop();render();
+  snap();adopt(d);newEpoch();save();if(SY.fileId){SY.dirty=true;syncSoon()}closePop();renderTop();render();
   toast(`Restored ${label}${SY.fileId?'. The Drive file will be replaced on the next sync':''}`,true);
 }
 async function bkRestore(id){const r=(await bkList()).find(x=>x.id===id);if(!r)return;try{openPreview(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){toast("Couldn't read that backup")}}
@@ -1683,13 +1735,27 @@ function openLists(tab){
   });
 }
 const bkWhen=ts=>{const d=new Date(ts);return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})};
-const KLAB={daily:'Daily',weekly:'Weekly','pre-restore':'Before restore','pre-reset':'Before reset','pre-upgrade':'Before upgrade',manual:'Manual'};
+const KLAB={auto:'Automatic',daily:'Daily',weekly:'Weekly','pre-restore':'Before restore','pre-reset':'Before reset','pre-upgrade':'Before upgrade',manual:'Manual'};
 async function bkPanelHTML(){
   let L=[];try{L=await bkList()}catch(e){}
+  const now=Date.now(),row=r=>`<div class="bki"><div><b>${bkWhen(r.ts)}</b><small>${KLAB[r.kind]||r.kind} · ${r.count} items · ${Math.max(1,Math.round(r.bytes/1024))} KB</small></div><button class="pbtn" data-act="bkrestore" data-id="${r.id}">Restore</button></div>`;
+  const auto=L.filter(x=>['auto','daily','weekly'].includes(x.kind)),other=L.filter(x=>!auto.includes(x));
+  let list='',lastT=-1;for(const r of auto){const t=tierOf(now-r.ts);if(t!==lastT){list+=`<div class="bkh">${TIERLAB[t]}</div>`;lastT=t}list+=row(r)}
+  if(other.length)list+=`<div class="bkh">Saved before a change, or by hand</div>`+other.map(row).join('');
   return `<div class="bkrow"><b>Automatic backups</b><div class="seg"><button class="pbtn${S.backups?' on':''}" data-act="bkon">On</button><button class="pbtn${!S.backups?' on':''}" data-act="bkoff">Off</button></div></div>
-    <div class="bknote">${S.backups?'A backup is taken each day you open Cadence. The last 7 days are kept, plus one a week for 3 months.':'Off while in development. Turn on to keep 7 daily and 3 months of weekly backups on this device.'}</div>
-    <div class="pbtns" style="margin:6px 0"><button class="pbtn" data-act="bknow">Back up now</button><button class="pbtn" data-act="bkfile">Save backup file</button><button class="pbtn" data-act="bkload">Restore from file</button></div>
-    <div class="bklist">${L.length?L.map(r=>`<div class="bki"><div><b>${bkWhen(r.ts)}</b><small>${KLAB[r.kind]||r.kind} · ${r.count} items · ${Math.max(1,Math.round(r.bytes/1024))} KB</small></div><button class="pbtn" data-act="bkrestore" data-id="${r.id}">Restore</button></div>`).join(''):'<div class="bknote">No backups yet.</div>'}</div>`;
+    <div class="bknote">${S.backups?`On this device: a snapshot every 5 minutes while you work (only if something changed), thinned out to keep about 5 min, 1 hr, 3 hr, 1 day, 3 days, 1 week, 2 weeks, 1, 3 and 6 months back.${SY.fileId?' In Google Drive (Cadence Backups folder): one file a day for a month, then one a month for 6 months.':' Connect Google Drive to also keep daily and monthly backups off this device.'}`:'Off. Your data is not being backed up on this device.'}</div>
+    <div class="pbtns" style="margin:6px 0"><button class="pbtn" data-act="bknow">Back up now</button><button class="pbtn" data-act="bkfile">Save backup file</button><button class="pbtn" data-act="bkload">Restore from file</button>${tokenOk()?'<button class="pbtn" data-act="bkdrive">Restore from Drive…</button>':''}</div>
+    <div class="bklist">${list||'<div class="bknote">No backups yet.</div>'}</div>`;
+}
+async function openDriveBackups(){
+  if(!tokenOk())return signIn('setup');
+  let fs=[];try{fs=await driveBkList()}catch(e){return toast("Couldn't list Drive backups: "+e.message)}
+  const p=openPop(`<button class="x" data-act="close" aria-label="Close">✕</button><div style="width:min(400px,calc(100vw - 40px))"><h4 style="margin:0 0 8px">Backups in Google Drive</h4>
+    <div class="bknote">One a day for the last month, then one a month. Tap one to see what's in it before loading.</div>
+    <div class="bklist" style="max-height:60vh">${fs.map(f=>`<div class="bki"><div><b>${esc(f.appProperties.day)}</b><small>${esc(f.appProperties.label||'')}${f.appProperties.src===SY.fileId?' · this file':''} · ${Math.max(1,Math.round((+f.size||0)/1024))} KB</small></div><button class="pbtn" data-dbk="${f.id}" data-day="${esc(f.appProperties.day)}">Restore</button></div>`).join('')||'<div class="bknote" style="padding:8px">No Drive backups yet.</div>'}</div></div>`,null);
+  centrePop();
+  p.addEventListener('click',async e=>{const b=e.target.closest('[data-dbk]');if(!b)return;
+    try{const txt=await (await gapi_('GET',`${DAPI}/${b.dataset.dbk}?alt=media`)).text();openPreview(txt,'Drive backup from '+b.dataset.day)}catch(err){toast("Couldn't read that backup: "+err.message)}});
 }
 function openSettings(anchor){
   const bin=items.filter(i=>i.del);
@@ -1794,7 +1860,8 @@ function act(b,e){
     case 'help':openHelp();break;
     case 'bkon':S.backups=true;save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();bkAuto().then(bkRefresh);toast('Automatic backups on');break;
     case 'bkoff':S.backups=false;save();bkRefresh();toast('Automatic backups off');break;
-    case 'bknow':bkMake('manual').then(()=>{bkRefresh();toast('Backup saved on this device')}).catch(()=>toast("Couldn't make a backup"));break;
+    case 'bkdrive':openDriveBackups();break;
+    case 'bknow':bkMake('manual').then(()=>{bkRefresh();driveBackup(true);toast(SY.fileId?'Backup saved on this device and in Drive':'Backup saved on this device')}).catch(()=>toast("Couldn't make a backup"));break;
     case 'bkfile':bkSaveFile();break;
     case 'bkload':bkRestoreFile();break;
     case 'bkrestore':bkRestore(id);break;
@@ -2092,6 +2159,7 @@ initCalScroll();load();renderTop();render();initSync();
 if(upgraded){save(true);setTimeout(()=>toast('Data updated for v0.16 (a backup was saved first). More → Reset sample data shows the new sample.',false,null,null,9000),700)}
 setTimeout(()=>checkUpdate(true),1500);
 setTimeout(bkAuto,2500);
+setInterval(()=>{if(!document.hidden)bkAuto()},60e3); // checks each minute; a snapshot is only taken every 5 minutes and only if data changed
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)bkAuto()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate(true)});
 </script>
