@@ -583,6 +583,19 @@ html.dark .pop .lhead .rv{background:#7b8591}
 @media (pointer:coarse){input,textarea,select{font-size:16px!important}}
 button,.chip,.tile,.pbtn,input,textarea{touch-action:manipulation}
 @media (max-width:560px){#demobar{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+
+.lrow.lr2{padding:3px;gap:4px}
+.lrow .lopen{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:44px;padding:0 10px;border-radius:8px;background:var(--bg);text-align:left}
+.lrow .lopen i{width:14px;height:14px;border-radius:4px;background:var(--c);flex:none}
+.lrow .lopen .lnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
+.lrow .lopen small{color:var(--mut);font-size:11.5px;flex:none}
+.lrow .lopen em{font-style:normal;font-size:11px;color:var(--mut);background:var(--bg3);border-radius:6px;padding:1px 6px;flex:none}
+.lrow .lopen b{color:var(--mut);font-size:18px;flex:none}
+.lrow.hid .lopen .lnm{opacity:.5}
+@media (max-width:760px){.lrow.lr2{flex-wrap:nowrap}}
+.ldet .ln,.ldet .ls{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 10px;font-size:15px;outline:0}
+.ldet .ls{width:140px}
+.ldet .lsub2 .ln{height:38px}
 </style>
 </head>
 <body>
@@ -598,7 +611,7 @@ button,.chip,.tile,.pbtn,input,textarea{touch-action:manipulation}
 
 <script>
 "use strict";
-const VERSION='v0.22.7';
+const VERSION='v0.22.8';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -1314,7 +1327,7 @@ const popNote=e=>{if(popEl&&popEl.contains(e.target)&&!e.target.closest('.x,.bkb
 function drill(p,title,html){undrill(p,true);p.dataset.dsc=p.scrollTop;const d=document.createElement('div');d.className='drill';
   d.innerHTML=`<div class="lhead"><button class="bkb" data-undrill="1" aria-label="Back">‹</button><h4>${esc(title)}</h4></div><div class="dbody">${html}</div>`;
   p.appendChild(d);p.classList.add('drilling');p.scrollTop=0;return d}
-function undrill(p,quiet){if(!p)return;const d=p.querySelector(':scope>.drill');if(!d)return;d.remove();p.classList.remove('drilling');
+function undrill(p,quiet){if(!p)return;const d=p.querySelector(':scope>.drill');if(!d)return;if(!quiet&&p._ud)p._ud();d.remove();p.classList.remove('drilling');
   if(!quiet){p.scrollTop=+p.dataset.dsc||0;const m=[...p.children].filter(x=>!x.classList.contains('svd'));m.forEach(x=>{x.classList.remove('dback');void x.offsetWidth;x.classList.add('dback')})}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-undrill]');if(b){e.stopPropagation();undrill(b.closest('.pop'))}},true);
 function setDone(){if(!popEl)return;popEl.querySelectorAll(':scope>.lhead .x,:scope>*>.lhead .x').forEach(x=>{x.classList.add('done');x.textContent='✓ Done';
@@ -2019,26 +2032,24 @@ function lMerge(o,to){const k=LT;let n=0;
   if(k==='cp')EV.forEach(e=>{if(e.d&&e.d[o.id]!=null){if(e.d[to]==null)e.d[to]=e.d[o.id];delete e.d[o.id]}});
   lRemove(o);return n}
 const lhid=o=>LT==='ch'?S.chOff.includes(o.id):!!o.hid;
+let LD='';
 function listRows(){
   const L=listOf(LT).filter(o=>!o.kind&&o.id!=='');
-  return L.map((o,i)=>{const h=lhid(o);
-    let x=`<div class="lrow${h?' hid':''}" data-lid="${esc(o.id)}">
-      <button class="lsw" data-lcol="1" style="--c:${o.c||'#1f2329'}" title="Colour"></button>
-      <input class="ln" data-lf="n" value="${esc(o.n)}" aria-label="Name">
-      ${['cp','ch','ev'].includes(LT)?`<input class="ls" data-lf="s" value="${esc(o.s||'')}" placeholder="Short" aria-label="Short name">`:''}
-      <button class="lgrip" data-lgrip="1" title="Hold and drag to reorder" aria-label="Drag to reorder">≡</button>
-      ${LT==='ch'?`<button class="pbtn" data-lx="sub">Pages ${(o.subs||[]).filter(x=>!x.hid).length}</button>`:''}
-      ${LT==='ev'?`<button class="pbtn" data-lx="dates">Dates ${Object.keys(o.d||{}).length}</button>`:''}
-      ${LT==='pr'?`<button class="pbtn" data-lpr="1">Edit</button>`:''}
-      ${lfixed(o)?'<span class="lfix">Always on</span>':`<button class="pbtn${h?' acc':''}" data-lhide="1">${h?'Show':'Hide'}</button>`}
-      ${lfixed(o)||lkeep(o)?'':`<button class="lb${LX===o.id+':more'?' on':''}" data-lx="more" title="Delete or merge" aria-label="Delete or merge">⋯</button>`}</div>`;
-    if(LX===o.id+':more')x+=`<div class="lsub2 lmore">${lMoreHTML(o)}</div>`;
-    if(LX===o.id+':col')x+=`<div class="lsub2 sw">${PAL.map(c=>`<button class="swb${c===o.c?' on':''}" data-lpc="${c}" style="--c:${c}"></button>`).join('')}</div>`;
-    if(LX===o.id+':sub')x+=`<div class="lsub2">${(o.subs||[]).map(sb=>`<div class="lrow sm${sb.hid?' hid':''}" data-sid="${esc(sb.id)}"><input class="ln" data-sf="n" value="${esc(sb.n)}"><button class="pbtn${sb.hid?' acc':''}" data-shide="1">${sb.hid?'Show':'Hide'}</button></div>`).join('')}<button class="pbtn" data-sadd="1">+ Add page or list</button></div>`;
-    if(LX===o.id+':dates')x+=`<div class="lsub2">${vl(CP).filter(c=>c.id!=='all').map(c=>`<div class="lrow sm"><span class="lcp" style="--c:${c.c}"><i></i>${esc(c.n)}</span><input type="date" data-evd="${c.id}" value="${o.d&&o.d[c.id]!=null?iso(o.d[c.id]):''}"><button class="pbtn" data-evclr="${c.id}">Not here</button></div>`).join('')}
-      <div class="lrow sm"><span class="lcp">Length</span><input type="number" min="1" max="30" data-evlen="1" value="${o.len||1}" style="width:64px"> days</div></div>`;
-    return x}).join('')||'<div class="bknote">Nothing here yet.</div>';
+  return L.map(o=>{const h=lhid(o);
+    return `<div class="lrow lr2${h?' hid':''}" data-lid="${esc(o.id)}"><button class="lgrip" data-lgrip="1" title="Hold and drag to reorder" aria-label="Drag to reorder">≡</button>
+      <button class="lopen" data-lopen="1"><i style="--c:${o.c||'#1f2329'}"></i><span class="lnm">${esc(o.n)}</span>${o.s&&['cp','ch','ev'].includes(LT)?`<small>${esc(o.s)}</small>`:''}${h?'<em>Hidden</em>':''}${LT==='ch'&&(o.subs||[]).length?`<small>${(o.subs||[]).filter(x=>!x.hid).length} pages</small>`:''}${LT==='ev'?`<small>${Object.keys(o.d||{}).length} dates</small>`:''}<b>›</b></button></div>`}).join('')||'<div class="bknote">Nothing here yet.</div>';
 }
+function lDetailHTML(o){const h=lhid(o),t=LTABS.find(x=>x[0]===LT)[2];
+  let x=`<div class="ldet" data-lid="${esc(o.id)}"><h5>Name</h5><input class="ln" data-lf="n" value="${esc(o.n)}" aria-label="Name">`;
+  if(['cp','ch','ev'].includes(LT))x+=`<h5>Short name</h5><input class="ls" data-lf="s" value="${esc(o.s||'')}" placeholder="Short" aria-label="Short name">`;
+  x+=`<h5>Colour</h5><div class="pbtns sw">${PAL.map(c=>`<button class="swb${c===o.c?' on':''}" data-lpc="${c}" style="--c:${c}"></button>`).join('')}</div>`;
+  if(LT==='ch')x+=`<h5>Pages / lists</h5><div class="lsub2" style="margin:0">${(o.subs||[]).map(sb=>`<div class="lrow sm${sb.hid?' hid':''}" data-sid="${esc(sb.id)}"><input class="ln" data-sf="n" value="${esc(sb.n)}"><button class="pbtn${sb.hid?' acc':''}" data-shide="1">${sb.hid?'Show':'Hide'}</button></div>`).join('')}<button class="pbtn" data-sadd="1">+ Add page or list</button></div>`;
+  if(LT==='ev')x+=`<h5>Date at each campus</h5><div class="lsub2" style="margin:0">${vl(CP).filter(c=>c.id!=='all').map(c=>`<div class="lrow sm"><span class="lcp" style="--c:${c.c}"><i></i>${esc(c.n)}</span><input type="date" data-evd="${c.id}" value="${o.d&&o.d[c.id]!=null?iso(o.d[c.id]):''}"><button class="pbtn" data-evclr="${c.id}">Not here</button></div>`).join('')}
+      <div class="lrow sm"><span class="lcp">Length</span><input type="number" min="1" max="30" data-evlen="1" value="${o.len||1}" style="width:64px"> days</div></div>`;
+  if(LT==='pr')x+=`<h5>Project</h5><button class="pbtn" data-lpr="1">Dates, ready line and ministry…</button>`;
+  x+=`<h5>Show or hide</h5>${lfixed(o)?'<span class="lfix">Always on</span>':`<button class="pbtn${h?' acc':''}" data-lhide="1">${h?'Show this '+t:'Hide this '+t}</button><div class="bknote" style="margin-top:4px">Hidden ${t==='campus'?'campuses':t+'s'} leave filters and pickers. Their items are kept.</div>`}`;
+  if(!lfixed(o)&&!lkeep(o))x+=`<h5>Delete or merge</h5><div class="lmore">${lMoreHTML(o)}</div>`;
+  return x+'</div>'}
 function openLists(tab){
   if(tab)LT=tab;
   const t=LTABS.find(x=>x[0]===LT);
@@ -2048,6 +2059,8 @@ function openLists(tab){
     <div class="bknote">${LNOTE[LT]}</div><div class="lrows">${listRows()}</div>
     <button class="pbtn acc" data-ladd="1">+ Add ${t[2]}</button></div>`,null,'listpop');
   centrePop();p.querySelector('.lrows').scrollTop=keepTop;p._re=()=>openLists();
+  p._ud=()=>{LD=''};
+  if(LD){const o=listOf(LT).find(x=>x.id===LD);if(o)drill(p,o.n,lDetailHTML(o));else LD=''}
   p.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-lgrip]');if(g)lDrag(e,g,p)});
   const changed=()=>{save();renderTop();render()};
   const objOf=el=>{const r=el.closest('[data-lid]')||el.closest('.lsub2').previousElementSibling;return listOf(LT).find(o=>o.id===r.dataset.lid)};
@@ -2059,14 +2072,15 @@ function openLists(tab){
     if(el.dataset.evlen){const o=objOf(el);snap();o.len=Math.max(1,Math.min(30,+el.value||1));items.forEach(i=>{if(i.ev===o.id&&i.type==='event')i.e=i.s+o.len-1});changed()}
   });
   p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.lt){LT=b.dataset.lt;LX='';openLists();return}
+    if(b.dataset.lt){LT=b.dataset.lt;LX='';LD='';openLists();return}
+    if(b.dataset.lopen){const o=objOf(b);LD=o.id;LMT='';drill(p,o.n,lDetailHTML(o));return}
     if(b.dataset.ladd){snap();let o;
       if(LT==='pr'){o=createProject('New project',T0)}
       else{const L=listOf(LT),id='x'+Date.now().toString(36);o={id,n:'New '+t[2],c:PAL[L.length%PAL.length]};
         if(LT==='cp'||LT==='ch'||LT==='ev')o.s='New';if(LT==='ev'){o.d={};o.len=1;o.pr='';o.mi='gen';LX=id+':dates'}if(LT==='ch')o.subs=[];
         const at=LT==='cp'?L.findIndex(x=>x.id==='all'):LT==='ch'?L.findIndex(x=>x.id==='task'):LT==='cat'?L.findIndex(x=>x.id===''):-1;at<0?L.push(o):L.splice(at,0,o)}
-      changed();openLists();const r=popEl.querySelector(`[data-lid="${o.id}"] .ln`);if(r){r.scrollIntoView({block:'nearest'});r.focus();r.select()}return}
-    const o=b.closest('.lsub2,.lrow')&&objOf(b);if(!o)return;
+      LD=o.id;changed();openLists();const r=popEl.querySelector('.drill .ldet .ln');if(r){r.focus();r.select()}return}
+    const o=b.closest('.lsub2,.lrow,.ldet')&&objOf(b);if(!o)return;
     if(b.dataset.lcol){drill(p,'Colour · '+o.n,`<div class="lsub2 sw" data-lid="${esc(o.id)}" style="margin:0;padding:0;border:0"><div class="pbtns sw">${PAL.map(c=>`<button class="swb${c===o.c?' on':''}" data-lpc="${c}" style="--c:${c}"></button>`).join('')}</div></div>`);return}
     if(b.dataset.lpc){snap();o.c=b.dataset.lpc;changed();openLists();return}
     if(b.dataset.lx){LMT='';LX=LX===o.id+':'+b.dataset.lx?'':o.id+':'+b.dataset.lx;openLists();return}
