@@ -309,6 +309,16 @@ body.railx .rail .bdg{top:14px;right:10px}
 .pbtn.off{opacity:.5}
 
 /* ---------- sync ---------- */
+.sybtn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px 0 11px;border-radius:17px;background:var(--bg2);border:1.5px solid var(--line);font-size:13px;font-weight:700;flex:none;white-space:nowrap;min-width:96px}
+.sybtn[hidden]{display:none}
+.sybtn .sd{width:11px;height:11px;border-radius:50%;background:#9aa3ae;flex:none;box-sizing:border-box}
+.sybtn .a{font-weight:500;font-size:11px;color:var(--mut)}
+.sybtn.pending{border-color:#e0952a;background:color-mix(in srgb,#e0952a 12%,var(--bg))}.sybtn.pending .sd{background:#e0952a}
+.sybtn.syncing .sd{background:none;border:2.5px solid #e0952a;border-right-color:transparent;animation:spin .7s linear infinite}
+.sybtn.signin,.sybtn.error{border-color:#d03b3b;color:#d03b3b}.sybtn.signin .sd,.sybtn.error .sd{background:#d03b3b}
+.sybtn.offline .sd{background:#4b5563}
+.sybtn:active{transform:scale(.96)}
+@keyframes spin{to{transform:rotate(360deg)}}
 .syl{display:flex!important;align-items:center;gap:5px;height:26px!important;width:100%;padding:0 6px!important;border-radius:13px!important;background:rgba(255,255,255,.06)!important;color:#c3c9d1!important;font-size:10.5px!important;justify-content:center}
 .syl .sdot{width:7px;height:7px;border-radius:50%;background:#3fbf6f;flex:none}
 .syl.syncing .sdot{background:#e0952a}.syl.signin .sdot,.syl.error .sdot{background:#ef6a3c}.syl.offline .sdot{background:#6b7480}
@@ -325,6 +335,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
 .sycfg input{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:12px;color:var(--ink)}
 
 /* ---------- lists editor ---------- */
+.listpop .x{align-self:flex-end;margin-bottom:-44px}
 .listpop{width:min(620px,calc(100vw - 16px));max-height:calc(100vh - 24px);display:flex;flex-direction:column}
 .lists{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
 .lists h4{font-size:17px;margin:0 50px 0 0}
@@ -397,9 +408,10 @@ body:not(.railx) .rail .syl .lbl{display:none}
 .card2 input[type=date]{background:var(--bg2);border:0;border-radius:8px;height:32px;padding:0 8px}
 .card2 textarea{width:100%;min-height:60px;background:var(--bg2);border:0;border-radius:9px;padding:8px;outline:0;resize:vertical}
 .card2 .foot{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
-.pop .x{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:22px;font-size:20px;font-weight:700;color:var(--ink);background:var(--bg2);display:flex;align-items:center;justify-content:center;z-index:2}
+.pop .x{float:right;position:relative;margin:-4px -4px 6px 10px;width:44px;height:44px;border-radius:22px;font-size:20px;font-weight:700;color:var(--ink);background:var(--bg2);display:flex;align-items:center;justify-content:center;z-index:2}
 .pop .x:hover,.pop .x:active{background:var(--bg3)}
-.card2 .ttl{padding-right:50px}
+.card2 .ttl{width:calc(100% - 54px)}
+.card2 .ttl ~ *{clear:both}
 .addbox{position:fixed;z-index:120;display:flex;gap:4px;align-items:center;background:var(--bg);border:2px solid var(--acc);border-radius:10px;padding:3px;box-shadow:var(--shadow)}
 .addbox input{border:0;outline:0;background:none;width:200px;height:28px;padding:0 6px;font-size:14px}
 .addbox small{font-size:10px;color:var(--mut);padding-right:6px;white-space:nowrap}
@@ -417,6 +429,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
 /* ---------- phone ---------- */
 @media (max-width:760px){
   :root{--labW:92px;--topH:44px}
+  .sybtn{height:36px;min-width:0;padding:0 12px 0 10px}.sybtn .a{display:none}
   .rail .vfoot{display:none}
   body{grid-template-columns:1fr;grid-template-rows:auto 1fr calc(54px + env(safe-area-inset-bottom))}
   body.railx{--railW:58px}
@@ -470,7 +483,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
 
 <script>
 "use strict";
-const VERSION='v0.18';
+const VERSION='v0.19';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -830,13 +843,14 @@ function titleText(){
 }
 function renderTop(){
   const nHid=['mi','pr','ev','st','cat'].reduce((s,k)=>s+S.hide[k].length,0);
-  document.getElementById('top').innerHTML=
-   `<div class="tline"><div class="ttl" id="ttl">${titleText()}</div>
+  const tp=document.getElementById('top');tp.innerHTML=
+   `<div class="tline"><button id="sybtn" class="sybtn" data-act="syncnow"${SY.fileId?'':' hidden'}><span class="sd"></span><span class="t">Sync</span><span class="a"></span></button><div class="ttl" id="ttl">${titleText()}</div>
     <label class="search">${IC.search}<input id="q" placeholder="Search" value="${esc(S.q)}" autocomplete="off"></label>
     <div class="grp"><b>Campus</b>${vl(CP).map(o=>chip('cp',o)).join('')}</div>
     <div class="grp"><button class="chip${nHid?' hl':''}" data-act="more" style="--c:var(--acc)">${IC.filter.replace('<svg','<svg width="14" height="14"')} Layers${nHid?' · '+nHid+' off':''}</button>
     ${Object.values(S.hide).some(a=>a.length)||S.q?'<button class="chip" data-act="clearf">Show all</button>':''}</div></div>
     <div class="tline"><div class="grp"><b>Channel</b>${CHV().map(o=>chip('ch',o)).join('')}</div></div>`;
+  if(typeof updSyncUI==='function')updSyncUI();
 }
 const CALZ=[[26,'6 months'],[13,'Quarter'],[9,'2 months'],[5,'Month'],[3,'3 weeks'],[2,'2 weeks'],[1,'Week']];
 const BOARDZ=[26,13,8,4,2,1];
@@ -1394,7 +1408,7 @@ function openReset(kind){
 const GDEF={clientId:'495119962134-6qgv0cf8enbe328b5552ui2o83cg9u0d.apps.googleusercontent.com',apiKey:'AIzaSyC3GsyFUC_2hXXaIynNpGj7LHZ1iNOd_Sw',appId:'495119962134'};
 const SYK='cadence.sync';
 const SY=Object.assign({fileId:'',name:'',label:'',owner:'',token:'',exp:0,last:0,ver:'',email:'',silentAt:0,state:'',msg:'',dirty:false,cfg:{}},JSON.parse(localStorage.getItem(SYK)||'{}'));
-SY.state='';SY.msg='';
+SY.state='';SY.msg='';let chgGen=0;
 const gcfg=()=>({...GDEF,...Object.fromEntries(Object.entries(SY.cfg||{}).filter(([,v])=>v))});
 function sySave(){const{state,msg,...k}=SY;try{localStorage.setItem(SYK,JSON.stringify(k))}catch(e){}}
 const tokenOk=()=>SY.token&&Date.now()<SY.exp-60e3;
@@ -1406,7 +1420,15 @@ function syncLineHTML(){
   return `<button class="syl ${st}" data-act="sync" title="${esc(SY.name)}${SY.label?' ('+SY.label+')':''}: ${t}"><span class="sdot"></span><span class="lbl">${t}</span>${SY.label==='REAL'?'<b class="rl">REAL</b>':SY.label==='Demo'?'<b class="dm">DEMO</b>':''}</button>`;
 }
 const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?'just now':m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'};
-function setSync(st,msg){SY.state=st;SY.msg=msg||'';renderRail();const el=document.getElementById('sypanel');if(el)el.innerHTML=syncPanelHTML()}
+function setSync(st,msg){const same=SY.state===st&&SY.msg===(msg||'');SY.state=st;SY.msg=msg||'';updSyncUI(!same)}
+function updSyncUI(full){ // refresh the sync button, rail line and Sync panel in place (no full redraw every poll)
+  const b=document.getElementById('sybtn');
+  if(b){const st=syncState();b.className='sybtn '+st;b.hidden=!SY.fileId;
+    b.querySelector('.t').textContent={ok:'Synced',pending:'Saving…',syncing:'Syncing',signin:'Sign in',offline:'Offline',error:'Sync problem'}[st]||'Sync';
+    b.querySelector('.a').textContent=st==='ok'&&SY.last?ago(SY.last):'';b.title=(SY.name||'')+(SY.msg?' – '+SY.msg:'')}
+  if(full){const r=document.querySelector('.rail .syl');if(r)r.outerHTML=syncLineHTML();const el=document.getElementById('sypanel');if(el)el.innerHTML=syncPanelHTML()}
+}
+function syncState(){if(SY.state==='syncing')return 'syncing';if(SY.state&&SY.state!=='ok')return SY.state;if(!tokenOk())return 'signin';return SY.dirty?'pending':'ok'}
 function signIn(next,silent){
   save();const st=rid();sessionStorage.setItem('cadence.oauth',JSON.stringify({st,next:next||'',silent:!!silent}));
   if(silent){SY.silentAt=Date.now();sySave()}
@@ -1443,24 +1465,34 @@ function useMeta(m){SY.fileId=m.id;SY.name=m.name;SY.ver=String(m.version||'');S
 async function driveList(){const q=encodeURIComponent("appProperties has { key='cadence' and value='1' } and trashed=false");
   const r=await gapi_('GET',`${DAPI}?q=${q}&fields=files(${META})&orderBy=modifiedTime desc&pageSize=20`);return (await r.json()).files||[]}
 let syncP=null,syncT=0;
-function syncSoon(){if(!SY.fileId)return;SY.dirty=true;sySave();clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),5000)}
-function syncNow(manual){if(syncP)return syncP;syncP=doSync(manual).finally(()=>{syncP=null});return syncP}
-async function doSync(manual){
+function syncSoon(){if(!SY.fileId)return;chgGen++;SY.dirty=true;sySave();updSyncUI();clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),1000)}
+// one sync at a time; a request made while one is running queues one more run, so a change made mid-sync is never dropped
+let syncAgain=false;
+function syncNow(manual,quiet){
+  if(syncP){syncAgain=syncAgain||!quiet||SY.dirty;if(manual)syncAgain='manual';return syncP}
+  clearTimeout(syncT);
+  syncP=doSync(manual,quiet).finally(()=>{syncP=null;if(syncAgain){const m=syncAgain==='manual';syncAgain=false;syncNow(m)}else if(SY.dirty)syncT=setTimeout(()=>syncNow(false),1000)});
+  return syncP}
+async function doSync(manual,quiet){
   if(!SY.fileId)return;
   if(!tokenOk()){setSync('signin');if(manual)signIn('resume');else maybeSilent();return}
   if(!navigator.onLine){setSync('offline');return}
-  setSync('syncing');
+  if(manual&&document.activeElement&&document.activeElement.matches('.pop input,.pop textarea'))document.activeElement.blur(); // commit a field being typed in
+  if(!quiet||SY.dirty)setSync('syncing');
   try{
-    const m=await (await gapi_('GET',`${DAPI}/${SY.fileId}?fields=${encodeURIComponent(META)}`)).json();
-    let push=SY.dirty,remote=null;
+    const m=await (await gapi_('GET',`${DAPI}/${SY.fileId}?fields=${encodeURIComponent(quiet&&!SY.dirty?'version':META)}`)).json();
+    if(quiet&&!SY.dirty&&String(m.version)===SY.ver){if(SY.state!=='ok')setSync('ok');else updSyncUI();return} // nothing new: a ~200 byte check
+    if(quiet&&!SY.dirty){setSync('syncing');Object.assign(m,await (await gapi_('GET',`${DAPI}/${SY.fileId}?fields=${encodeURIComponent(META)}`)).json())}
+    let push=SY.dirty,remote=null;const gen=chgGen;
     if(String(m.version)!==SY.ver){remote=await (await gapi_('GET',`${DAPI}/${SY.fileId}?alt=media`)).json();
       const res=mergeRemote(remote);push=push||res.push;
       if(res.changed){seedSeen();save(true);renderTop();render();if(res.conflicts)toast(`${res.conflicts} item${res.conflicts>1?'s were':' was'} changed on two devices. The newest edit was kept; the other is in the Bin.`,false,null,null,8000)}}
-    SY.name=m.name;SY.owner=m.owners&&m.owners[0]?(m.owners[0].displayName||m.owners[0].emailAddress):SY.owner;SY.canEdit=!m.capabilities||m.capabilities.canEdit!==false;
+    if(m.name)SY.name=m.name;if(m.owners)SY.owner=m.owners&&m.owners[0]?(m.owners[0].displayName||m.owners[0].emailAddress):SY.owner;if(m.capabilities)SY.canEdit=m.capabilities.canEdit!==false;
     if(remote&&remote.label!=null)SY.label=remote.label;
     if(push&&SY.canEdit){const r=await gapi_('PATCH',`${UAPI}/${SY.fileId}?uploadType=media&fields=version`,JSON.stringify(dataBlob()),'application/json');SY.ver=String((await r.json()).version)}
     else SY.ver=String(m.version);
-    SY.dirty=false;SY.last=Date.now();sySave();setSync('ok');
+    if(chgGen===gen)SY.dirty=false; // a change made while uploading stays waiting and goes up next
+    SY.last=Date.now();sySave();setSync('ok');
   }catch(e){
     if(e.code===401){setSync('signin');if(manual)signIn('resume');else maybeSilent()}
     else if(e.code===0)setSync('offline');
@@ -1578,7 +1610,11 @@ function initSync(){
   else if(SY.fileId)setTimeout(()=>syncNow(false),800);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SY.fileId)syncNow(false)});
   addEventListener('online',()=>{if(SY.fileId)syncNow(false)});
-  setInterval(()=>{if(SY.fileId&&!document.hidden)syncNow(false)},5*60e3);
+  // check every 2 seconds while the app is on screen; nothing is downloaded unless the file changed
+  setInterval(()=>{if(SY.fileId&&!document.hidden&&navigator.onLine&&tokenOk()&&!syncP)syncNow(false,true)},2000);
+  setInterval(()=>{if(SY.fileId&&!document.hidden&&!tokenOk())maybeSilent()},60e3);
+  setInterval(()=>updSyncUI(),30e3);
+  updSyncUI(true);
 }
 
 /* ================= lists editor ================= */
@@ -1764,6 +1800,7 @@ function act(b,e){
     case 'bkrestore':bkRestore(id);break;
     case 'lists':openLists();break;
     case 'sync':openSync();break;
+    case 'syncnow':if(!SY.fileId)openSync();else if(SY.state==='error')openSync();else{clearTimeout(syncT);syncNow(true)}break;
     case 'rsconf':openReset(b.dataset.k);break;
     case 'today':{const back=S.anchor>T0?-1:1;S.anchor=T0;if(S.view==='gantt'){const g=document.querySelector('.gwrap');g.scrollTo({left:Math.max(0,(T0+3-gState.r0)*gState.dayW-(g.clientWidth-labW())/2),behavior:'smooth'})}else if(S.view==='cal'){calScrollToDay(T0-7,true)}else{morph('slide',back,render)}break}
     case 'prev':step(-1);break;
