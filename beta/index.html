@@ -629,7 +629,7 @@ i.clsd{display:inline-block;font-style:normal;font-size:9.5px;margin:0 0 0 3px;p
 
 <script>
 "use strict";
-const VERSION='v0.24';
+const VERSION='v0.24.1';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -941,14 +941,14 @@ function load(){
       if(pf.bkv!==2)S.backups=true; // v0.20: backups on by default for everyone
       S.hide=Object.assign({cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},S.hide);S.add=false;S.selMode=false;S.anchor=T0;S.inbd=false;
       if(d.dm){DM.epoch=d.dm.epoch;DM.listsMt=d.dm.listsMt||0}
-      if(adopt(d)){upgraded=true;bkMake('pre-upgrade',raw).catch(()=>{})}
+      if(adopt(d)){upgraded=true;bkMake('pre-upgrade',raw).catch(()=>{})}else if(d.ver!==VERSION)bkMake('pre-upgrade',raw).catch(()=>{}); // a backup before every new version
       return}}catch(e){console.warn(e)}
   items=sample();deriveProj();newEpoch();seedSeen();
 }
 function setPR(list){PR.splice(0,PR.length,...list.filter(p=>p.id));PR.push({id:'',n:'No project',c:'#9aa3ae'})}
 function save(nostamp){
   if(!nostamp&&stamp())syncSoon();if(typeof popSaved==='function')popSaved();
-  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView}}))}catch(e){}}
+  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,ver:VERSION,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView}}))}catch(e){}}
 function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT,pc:PC},off:S.chOff}));if(hist.length>40)hist.shift()}
 function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);if(o.l){setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);if(o.l.pc)setList(PC,o.l.pc)}if(o.off)S.chOff=o.off;save();renderTop();render();if(popEl&&popEl._re)popRedraw();else closePop();toast('Undone')}
 const isP=id=>typeof id==='string'&&id.startsWith('P:');
