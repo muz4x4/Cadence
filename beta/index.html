@@ -516,6 +516,25 @@ body:not(.railx) .rail .syl .lbl{display:none}
   .tasks .day.wk2{margin-left:4px}
   .inadd input{font-size:16px}
 }
+
+/* v0.22.3 pop-up visibility: dimmed backdrop, border, tinted header, filled pill buttons */
+.scrim.show{background:rgba(15,18,22,.45);animation:scrimIn .25s ease}
+html.dark .scrim.show{background:rgba(0,0,0,.6)}
+@keyframes scrimIn{from{opacity:0}to{opacity:1}}
+.pop{border:1.5px solid #c9ced6;box-shadow:0 12px 40px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.12)}
+html.dark .pop{background:#20252b;border-color:#48515b;box-shadow:0 12px 40px rgba(0,0,0,.7)}
+.pop .lhead{background:#eceef2;border-bottom:1px solid #d6dae0}
+html.dark .pop .lhead{background:#2c323a;border-bottom-color:#48515b}
+.pop .lhead .x,.pop .x{background:#5f6873;color:#fff}
+.pop .lhead .x:hover,.pop .x:hover,.pop .x:active{background:#4b535d}
+html.dark .pop .lhead .x,html.dark .pop .x{background:#7b8591;color:#fff}
+.pop .x.done,.pop .lhead .x.done,html.dark .pop .x.done{background:#1f9d55;color:#fff}
+.pop .lhead .bkb{background:#fff;border:1px solid #d6dae0;color:var(--ink)}
+html.dark .pop .lhead .bkb{background:#3a414a;border-color:#56606b}
+.lhead .svh{background:#fff;padding:2px 8px;border-radius:9px}
+html.dark .lhead .svh{background:#20252b}
+html.dark .svd{background:#20252b}
+.inbd .x{background:#5f6873;color:#fff}
 </style>
 </head>
 <body>
@@ -531,7 +550,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
 
 <script>
 "use strict";
-const VERSION='v0.22.2';
+const VERSION='v0.22.3';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
