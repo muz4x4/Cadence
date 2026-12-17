@@ -545,6 +545,12 @@ html.dark .svd{background:#20252b}
 .pop .dback{animation:drBack .28s cubic-bezier(.2,.7,.2,1)}
 @keyframes drIn{from{transform:translateX(36px);opacity:.3}to{transform:none;opacity:1}}
 @keyframes drBack{from{transform:translateX(-36px);opacity:.3}to{transform:none;opacity:1}}
+
+.svd,.svh{pointer-events:auto}
+.svd .fu,.svh .fu{color:var(--acc);font-weight:700;font-size:inherit;padding:4px 2px;text-decoration:underline}
+.pop .lhead .rv{flex:none;height:44px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:700;background:#5f6873;color:#fff}
+html.dark .pop .lhead .rv{background:#7b8591}
+@media (max-width:500px){.pop .lhead .x,.pop .lhead .rv{padding:0 12px;min-width:0;font-size:13.5px}}
 </style>
 </head>
 <body>
@@ -560,7 +566,7 @@ html.dark .svd{background:#20252b}
 
 <script>
 "use strict";
-const VERSION='v0.22.4';
+const VERSION='v0.22.5';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -1251,10 +1257,14 @@ function renderInbd(){
 
 /* ================= popups ================= */
 const scrim=document.getElementById('scrim');let popEl=null;
-let popSavedF=false,popTouch=null;
-function closePop(keep){if(!keep)popSavedF=false;if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
+let popSavedF=false,popTouch=null,popBase=null,popPrev=null,popUndo=null,restoring=false;
+/* whole-state capture for Revert / Undo inside a pop-up: data, lists and the display prefs */
+const capState=()=>JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT},off:S.chOff,pf:{hide:S.hide,lpick:!!S.lpick,dark:S.dark,colorBy:S.colorBy,startView:S.startView,backups:S.backups}});
+function restoreState(c){const o=JSON.parse(c);restoring=true;
+  try{items=o.i;setPR(o.p);setList(EV,o.e);setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);S.chOff=o.off;Object.assign(S,o.pf);save();renderTop();render()}finally{restoring=false}}
+function closePop(keep){if(!keep){popSavedF=false;popBase=popPrev=popUndo=null}if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
 function openPop(html,anchor,cls=''){
-  closePop(true);popEl=document.createElement('div');popEl.className='pop '+cls;popEl.innerHTML=html;document.body.appendChild(popEl);scrim.classList.add('show');if(popSavedF)setDone();
+  closePop(true);popEl=document.createElement('div');popEl.className='pop '+cls;popEl.innerHTML=html;document.body.appendChild(popEl);scrim.classList.add('show');if(!popBase)popBase=popPrev=capState();if(popSavedF)setDone();
   const r=anchor?anchor.getBoundingClientRect?anchor.getBoundingClientRect():anchor:{left:innerWidth/2,right:innerWidth/2,top:80,bottom:80};
   const pw=popEl.offsetWidth,ph=popEl.offsetHeight;
   let x=r.right+8;if(x+pw>innerWidth-8)x=r.left-pw-8;if(x<8)x=Math.max(8,Math.min(innerWidth-pw-8,r.left));
@@ -1265,7 +1275,7 @@ function openPop(html,anchor,cls=''){
 }
 scrim.addEventListener('pointerdown',e=>{e.preventDefault();closePop()});
 /* save feedback: "Saving… ✓ Saved" next to what you changed; the header button turns from Close to Done */
-const popNote=e=>{if(popEl&&popEl.contains(e.target)&&!e.target.closest('.x,.bkb'))popTouch={el:e.target.closest('button,input,textarea,select,label')||e.target,t:Date.now()}};
+const popNote=e=>{if(popEl&&popEl.contains(e.target)&&!e.target.closest('.x,.bkb,.rv,.fu,[data-undrill]'))popTouch={el:e.target.closest('button,input,textarea,select,label')||e.target,t:Date.now()}};
 ['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,popNote,true));
 /* drill-down: show only one field's options, with "‹ Back · Field" at the top */
 function drill(p,title,html){undrill(p,true);p.dataset.dsc=p.scrollTop;const d=document.createElement('div');d.className='drill';
@@ -1274,11 +1284,21 @@ function drill(p,title,html){undrill(p,true);p.dataset.dsc=p.scrollTop;const d=d
 function undrill(p,quiet){if(!p)return;const d=p.querySelector(':scope>.drill');if(!d)return;d.remove();p.classList.remove('drilling');
   if(!quiet){p.scrollTop=+p.dataset.dsc||0;const m=[...p.children].filter(x=>!x.classList.contains('svd'));m.forEach(x=>{x.classList.remove('dback');void x.offsetWidth;x.classList.add('dback')})}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-undrill]');if(b){e.stopPropagation();undrill(b.closest('.pop'))}},true);
-function setDone(){if(!popEl)return;popEl.querySelectorAll('.lhead .x,.pop>.x').forEach(x=>{x.classList.add('done');x.textContent='Done'})}
+function setDone(){if(!popEl)return;popEl.querySelectorAll(':scope>.lhead .x,:scope>*>.lhead .x').forEach(x=>{x.classList.add('done');x.textContent='✓ Done';
+  if(!x.previousElementSibling||!x.previousElementSibling.classList.contains('rv'))x.insertAdjacentHTML('beforebegin','<button class="rv" data-revert="1">↶ Revert</button>')})}
+function setClose(){if(!popEl)return;popSavedF=false;popEl.querySelectorAll('.lhead .rv').forEach(x=>x.remove());popEl.querySelectorAll('.lhead .x').forEach(x=>{x.classList.remove('done');x.textContent='Close'})}
+function popRedraw(){if(popEl&&popEl._re){const f=popEl._re;f()}}
+document.addEventListener('click',e=>{
+  const rv=e.target.closest('[data-revert]');
+  if(rv&&popBase){e.stopPropagation();const before=capState(),base=popBase;closePop();restoreState(base);toast('Changes reverted',false,'Undo',()=>restoreState(before),6000);return}
+  const u=e.target.closest('[data-fundo]');
+  if(u&&popUndo){e.stopPropagation();popTouch=null;const c=popUndo;popUndo=null;restoreState(c);popPrev=c;const same=c===popBase;popRedraw();if(same)setClose();else setDone();toast('Put back');return}
+},true);
 let svT;
 function popSaved(){
-  if(!popEl||!popTouch||Date.now()-popTouch.t>5000)return;
+  if(restoring||!popEl||!popTouch||Date.now()-popTouch.t>5000)return;
   popSavedF=true;const el=popTouch.el;popTouch=null;
+  const now=capState();if(popPrev&&popPrev!==now){popUndo=popPrev}popPrev=now;
   requestAnimationFrame(()=>{if(!popEl)return;setDone();
     popEl.querySelectorAll('.svd,.svh').forEach(x=>x.remove());clearTimeout(svT);
     let tag;const hd=popEl.querySelector('.lhead');
@@ -1288,7 +1308,7 @@ function popSaved(){
       tag.style.top=Math.max(hb-pr.top+2,r.top-pr.top-20)+popEl.scrollTop+'px';popEl.appendChild(tag)}
     else if(hd){tag=document.createElement('span');tag.className='svh ing';hd.insertBefore(tag,hd.querySelector('.x'))}
     if(!tag)return;tag.textContent='Saving…';
-    setTimeout(()=>{tag.classList.remove('ing');tag.textContent='✓ Saved';svT=setTimeout(()=>{tag.classList.add('out');setTimeout(()=>tag.remove(),450)},2000)},350)});
+    setTimeout(()=>{tag.classList.remove('ing');tag.innerHTML='✓ Saved'+(popUndo?' · <button class="fu" data-fundo="1">Undo</button>':'');svT=setTimeout(()=>{tag.classList.add('out');setTimeout(()=>tag.remove(),450)},popUndo?5000:2000)},350)});
 }
 
 function pickBtns(list,cur,attr){return `<div class="pbtns">${list.map(o=>`<button class="pbtn${o.id===cur?' on':''}" data-set="${attr}" data-v="${o.id}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${o.g?o.g+' ':''}${esc(o.n)}</button>`).join('')}</div>`}
@@ -1305,7 +1325,7 @@ function linkHTML(it,only){
 }
 function openCard(id,anchor){
   if(isP(id))return openProj(id.slice(2),anchor);
-  const it=get(id);if(!it)return;let only=false;
+  const it=get(id);if(!it)return;let only=false;if(anchor&&anchor.isConnected===false)anchor=document.querySelector(`.view [data-id="${id}"]`);
   const ev=it.ev?EV.find(e=>e.id===it.ev):null,pr=it.pr?byId(PR,it.pr):null;
   const flds=FLD.filter(([,k])=>k!=='sc'||(byId(CH,it.ch).subs||[]).length);
   const fo4=it.for?items.find(x=>x.id===it.for&&!x.del):null;
@@ -1323,7 +1343,7 @@ function openCard(id,anchor){
     <h5>Message / notes</h5><textarea id="cN" placeholder="Caption, message, details…">${esc(it.notes)}</textarea>
     <div class="foot">${pr&&it.pr?`<button class="pbtn acc" data-act="openproj" data-v="${it.pr}">Open project</button>`:''}
       <button class="pbtn" data-act="copyto" data-id="${id}">Copy to campuses</button><button class="pbtn red" data-act="del" data-id="${id}">Delete${sibs(it).length?' (this campus)':''}</button></div>`,anchor,'card2');
-  p.dataset.id=id;
+  p.dataset.id=id;p._re=()=>openCard(id,anchor);
   const relinkUI=()=>{p.querySelector('#clink').innerHTML=linkHTML(it,only)};
   const upd=(f,fn)=>{snap();const n=edit(it,f,fn,only);save();rerenderKeep();relinkUI();if(n)toast(it.type==='event'?`Moved ${n} touchpoint${n>1?'s':''} with it`:`Also changed ${n} other campus${n>1?'es':''}`,true)};
   const txt=(sel,f)=>{const el=p.querySelector(sel);let tt;const go=()=>{clearTimeout(tt);const v=el.value;if(f==='t'&&!v.trim())return;if(v===it[f])return;upd(f,i=>i[f]=v)};
@@ -1382,7 +1402,7 @@ function openProj(pid,anchor){
     <div class="fgrid"><div class="fld"><h5>Ministry</h5>${curBtn('mi',MI,pj.mi||'gen')}</div></div><div class="fopts" id="fopts"></div>
     <div class="foot"><button class="pbtn acc" data-act="openproj" data-v="${pid}">Show its ${n} item${n===1?'':'s'}</button>
       <button class="pbtn" data-act="projhide" data-v="${pid}">${pj.hid?'Show project again':'Hide project'}</button></div>`,anchor,'card2');
-  p.dataset.id='P:'+pid;
+  p.dataset.id='P:'+pid;p._re=()=>openProj(pid,anchor);
   const upd=fn=>{snap();fn(pj);save();rerenderKeep()};
   p.querySelector('#pT').addEventListener('change',e=>upd(x=>x.n=e.target.value||x.n));
   p.querySelector('#pS').addEventListener('change',e=>{if(!e.target.value)return;upd(x=>{const v=fromIso(e.target.value),len=x.e-x.s;x.s=v;x.e=v+len});p.querySelector('#pE').value=iso(pj.e)});
@@ -1421,7 +1441,7 @@ function openLayers(anchor){
     <div class="pbtns" style="margin-bottom:6px"><button class="pbtn" data-lclear="1">Clear all</button><button class="pbtn" data-lshow="1">Show all</button></div>
     ${S.lpick?'<div class="pickon"><b>Picking.</b> Only items that match something you turn on below are shown. <b>Show all</b> goes back to normal.</div>':'<div class="pdesc">Turn things off to hide them. <b>Clear all</b>, then tap what you want, to see only that. Long-press a button for <b>only this</b>.</div>'}
     ${LSECS.map(([t,d])=>sec(t,d)).join('')}</div>`,anchor);
-  p.dataset.page='layers';p.scrollTop=keep;
+  p.dataset.page='layers';p.scrollTop=keep;p._re=()=>openLayers(anchor);
   const redo=()=>{save();renderTop();render();openLayers(anchor)};
   let lp=null;
   p.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-f]');if(!b)return;clearTimeout(lp);
@@ -1970,7 +1990,7 @@ function openLists(tab){
     <div class="ltabs">${LTABS.map(([k,n])=>`<button class="pbtn${k===LT?' on':''}" data-lt="${k}">${n}</button>`).join('')}</div>
     <div class="bknote">${LNOTE[LT]}</div><div class="lrows">${listRows()}</div>
     <button class="pbtn acc" data-ladd="1">+ Add ${t[2]}</button></div>`,null,'listpop');
-  centrePop();p.querySelector('.lrows').scrollTop=keepTop;
+  centrePop();p.querySelector('.lrows').scrollTop=keepTop;p._re=()=>openLists();
   const changed=()=>{save();renderTop();render()};
   const objOf=el=>{const r=el.closest('[data-lid]')||el.closest('.lsub2').previousElementSibling;return listOf(LT).find(o=>o.id===r.dataset.lid)};
   p.addEventListener('change',e=>{const el=e.target;
@@ -2056,7 +2076,7 @@ function openMore(pg){
     ${vfootHTML()}<div class="pbtns"><button class="pbtn" data-act="help">? Getting started</button><button class="pbtn" data-act="hfiles">Your files</button><button class="pbtn" data-act="gloss">Glossary</button><a class="pbtn" href="${BETA?'../':''}privacy.html" target="_blank" rel="noopener">Privacy</a></div></div>`;
   if(pg==='danger')h=W(360)+H('Danger zone')+`<p class="pdesc">These replace everything on this device. Each one saves a backup first and asks you to type RESET.</p>
     <div class="pbtns"><button class="pbtn" data-act="rsconf" data-k="sample">Reload sample data</button><button class="pbtn red" data-act="rsconf" data-k="clear">Clear all data</button></div></div>`;
-  const p=openPop(h,null);p.dataset.page=pg;centrePop();
+  const p=openPop(h,null);p.dataset.page=pg;centrePop();p._re=()=>openMore(pg);
   if(pg==='bk')bkRefresh();
   if(pg==='disp')p.addEventListener('click',e=>{const b=e.target.closest('[data-dset]');if(!b)return;const k=b.dataset.dset,v=b.dataset.v;
     if(k==='dark')S.dark=v==='1';else S[k]=v;save();render();renderRail&&renderRail();b.parentElement.querySelectorAll('.pbtn').forEach(x=>x.classList.toggle('on',x===b))});
