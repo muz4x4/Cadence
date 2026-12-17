@@ -551,6 +551,38 @@ html.dark .svd{background:#20252b}
 .pop .lhead .rv{flex:none;height:44px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:700;background:#5f6873;color:#fff}
 html.dark .pop .lhead .rv{background:#7b8591}
 @media (max-width:500px){.pop .lhead .x,.pop .lhead .rv{padding:0 12px;min-width:0;font-size:13.5px}}
+
+/* v0.22.6 layout fixes */
+.rail{overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}.rail::-webkit-scrollbar{display:none}
+@media (min-width:761px){
+.rail.scrl:not(.atend)::after,.tools.scrl:not(.atend)::after{content:'⌄';position:sticky;bottom:-8px;flex:none;align-self:stretch;text-align:center;font-size:18px;line-height:22px;height:24px;margin-top:-24px;pointer-events:none}
+.rail.scrl:not(.atend)::after{color:#fff;background:linear-gradient(transparent,var(--rail) 60%)}
+.tools.scrl:not(.atend)::after{color:var(--mut);background:linear-gradient(rgba(255,255,255,0),var(--bg) 60%)}
+}
+@media (max-height:720px) and (min-width:761px){.zs{height:130px}.tools{gap:2px;padding:4px}.tools .tb{min-height:40px}.navpair .tb.nv{min-height:40px}}
+@media (max-height:520px) and (min-width:761px){
+  .rail{padding:4px 5px;gap:0}.rail .logo{display:none}.rail button{height:38px}.rail button .w{display:none}
+  .rail [data-act=theme],.rail [data-act=help]{display:none}
+  .rail .vfoot{padding:4px 2px;margin-top:2px}
+  .zs{height:96px}.tools .tb{min-height:36px;font-size:9.5px}.navpair .tb.nv{min-height:38px;font-size:26px}.zlab{display:none}
+  .lrows{max-height:none;overflow:visible}.listpop{display:block}
+}
+.mstat .vfoot{margin:0 0 10px}
+.lrow .lgrip{width:40px;height:40px;flex:none;border-radius:8px;background:var(--bg);color:var(--mut);font-size:22px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.lrow .lgrip:active{cursor:grabbing;background:var(--bg3)}
+.lrow.ldrag{position:relative;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25);background:var(--bg);outline:2px solid var(--acc)}
+.lrows .lrow{transition:transform .15s ease}.lrows .lrow.ldrag{transition:none}
+@media (pointer:coarse){
+  .chip{height:34px;padding:0 11px}
+  .more[data-act=fold]{min-height:34px;padding:4px 6px}
+  .cell .more,.dbody .more{min-height:24px;font-size:11.5px;padding:2px 6px}
+  .card .sch{padding:8px 12px;font-size:12px}
+  .rail .vfoot .upd{min-height:36px}
+}
+@media (min-width:761px){.rail>button{flex:none}}
+@media (pointer:coarse){input,textarea,select{font-size:16px!important}}
+button,.chip,.tile,.pbtn,input,textarea{touch-action:manipulation}
+@media (max-width:560px){#demobar{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 </style>
 </head>
 <body>
@@ -566,7 +598,7 @@ html.dark .pop .lhead .rv{background:#7b8591}
 
 <script>
 "use strict";
-const VERSION='v0.22.5';
+const VERSION='v0.22.7';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -1269,7 +1301,8 @@ function openPop(html,anchor,cls=''){
   const pw=popEl.offsetWidth,ph=popEl.offsetHeight;
   let x=r.right+8;if(x+pw>innerWidth-8)x=r.left-pw-8;if(x<8)x=Math.max(8,Math.min(innerWidth-pw-8,r.left));
   let y=r.top;if(y+ph>innerHeight-8)y=Math.max(8,innerHeight-ph-8);
-  x=Math.max(8,Math.min(x,innerWidth-pw-8));y=Math.max(8,Math.min(y,innerHeight-ph-8));
+  const tm=popTop();if(ph>innerHeight-tm-8){popEl.style.maxHeight=(innerHeight-tm-8)+'px'}
+  x=Math.max(8,Math.min(x,innerWidth-pw-8));y=Math.max(tm,Math.min(y,innerHeight-Math.min(ph,innerHeight-tm-8)-8));
   popEl.style.left=x+'px';popEl.style.top=y+'px';
   return popEl;
 }
@@ -1844,8 +1877,9 @@ function applyMode(){
   const on=isDemo();document.documentElement.classList.toggle('demo',on);
   let b=document.getElementById('demobar');
   if(on&&!b){b=document.createElement('div');b.id='demobar';document.body.appendChild(b)}
-  if(b){if(!on)b.remove();else b.textContent=(BETA?'BETA · ':'')+'DEMO DATA'+(SY.fileId?' · '+(SY.name||''):' · this device only')+' · not Kate\'s real plan'}
+  if(b){if(!on)b.remove();else{const nar=innerWidth<560;b.textContent=(BETA?'BETA · ':'')+'DEMO DATA'+(nar?'':(SY.fileId?' · '+(SY.name||''):' · this device only'))+(nar?' · not the real plan':' · not Kate\'s real plan')}}
 }
+addEventListener('resize',()=>{clearTimeout(applyMode.t);applyMode.t=setTimeout(applyMode,200)});
 function nowOn(){ // full-screen confirmation of which data you are on now
   const real=SY.label==='REAL',demo=isDemo(),o=document.createElement('div');o.className='nowon '+(real?'real':demo?'demo':'');
   o.innerHTML=`<div class="nbox"><div class="nl">Now on</div><div class="nt">${real?'REAL data':demo?'DEMO data':'this file'}</div><div class="nn">${esc(SY.name||'')}${SY.owner?' · '+esc(SY.owner):''}</div>
@@ -1932,6 +1966,29 @@ const listOf=k=>({cp:CP,ch:CH,mi:MI,cat:CAT,ev:EV,pr:PR})[k];
 const lfixed=o=>o.kind||o.id===''||o.id==='all'||o.id==='gen';
 const lkeep=o=>LT==='ch'&&!!SLOTDEF[o.id];  // slot channels can't be removed
 let LMT='';
+/* hold-and-drag reorder: only the ≡ grip drags; the list auto-scrolls near its edges */
+function lDrag(e,g,p){e.preventDefault();const row=g.closest('.lrow'),box=p.querySelector('.lrows');
+  const scroller=box.scrollHeight>box.clientHeight+2?box:p;
+  const rows=[...box.querySelectorAll(':scope>.lrow')];if(rows.length<2)return;
+  rows.forEach(r=>{if(r.nextElementSibling&&r.nextElementSibling.classList.contains('lsub2'))r.nextElementSibling.style.display='none'});
+  const r0=row.getBoundingClientRect(),y0=e.clientY,sc0=scroller.scrollTop;let y=e.clientY,raf=0,moved=false;
+  row.classList.add('ldrag');try{g.setPointerCapture(e.pointerId)}catch(_){}
+  const place=()=>{const dy=y-y0+(scroller.scrollTop-sc0);row.style.transform=`translateY(${dy}px)`;
+    const mid=r0.top+r0.height/2+dy-(scroller.scrollTop-sc0);let idx=0;for(const r of rows){if(r===row)continue;const b=r.getBoundingClientRect();if(mid>b.top+b.height/2)idx++}
+    rows.filter(r=>r!==row).forEach((r,k)=>r.style.transform='');const others=rows.filter(r=>r!==row),from=rows.indexOf(row),h=r0.height+4;
+    others.forEach((r,k)=>{const orig=rows.indexOf(r);if(from<orig&&k<idx)r.style.transform=`translateY(${-h}px)`;else if(from>orig&&k>=idx)r.style.transform=`translateY(${h}px)`});
+    row.dataset.to=idx};
+  const tick=()=>{const b=scroller.getBoundingClientRect();let v=0;if(y<b.top+50)v=-Math.ceil((b.top+50-y)/6);else if(y>b.bottom-50)v=Math.ceil((y-b.bottom+50)/6);
+    if(v){scroller.scrollTop+=v;place()}raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);
+  const mv=ev=>{y=ev.clientY;if(Math.abs(y-y0)>3)moved=true;place()};
+  const up=()=>{cancelAnimationFrame(raf);g.removeEventListener('pointermove',mv);g.removeEventListener('pointerup',up);g.removeEventListener('pointercancel',up);
+    rows.forEach(r=>{r.style.transform='';r.classList.remove('ldrag')});
+    const from=rows.indexOf(row),to=+(row.dataset.to??from);
+    if(moved&&to!==from){const L=listOf(LT),vis=L.filter(o=>!o.kind&&o.id!==''),o=vis.splice(from,1)[0];vis.splice(to,0,o);
+      snap();let k=0;for(let i=0;i<L.length;i++){if(!L[i].kind&&L[i].id!=='')L[i]=vis[k++]}
+      popTouch={el:null,t:Date.now()};save();renderTop();render();openLists();toast(`Moved “${o.n}”`,true)}
+    else openLists()};
+  g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)}
 function lUses(k,id){
   const its=items.filter(i=>k==='ev'?i.ev===id&&i.type!=='event':(i[k]||'')===id);
   let other=0;
@@ -1969,7 +2026,7 @@ function listRows(){
       <button class="lsw" data-lcol="1" style="--c:${o.c||'#1f2329'}" title="Colour"></button>
       <input class="ln" data-lf="n" value="${esc(o.n)}" aria-label="Name">
       ${['cp','ch','ev'].includes(LT)?`<input class="ls" data-lf="s" value="${esc(o.s||'')}" placeholder="Short" aria-label="Short name">`:''}
-      <button class="lb" data-lmv="-1"${i?'':' disabled'} title="Move up">▲</button><button class="lb" data-lmv="1"${i<L.length-1?'':' disabled'} title="Move down">▼</button>
+      <button class="lgrip" data-lgrip="1" title="Hold and drag to reorder" aria-label="Drag to reorder">≡</button>
       ${LT==='ch'?`<button class="pbtn" data-lx="sub">Pages ${(o.subs||[]).filter(x=>!x.hid).length}</button>`:''}
       ${LT==='ev'?`<button class="pbtn" data-lx="dates">Dates ${Object.keys(o.d||{}).length}</button>`:''}
       ${LT==='pr'?`<button class="pbtn" data-lpr="1">Edit</button>`:''}
@@ -1991,6 +2048,7 @@ function openLists(tab){
     <div class="bknote">${LNOTE[LT]}</div><div class="lrows">${listRows()}</div>
     <button class="pbtn acc" data-ladd="1">+ Add ${t[2]}</button></div>`,null,'listpop');
   centrePop();p.querySelector('.lrows').scrollTop=keepTop;p._re=()=>openLists();
+  p.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-lgrip]');if(g)lDrag(e,g,p)});
   const changed=()=>{save();renderTop();render()};
   const objOf=el=>{const r=el.closest('[data-lid]')||el.closest('.lsub2').previousElementSibling;return listOf(LT).find(o=>o.id===r.dataset.lid)};
   p.addEventListener('change',e=>{const el=e.target;
@@ -2051,6 +2109,7 @@ function openSettings(anchor){
   if(anchor&&!anchor.isConnected)anchor=null;
   const bin=items.filter(i=>i.del).length,row=(act,ic,t,d,cls='')=>`<button class="mrow${cls}" data-act="${act}"><span class="mi">${ic}</span><span><b>${t}</b><small>${d}</small></span><span class="chev">›</span></button>`;
   const p=openPop(`<div style="width:min(400px,calc(100vw - 40px))"><div class="lhead"><h4>More</h4><button class="x" data-act="close">Close</button></div>
+    <div class="mstat">${vfootHTML()}</div>
     ${row('sync','☁','Sync',SY.fileId?`${esc(SY.name||'Connected')}${SY.label?' · '+(SY.label==='REAL'?'REAL':'DEMO'):''}. Keep this device in step with Google Drive.`:'Not set up. Keep your plan the same on every device.')}
     ${row('mpage" data-v="bk','⛑','Backups and restore',`Automatic backups ${S.backups?'on':'off'}. Go back to an earlier copy, or get deleted items back${bin?' ('+bin+' in the Bin)':''}.`)}
     ${row('lists','☰','Lists','Campuses, channels, ministries, categories, events and projects.')}
@@ -2237,7 +2296,18 @@ function act(b,e){
     case 'bclear':sel.clear();S.selMode=false;render();break;
   }
 }
-function centrePop(){if(!popEl)return;popEl.style.left=Math.max(8,(innerWidth-popEl.offsetWidth)/2)+'px';popEl.style.top=Math.max(8,(innerHeight-popEl.offsetHeight)/2)+'px'}
+/* iPhone keyboard: keep the pop-up inside the visible area and the field above the keyboard */
+function kbFit(){const vv=window.visualViewport;if(!vv||!popEl)return;const open=vv.height<innerHeight-120;
+  if(open){const tm=Math.max(8,popTop()-vv.offsetTop);popEl.classList.add('kb');
+    popEl.style.setProperty('top',(vv.offsetTop+tm)+'px','important');popEl.style.setProperty('bottom','auto','important');
+    popEl.style.setProperty('max-height',(vv.height-tm-8)+'px','important');
+    const f=document.activeElement;if(f&&popEl.contains(f)&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)){const r=f.getBoundingClientRect(),pr=popEl.getBoundingClientRect();
+      if(r.bottom>pr.bottom-8||r.top<pr.top+50){f.scrollIntoView({block:'center'});const r2=f.getBoundingClientRect(),hd=popEl.querySelector('.lhead');const hb=hd?hd.getBoundingClientRect().bottom:pr.top;if(r2.top<hb+6)popEl.scrollTop-=hb+6-r2.top}}}
+  else if(popEl.classList.contains('kb')){popEl.classList.remove('kb');['top','bottom','max-height'].forEach(k=>popEl.style.removeProperty(k));if(popEl.classList.contains('card2')&&innerWidth<=760){}else centrePop()}}
+if(window.visualViewport){visualViewport.addEventListener('resize',kbFit);visualViewport.addEventListener('scroll',kbFit)}
+document.addEventListener('focusin',e=>{if(popEl&&popEl.contains(e.target)&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))setTimeout(kbFit,350)});
+function popTop(){const b=document.getElementById('demobar');return (b?b.offsetHeight:0)+8}
+function centrePop(){if(!popEl)return;const tm=popTop();popEl.style.maxHeight=(innerHeight-tm-8)+'px';popEl.style.left=Math.max(8,(innerWidth-popEl.offsetWidth)/2)+'px';popEl.style.top=Math.max(tm,(innerHeight-popEl.offsetHeight)/2)+'px'}
 function renderBulk(){
   const b=document.getElementById('bulk');b.classList.toggle('show',S.selMode);
   if(!S.selMode)return;
@@ -2411,6 +2481,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='='||e.key==='+')zoomBy(1);if(e.key==='-')zoomBy(-1);
   if((e.key==='Delete'||e.key==='Backspace')&&sel.size)softDelete([...sel]);
 });
+function scrollHint(el){if(!el)return;const can=el.scrollHeight>el.clientHeight+4;el.classList.toggle('scrl',can);el.classList.toggle('atend',can&&el.scrollTop+el.clientHeight>=el.scrollHeight-4)}
+['rail','tools'].forEach(id=>{const el=document.getElementById(id);new MutationObserver(()=>requestAnimationFrame(()=>scrollHint(el))).observe(el,{childList:true});el.addEventListener('scroll',()=>scrollHint(el),{passive:true});addEventListener('resize',()=>scrollHint(el))});
 document.getElementById('fab').addEventListener('click',()=>document.getElementById('tools').classList.toggle('open'));
 document.getElementById('fabAdd').addEventListener('click',e=>{e.stopPropagation();act({dataset:{act:'add'}})});
 addEventListener('resize',()=>{if(S.view==='gantt')rGantt();if(S.view==='cal')rCal()});
