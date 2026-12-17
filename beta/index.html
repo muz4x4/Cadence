@@ -508,6 +508,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
   .bulk{bottom:calc(128px + env(safe-area-inset-bottom))}
   .toast{top:calc(env(safe-area-inset-top) + 88px);bottom:auto;transform:translateX(-50%) translateY(calc(-100% - 140px));max-width:calc(100vw - 16px)}
   .toast span{overflow:hidden;text-overflow:ellipsis}
+  .toast:not(.show){opacity:0;pointer-events:none}.toast{transition:transform .2s,opacity .2s}
   .toast button{min-height:40px;padding:4px 12px}
   .rail [data-act=theme],.rail [data-act=help]{display:none}
   .rail button .w{font-size:9px!important}
@@ -616,7 +617,7 @@ html,body{overflow-x:hidden;max-width:100%}
 
 <script>
 "use strict";
-const VERSION='v0.22.10';
+const VERSION='v0.22.11';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -923,7 +924,7 @@ function save(nostamp){
   if(!nostamp&&stamp())syncSoon();if(typeof popSaved==='function')popSaved();
   try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView}}))}catch(e){}}
 function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT},off:S.chOff}));if(hist.length>40)hist.shift()}
-function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);if(o.l){setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat)}if(o.off)S.chOff=o.off;save();renderTop();closePop();render();toast('Undone')}
+function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);if(o.l){setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat)}if(o.off)S.chOff=o.off;save();renderTop();render();if(popEl&&popEl._re)popRedraw();else closePop();toast('Undone')}
 const isP=id=>typeof id==='string'&&id.startsWith('P:');
 const get=id=>isP(id)?PR.find(p=>'P:'+p.id===id):items.find(i=>i.id===id);
 
@@ -1307,12 +1308,13 @@ function renderInbd(){
 
 /* ================= popups ================= */
 const scrim=document.getElementById('scrim');let popEl=null;
+let RB=null; /* Lists: state before the first reorder, for ↶ Revert */
 let NAV=[],popSavedF=false,popTouch=null,popBase=null,popPrev=null,popUndo=null,restoring=false;
 /* whole-state capture for Revert / Undo inside a pop-up: data, lists and the display prefs */
 const capState=()=>JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT},off:S.chOff,pf:{hide:S.hide,lpick:!!S.lpick,dark:S.dark,colorBy:S.colorBy,startView:S.startView,backups:S.backups}});
 function restoreState(c){const o=JSON.parse(c);restoring=true;
   try{items=o.i;setPR(o.p);setList(EV,o.e);setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);S.chOff=o.off;Object.assign(S,o.pf);save();renderTop();render()}finally{restoring=false}}
-function closePop(keep){if(!keep){NAV=[];popSavedF=false;popBase=popPrev=popUndo=null}if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
+function closePop(keep){if(!keep){NAV=[];RB=null;popSavedF=false;popBase=popPrev=popUndo=null}if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
 function openPop(html,anchor,cls=''){
   const had=!!popEl;closePop(true);if(!had){NAV=[];popSavedF=false;popBase=popPrev=capState();popUndo=null}
   popEl=document.createElement('div');popEl.className='pop '+cls;popEl.innerHTML=html;document.body.appendChild(popEl);scrim.classList.add('show');navDecorate();if(popSavedF)setDone();
@@ -1338,12 +1340,13 @@ function drill(p,title,html,keep,edit){const keepBase=(keep||p.querySelector(':s
   p.appendChild(d);p.classList.add('drilling');p.scrollTop=0;return d}
 function undrill(p,quiet){if(!p)return;const d=p.querySelector(':scope>.drill');if(!d)return;if(!quiet){drillBase=null;if(p._ud)p._ud()}d.remove();p.classList.remove('drilling');
   if(!quiet){p.scrollTop=+p.dataset.dsc||0;const m=[...p.children].filter(x=>!x.classList.contains('svd'));m.forEach(x=>{x.classList.remove('dback');void x.offsetWidth;x.classList.add('dback')})}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-undrill]');if(b){e.stopPropagation();undrill(b.closest('.pop'))}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-undrill]');if(b){e.stopPropagation();flushEdit();const p=b.closest('.pop'),ed=!!p.querySelector(':scope>.drill.edit');undrill(p);if(ed&&p===popEl)popRedraw()}},true);
 /* one panel, pages slide inside it. Menu pages: ‹ Back (or Close at the top). Edit pages: Close, or ↶ Revert + ✓ Done. Both go back one page. */
 const EDIT=()=>popEl&&popEl.classList.contains('card2');
 function pageTitle(){const h=popEl&&popEl.querySelector(':scope>.lhead h4,:scope>*>.lhead h4');return h?(h.dataset.t||h.textContent):(popEl&&popEl.querySelector('.lhead .ttl')?popEl.querySelector('.lhead .ttl').value:'')}
 function pushNav(){if(!popEl||!popEl._re)return;NAV.push({re:popEl._re,base:popBase,saved:popSavedF,t:pageTitle()});popBase=popPrev=capState();popSavedF=false;popUndo=null}
-function navBack(){if(!NAV.length)return closePop();const e=NAV.pop();popBase=e.base;popPrev=capState();popSavedF=e.saved&&popPrev!==popBase;popUndo=null;e.re()}
+function flushEdit(){const a=document.activeElement;if(a&&popEl&&popEl.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))a.blur()}
+function navBack(){flushEdit();RB=null;if(!NAV.length)return closePop();const e=NAV.pop();popBase=e.base;popPrev=capState();popSavedF=e.saved&&popPrev!==popBase;popUndo=null;e.re()}
 function navDecorate(){if(!popEl)return;const hd=popEl.querySelector(':scope>.lhead,:scope>*>.lhead');if(!hd)return;
   const h=hd.querySelector('h4');if(h){if(!h.dataset.t)h.dataset.t=h.textContent;h.textContent=[...NAV.map(n=>n.t),h.dataset.t].filter(Boolean).join(' › ')}
   const bk=hd.querySelector('.bkb'),x=hd.querySelector('.x');
@@ -1392,7 +1395,7 @@ function linkHTML(it,only){
 }
 function openCard(id,anchor){
   if(isP(id))return openProj(id.slice(2),anchor);
-  const it=get(id);if(!it)return;let only=false;if(anchor&&anchor.isConnected===false)anchor=document.querySelector(`.view [data-id="${id}"]`);
+  const it=get(id);if(!it){closePop();return}let only=false;if(anchor&&anchor.isConnected===false)anchor=document.querySelector(`.view [data-id="${id}"]`);
   const ev=it.ev?EV.find(e=>e.id===it.ev):null,pr=it.pr?byId(PR,it.pr):null;
   const flds=FLD.filter(([,k])=>k!=='sc'||(byId(CH,it.ch).subs||[]).length);
   const fo4=it.for?items.find(x=>x.id===it.for&&!x.del):null;
@@ -1459,7 +1462,7 @@ function openMenu(id,anchor){
   if(el)el.classList.add('lift');
 }
 function openProj(pid,anchor){
-  const pj=PR.find(p=>p.id===pid);if(!pj)return;
+  const pj=PR.find(p=>p.id===pid);if(!pj){closePop();return}
   const n=items.filter(i=>i.pr===pid&&!i.del).length;
   const p=openPop(`<div class="lhead"><input class="ttl" id="pT" value="${esc(pj.n)}" aria-label="Project name"><button class="x" data-act="close">Close</button></div>
     <h5>Project dates</h5><div class="row"><input type="date" id="pS" value="${iso(pj.s)}"><span>→</span><input type="date" id="pE" value="${iso(pj.e)}"></div>
@@ -1471,7 +1474,7 @@ function openProj(pid,anchor){
       <button class="pbtn" data-act="projhide" data-v="${pid}">${pj.hid?'Show project again':'Hide project'}</button></div>`,anchor,'card2');
   p.dataset.id='P:'+pid;p._re=()=>openProj(pid,anchor);
   const upd=fn=>{snap();fn(pj);save();rerenderKeep()};
-  p.querySelector('#pT').addEventListener('change',e=>upd(x=>x.n=e.target.value||x.n));
+  {const el=p.querySelector('#pT');let tt;const go=()=>{clearTimeout(tt);const v=el.value.trim();if(!v||v===pj.n)return;upd(x=>x.n=v)};el.addEventListener('input',()=>{clearTimeout(tt);tt=setTimeout(go,800)});el.addEventListener('change',go)}
   p.querySelector('#pS').addEventListener('change',e=>{if(!e.target.value)return;upd(x=>{const v=fromIso(e.target.value),len=x.e-x.s;x.s=v;x.e=v+len});p.querySelector('#pE').value=iso(pj.e)});
   p.querySelector('#pE').addEventListener('change',e=>{if(!e.target.value)return;upd(x=>x.e=Math.max(x.s,fromIso(e.target.value)))});
   p.querySelector('#pR').addEventListener('change',e=>upd(x=>x.ready=e.target.value?fromIso(e.target.value):null));
@@ -2019,7 +2022,7 @@ function lDrag(e,g,p){e.preventDefault();const row=g.closest('.lrow'),box=p.quer
     rows.forEach(r=>{r.style.transform='';r.classList.remove('ldrag')});
     const from=rows.indexOf(row),to=+(row.dataset.to??from);
     if(moved&&to!==from){const L=listOf(LT),vis=L.filter(o=>!o.kind&&o.id!==''),o=vis.splice(from,1)[0];vis.splice(to,0,o);
-      snap();let k=0;for(let i=0;i<L.length;i++){if(!L[i].kind&&L[i].id!=='')L[i]=vis[k++]}
+      if(!RB)RB=capState();snap();let k=0;for(let i=0;i<L.length;i++){if(!L[i].kind&&L[i].id!=='')L[i]=vis[k++]}
       popTouch={el:null,t:Date.now()};save();renderTop();render();openLists();toast(`Moved “${o.n}”`,true)}
     else openLists()};
   g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)}
@@ -2079,20 +2082,25 @@ function openLists(tab){
     <div class="ltabs">${LTABS.map(([k,n])=>`<button class="pbtn${k===LT?' on':''}" data-lt="${k}">${n}</button>`).join('')}</div>
     <div class="bknote">${LNOTE[LT]}</div><div class="lrows">${listRows()}</div>
     <button class="pbtn acc" data-ladd="1">+ Add ${t[2]}</button></div>`,null,'listpop');
+  if(RB&&RB===capState())RB=null;
+  if(RB){const hd=p.querySelector('.lists>.lhead');hd.querySelectorAll('.bkb,.x').forEach(x=>x.remove());hd.insertAdjacentHTML('beforeend','<button class="rv" data-rorv="1">↶ Revert</button><button class="x done" data-rodone="1">✓ Done</button>')}
   centrePop();p.querySelector('.lrows').scrollTop=keepTop;p._re=()=>openLists();
   p._ud=()=>{LD=''};
   if(LD){const o=listOf(LT).find(x=>x.id===LD);if(o)drill(p,o.n,lDetailHTML(o),true,true);else LD=''}
   p.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-lgrip]');if(g)lDrag(e,g,p)});
   const changed=()=>{save();renderTop();render()};
   const objOf=el=>{const r=el.closest('[data-lid]')||el.closest('.lsub2').previousElementSibling;return listOf(LT).find(o=>o.id===r.dataset.lid)};
-  p.addEventListener('change',e=>{const el=e.target;
-    if(el.dataset.lf){const o=objOf(el);snap();o[el.dataset.lf]=el.value.trim()||o[el.dataset.lf];
+  p.addEventListener('input',e=>{const el=e.target;if(!el.dataset.lf&&!el.dataset.sf)return;clearTimeout(el._t);el._t=setTimeout(()=>el.dispatchEvent(new Event('change',{bubbles:true})),800)});
+  p.addEventListener('change',e=>{const el=e.target;clearTimeout(el._t);
+    if(el.dataset.lf){const o=objOf(el);const nv=el.value.trim();if(!nv||nv===o[el.dataset.lf])return;snap();o[el.dataset.lf]=nv;if(el.dataset.lf==='n'){const h=p.querySelector('.drill.edit h4');if(h)h.textContent=h.textContent.replace(/[^›]*$/,' '+nv)}
       if(LT==='ev'&&el.dataset.lf==='s')items.forEach(i=>{if(i.ev===o.id&&i.type==='event')i.t=o.s+(i.cp==='onl'?' (stream)':'')});changed()}
-    if(el.dataset.sf){const o=objOf(el.closest('.lsub2'));const sb=o.subs.find(x=>x.id===el.closest('[data-sid]').dataset.sid);snap();sb.n=el.value.trim()||sb.n;changed()}
+    if(el.dataset.sf){const o=objOf(el.closest('.lsub2'));const sb=o.subs.find(x=>x.id===el.closest('[data-sid]').dataset.sid);const nv=el.value.trim();if(!nv||nv===sb.n)return;snap();sb.n=nv;changed()}
     if(el.dataset.evd){const o=objOf(el);snap();const n=evSetDate(o,el.dataset.evd,el.value?fromIso(el.value):null);changed();if(n)toast(`Moved ${n} item${n>1?'s':''} with the new date`,true);openLists()}
     if(el.dataset.evlen){const o=objOf(el);snap();o.len=Math.max(1,Math.min(30,+el.value||1));items.forEach(i=>{if(i.ev===o.id&&i.type==='event')i.e=i.s+o.len-1});changed()}
   });
   p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.rodone){RB=null;openLists();return}
+    if(b.dataset.rorv){const before=capState(),base=RB;RB=null;restoreState(base);openLists();toast('Order put back',false,'Undo',()=>{RB=base;restoreState(before);if(popEl&&popEl.classList.contains('listpop'))openLists()},6000);return}
     if(b.dataset.lt){LT=b.dataset.lt;LX='';LD='';openLists();return}
     if(b.dataset.lopen){const o=objOf(b);LD=o.id;LMT='';drillBase=null;drill(p,o.n,lDetailHTML(o),false,true);return}
     if(b.dataset.ladd){snap();let o;
@@ -2183,6 +2191,8 @@ let toastT;
 let toastFn=null;
 function toast(msg,canUndo,label,fn,ms){const t=document.getElementById('toast');t.firstChild.textContent=msg;
   toastFn=fn||(canUndo?undo:null);t.lastChild.textContent=label||'Undo';t.lastChild.style.display=toastFn?'':'none';
+  /* phones: with a pop-up open, sit the toast just under the pop-up's header so it never covers Revert / Done / Back or the bottom buttons */
+  let top='';if(popEl&&matchMedia('(max-width:760px)').matches){const hs=[...popEl.querySelectorAll('.lhead')].filter(h=>h.offsetParent);const h=hs[hs.length-1];if(h)top=Math.round(h.getBoundingClientRect().bottom+6)+'px'}t.style.top=top;
   t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||3200)}
 document.getElementById('toast').lastChild.onclick=()=>{const f=toastFn;document.getElementById('toast').classList.remove('show');if(f)f()};
 /* ---- updates: compare running VERSION with version.json on the server; data in localStorage is untouched ---- */
