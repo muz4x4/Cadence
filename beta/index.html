@@ -535,6 +535,16 @@ html.dark .pop .lhead .bkb{background:#3a414a;border-color:#56606b}
 html.dark .lhead .svh{background:#20252b}
 html.dark .svd{background:#20252b}
 .inbd .x{background:#5f6873;color:#fff}
+
+.pop.drilling>:not(.drill):not(.svd){display:none!important}
+.pop .drill{animation:drIn .28s cubic-bezier(.2,.7,.2,1)}
+.pop .drill .lhead{justify-content:flex-start}
+.pop .drill .dbody .pbtn{height:40px;padding:0 14px;font-size:14px}
+.pop .drill .dbody .pbtns{gap:8px}
+.pop .drill .swb{width:40px;height:40px}
+.pop .dback{animation:drBack .28s cubic-bezier(.2,.7,.2,1)}
+@keyframes drIn{from{transform:translateX(36px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes drBack{from{transform:translateX(-36px);opacity:.3}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
@@ -550,7 +560,7 @@ html.dark .svd{background:#20252b}
 
 <script>
 "use strict";
-const VERSION='v0.22.3';
+const VERSION='v0.22.4';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -1257,6 +1267,13 @@ scrim.addEventListener('pointerdown',e=>{e.preventDefault();closePop()});
 /* save feedback: "Saving… ✓ Saved" next to what you changed; the header button turns from Close to Done */
 const popNote=e=>{if(popEl&&popEl.contains(e.target)&&!e.target.closest('.x,.bkb'))popTouch={el:e.target.closest('button,input,textarea,select,label')||e.target,t:Date.now()}};
 ['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,popNote,true));
+/* drill-down: show only one field's options, with "‹ Back · Field" at the top */
+function drill(p,title,html){undrill(p,true);p.dataset.dsc=p.scrollTop;const d=document.createElement('div');d.className='drill';
+  d.innerHTML=`<div class="lhead"><button class="bkb" data-undrill="1" aria-label="Back">‹</button><h4>${esc(title)}</h4></div><div class="dbody">${html}</div>`;
+  p.appendChild(d);p.classList.add('drilling');p.scrollTop=0;return d}
+function undrill(p,quiet){if(!p)return;const d=p.querySelector(':scope>.drill');if(!d)return;d.remove();p.classList.remove('drilling');
+  if(!quiet){p.scrollTop=+p.dataset.dsc||0;const m=[...p.children].filter(x=>!x.classList.contains('svd'));m.forEach(x=>{x.classList.remove('dback');void x.offsetWidth;x.classList.add('dback')})}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-undrill]');if(b){e.stopPropagation();undrill(b.closest('.pop'))}},true);
 function setDone(){if(!popEl)return;popEl.querySelectorAll('.lhead .x,.pop>.x').forEach(x=>{x.classList.add('done');x.textContent='Done'})}
 let svT;
 function popSaved(){
@@ -1265,7 +1282,8 @@ function popSaved(){
   requestAnimationFrame(()=>{if(!popEl)return;setDone();
     popEl.querySelectorAll('.svd,.svh').forEach(x=>x.remove());clearTimeout(svT);
     let tag;const hd=popEl.querySelector('.lhead');
-    if(el&&el.isConnected&&popEl.contains(el)){const pr=popEl.getBoundingClientRect(),r=el.getBoundingClientRect();
+    let fe=el;if(fe&&!fe.isConnected&&fe.dataset&&fe.dataset.set)fe=popEl.querySelector(`[data-pick="${fe.dataset.set}"]`);
+    if(fe&&fe.isConnected&&popEl.contains(fe)){const el=fe;const pr=popEl.getBoundingClientRect(),r=el.getBoundingClientRect();
       tag=document.createElement('span');tag.className='svd ing';const hb=hd?hd.getBoundingClientRect().bottom:pr.top;
       tag.style.top=Math.max(hb-pr.top+2,r.top-pr.top-20)+popEl.scrollTop+'px';popEl.appendChild(tag)}
     else if(hd){tag=document.createElement('span');tag.className='svh ing';hd.insertBefore(tag,hd.querySelector('.x'))}
@@ -1318,9 +1336,7 @@ function openCard(id,anchor){
     const fo=p.querySelector('#fopts');
     if(b.dataset.scope){only=b.dataset.scope==='one';relinkUI();return}
     if(b.dataset.relink){snap();relink(it);save();rerenderKeep();openCard(id,anchor);toast('Back on the plan',true);return}
-    if(b.dataset.pick){const k=b.dataset.pick,open=fo.dataset.k===k;p.querySelectorAll('[data-pick]').forEach(x=>x.classList.remove('open'));
-      if(open){fo.innerHTML='';fo.dataset.k='';return}
-      const [lab,,,LF]=FLD.find(f=>f[1]===k);fo.dataset.k=k;b.classList.add('open');fo.innerHTML=`<h5>Change ${lab.toLowerCase()}</h5>`+pickBtns(LF(it),it[k],k);return}
+    if(b.dataset.pick){const k=b.dataset.pick;const [lab,,,LF]=FLD.find(f=>f[1]===k);drill(p,lab,pickBtns(LF(it),it[k],k));return}
     if(b.dataset.tog){upd('asset',i=>i.asset=!i.asset);b.textContent=it.asset?'◪ Needed':'Not needed';
       const ao=p.querySelector('#assoff');const ids=[it.id,...sibs(it).map(x=>x.id)];
       ao.innerHTML=it.asset&&it.type!=='task'&&!items.some(x=>!x.del&&ids.includes(x.for))?`<div class="inbnote"><span>Add a “Prepare asset” task${assetDay(it)<it.s?' on '+dd(assetDay(it))+' '+MON[mm(assetDay(it))]:''}, in the same project? You can drag it anywhere after.</span> <button class="pbtn acc" data-mkasset="1">Add task</button></div>`:'';return}
@@ -1329,7 +1345,7 @@ function openCard(id,anchor){
       upd(k,i=>{i[k]=v;if(k==='ch'){i.sc='';if(v==='task')i.type='task';else if(i.type==='task')i.type='tp'}});
       if(k==='ch'){openCard(id,anchor);return}
       b.parentElement.querySelectorAll('.pbtn').forEach(x=>x.classList.toggle('on',x===b));
-      const f=FLD.find(f=>f[1]===k);if(f){p.querySelector(`[data-pick="${k}"]`).outerHTML=curBtn(k,f[2](it),v);fo.innerHTML='';fo.dataset.k=''}}
+      const f=FLD.find(f=>f[1]===k);if(f){p.querySelector(`[data-pick="${k}"]`).outerHTML=curBtn(k,f[2](it),v);fo.innerHTML='';fo.dataset.k=''}undrill(p)}
     if(b.dataset.mv){const n=+b.dataset.mv;upd('date',i=>{i.s+=n;i.e+=n});p.querySelector('#cS').value=iso(it.s);p.querySelector('#cE').value=iso(it.e)}
   });
 }
@@ -1375,8 +1391,8 @@ function openProj(pid,anchor){
   p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const fo=p.querySelector('#fopts');
     if(b.dataset.pclr){upd(x=>x.ready=null);p.querySelector('#pR').value=''}
     if(b.dataset.pc){upd(x=>x.c=b.dataset.pc);p.querySelectorAll('.swb').forEach(x=>x.classList.toggle('on',x===b))}
-    if(b.dataset.pick){if(fo.dataset.k){fo.innerHTML='';fo.dataset.k='';b.classList.remove('open');return}fo.dataset.k='mi';b.classList.add('open');fo.innerHTML='<h5>Change ministry</h5>'+pickBtns(MI,pj.mi,'mi')}
-    if(b.dataset.set){const v=b.dataset.v;upd(x=>x.mi=v);p.querySelector('[data-pick]').outerHTML=curBtn('mi',MI,v);fo.innerHTML='';fo.dataset.k=''}
+    if(b.dataset.pick){drill(p,'Ministry',pickBtns(vl(MI),pj.mi||'gen','mi'));return}
+    if(b.dataset.set){const v=b.dataset.v;upd(x=>x.mi=v);p.querySelector('[data-pick]').outerHTML=curBtn('mi',MI,v);fo.innerHTML='';fo.dataset.k='';undrill(p)}
   });
 }
 function openCopyTo(id,anchor){
@@ -1973,7 +1989,7 @@ function openLists(tab){
         const at=LT==='cp'?L.findIndex(x=>x.id==='all'):LT==='ch'?L.findIndex(x=>x.id==='task'):LT==='cat'?L.findIndex(x=>x.id===''):-1;at<0?L.push(o):L.splice(at,0,o)}
       changed();openLists();const r=popEl.querySelector(`[data-lid="${o.id}"] .ln`);if(r){r.scrollIntoView({block:'nearest'});r.focus();r.select()}return}
     const o=b.closest('.lsub2,.lrow')&&objOf(b);if(!o)return;
-    if(b.dataset.lcol){LX=LX===o.id+':col'?'':o.id+':col';openLists();return}
+    if(b.dataset.lcol){drill(p,'Colour · '+o.n,`<div class="lsub2 sw" data-lid="${esc(o.id)}" style="margin:0;padding:0;border:0"><div class="pbtns sw">${PAL.map(c=>`<button class="swb${c===o.c?' on':''}" data-lpc="${c}" style="--c:${c}"></button>`).join('')}</div></div>`);return}
     if(b.dataset.lpc){snap();o.c=b.dataset.lpc;changed();openLists();return}
     if(b.dataset.lx){LMT='';LX=LX===o.id+':'+b.dataset.lx?'':o.id+':'+b.dataset.lx;openLists();return}
     if(b.dataset.lpr){openProj(o.id,null);centrePop();return}
