@@ -596,6 +596,11 @@ button,.chip,.tile,.pbtn,input,textarea{touch-action:manipulation}
 .ldet .ln,.ldet .ls{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 10px;font-size:15px;outline:0}
 .ldet .ls{width:140px}
 .ldet .lsub2 .ln{height:38px}
+
+html,body{overflow-x:hidden;max-width:100%}
+.inbox{max-width:min(760px,100%);box-sizing:border-box}
+.inbox input{max-width:100%;box-sizing:border-box;min-width:0}
+@media (max-width:560px){.inbox .card .cm{flex-wrap:wrap}.inbox .card .sch{margin-left:0;flex-basis:100%;text-align:center;margin-top:6px;padding:9px}}
 </style>
 </head>
 <body>
@@ -611,7 +616,7 @@ button,.chip,.tile,.pbtn,input,textarea{touch-action:manipulation}
 
 <script>
 "use strict";
-const VERSION='v0.22.8';
+const VERSION='v0.22.9';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -1302,12 +1307,12 @@ function renderInbd(){
 
 /* ================= popups ================= */
 const scrim=document.getElementById('scrim');let popEl=null;
-let popSavedF=false,popTouch=null,popBase=null,popPrev=null,popUndo=null,restoring=false;
+let MOREFLOW=false,popSavedF=false,popTouch=null,popBase=null,popPrev=null,popUndo=null,restoring=false;
 /* whole-state capture for Revert / Undo inside a pop-up: data, lists and the display prefs */
 const capState=()=>JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT},off:S.chOff,pf:{hide:S.hide,lpick:!!S.lpick,dark:S.dark,colorBy:S.colorBy,startView:S.startView,backups:S.backups}});
 function restoreState(c){const o=JSON.parse(c);restoring=true;
   try{items=o.i;setPR(o.p);setList(EV,o.e);setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);S.chOff=o.off;Object.assign(S,o.pf);save();renderTop();render()}finally{restoring=false}}
-function closePop(keep){if(!keep){popSavedF=false;popBase=popPrev=popUndo=null}if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
+function closePop(keep){if(!keep){MOREFLOW=false;popSavedF=false;popBase=popPrev=popUndo=null}if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
 function openPop(html,anchor,cls=''){
   closePop(true);popEl=document.createElement('div');popEl.className='pop '+cls;popEl.innerHTML=html;document.body.appendChild(popEl);scrim.classList.add('show');if(!popBase)popBase=popPrev=capState();if(popSavedF)setDone();
   const r=anchor?anchor.getBoundingClientRect?anchor.getBoundingClientRect():anchor:{left:innerWidth/2,right:innerWidth/2,top:80,bottom:80};
@@ -1324,10 +1329,12 @@ scrim.addEventListener('pointerdown',e=>{e.preventDefault();closePop()});
 const popNote=e=>{if(popEl&&popEl.contains(e.target)&&!e.target.closest('.x,.bkb,.rv,.fu,[data-undrill]'))popTouch={el:e.target.closest('button,input,textarea,select,label')||e.target,t:Date.now()}};
 ['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,popNote,true));
 /* drill-down: show only one field's options, with "‹ Back · Field" at the top */
-function drill(p,title,html){undrill(p,true);p.dataset.dsc=p.scrollTop;const d=document.createElement('div');d.className='drill';
-  d.innerHTML=`<div class="lhead"><button class="bkb" data-undrill="1" aria-label="Back">‹</button><h4>${esc(title)}</h4></div><div class="dbody">${html}</div>`;
+let drillBase=null;
+function drill(p,title,html,keep){const keepBase=(keep||p.querySelector(':scope>.drill'))&&drillBase;undrill(p,true);drillBase=keepBase||capState();p.dataset.dsc=p.scrollTop;const d=document.createElement('div');d.className='drill';
+  const ch=drillBase!==capState();
+  d.innerHTML=`<div class="lhead"><button class="bkb" data-undrill="1" aria-label="Back">‹</button><h4>${esc(title)}</h4>${ch?'<button class="rv" data-revert="1">↶ Revert</button>':''}<button class="x${ch?' done':''}" data-undrill="1">${ch?'✓ Done':'Close'}</button></div><div class="dbody">${html}</div>`;
   p.appendChild(d);p.classList.add('drilling');p.scrollTop=0;return d}
-function undrill(p,quiet){if(!p)return;const d=p.querySelector(':scope>.drill');if(!d)return;if(!quiet&&p._ud)p._ud();d.remove();p.classList.remove('drilling');
+function undrill(p,quiet){if(!p)return;const d=p.querySelector(':scope>.drill');if(!d)return;if(!quiet){drillBase=null;if(p._ud)p._ud()}d.remove();p.classList.remove('drilling');
   if(!quiet){p.scrollTop=+p.dataset.dsc||0;const m=[...p.children].filter(x=>!x.classList.contains('svd'));m.forEach(x=>{x.classList.remove('dback');void x.offsetWidth;x.classList.add('dback')})}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-undrill]');if(b){e.stopPropagation();undrill(b.closest('.pop'))}},true);
 function setDone(){if(!popEl)return;popEl.querySelectorAll(':scope>.lhead .x,:scope>*>.lhead .x').forEach(x=>{x.classList.add('done');x.textContent='✓ Done';
@@ -1336,7 +1343,8 @@ function setClose(){if(!popEl)return;popSavedF=false;popEl.querySelectorAll('.lh
 function popRedraw(){if(popEl&&popEl._re){const f=popEl._re;f()}}
 document.addEventListener('click',e=>{
   const rv=e.target.closest('[data-revert]');
-  if(rv&&popBase){e.stopPropagation();const before=capState(),base=popBase;closePop();restoreState(base);toast('Changes reverted',false,'Undo',()=>restoreState(before),6000);return}
+  if(rv&&rv.closest('.drill')&&drillBase){e.stopPropagation();const before=capState(),base=drillBase,p=rv.closest('.pop');drillBase=null;restoreState(base);if(p._ud)p._ud();popUndo=null;popPrev=capState();if(popPrev===popBase)popSavedF=false;popRedraw();toast('Changes reverted',false,'Undo',()=>{restoreState(before);popRedraw()},6000);return}
+  if(rv&&popBase){e.stopPropagation();const before=capState(),base=popBase,back=MOREFLOW&&!(popEl&&popEl.querySelector('.mrow'));closePop();restoreState(base);if(back)openSettings(null);toast('Changes reverted',false,'Undo',()=>restoreState(before),6000);return}
   const u=e.target.closest('[data-fundo]');
   if(u&&popUndo){e.stopPropagation();popTouch=null;const c=popUndo;popUndo=null;restoreState(c);popPrev=c;const same=c===popBase;popRedraw();if(same)setClose();else setDone();toast('Put back');return}
 },true);
@@ -2060,7 +2068,7 @@ function openLists(tab){
     <button class="pbtn acc" data-ladd="1">+ Add ${t[2]}</button></div>`,null,'listpop');
   centrePop();p.querySelector('.lrows').scrollTop=keepTop;p._re=()=>openLists();
   p._ud=()=>{LD=''};
-  if(LD){const o=listOf(LT).find(x=>x.id===LD);if(o)drill(p,o.n,lDetailHTML(o));else LD=''}
+  if(LD){const o=listOf(LT).find(x=>x.id===LD);if(o)drill(p,o.n,lDetailHTML(o),true);else LD=''}
   p.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-lgrip]');if(g)lDrag(e,g,p)});
   const changed=()=>{save();renderTop();render()};
   const objOf=el=>{const r=el.closest('[data-lid]')||el.closest('.lsub2').previousElementSibling;return listOf(LT).find(o=>o.id===r.dataset.lid)};
@@ -2073,7 +2081,7 @@ function openLists(tab){
   });
   p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.lt){LT=b.dataset.lt;LX='';LD='';openLists();return}
-    if(b.dataset.lopen){const o=objOf(b);LD=o.id;LMT='';drill(p,o.n,lDetailHTML(o));return}
+    if(b.dataset.lopen){const o=objOf(b);LD=o.id;LMT='';drillBase=null;drill(p,o.n,lDetailHTML(o));return}
     if(b.dataset.ladd){snap();let o;
       if(LT==='pr'){o=createProject('New project',T0)}
       else{const L=listOf(LT),id='x'+Date.now().toString(36);o={id,n:'New '+t[2],c:PAL[L.length%PAL.length]};
@@ -2120,7 +2128,7 @@ async function openDriveBackups(){
 }
 const BACK='<button class="bkb" data-act="settings" aria-label="Back to More">‹</button>';
 function openSettings(anchor){
-  if(anchor&&!anchor.isConnected)anchor=null;
+  if(anchor&&!anchor.isConnected)anchor=null;MOREFLOW=true;
   const bin=items.filter(i=>i.del).length,row=(act,ic,t,d,cls='')=>`<button class="mrow${cls}" data-act="${act}"><span class="mi">${ic}</span><span><b>${t}</b><small>${d}</small></span><span class="chev">›</span></button>`;
   const p=openPop(`<div style="width:min(400px,calc(100vw - 40px))"><div class="lhead"><h4>More</h4><button class="x" data-act="close">Close</button></div>
     <div class="mstat">${vfootHTML()}</div>
@@ -2274,7 +2282,7 @@ function act(b,e){
       p.onclick=e=>{const x=e.target.closest('[data-v]');if(x){S.groupBy=x.dataset.v;save();closePop();render()}};break}
     case 'more':openLayers(b);break;
     case 'clearf':for(const k in S.hide)S.hide[k]=[];S.q='';S.lpick=false;save();closePop();renderTop();render();break;
-    case 'close':closePop();break;
+    case 'close':if(MOREFLOW&&popEl&&!popEl.querySelector('.mrow')&&popEl.querySelector(':scope>*>.lhead [data-act=settings],:scope>.lhead [data-act=settings]')){openSettings(null)}else closePop();break;
     case 'edit':openCard(id,document.querySelector(`.view [data-id="${id}"]`)||b);break;
     case 'dup':{snap();const it=get(id),c={...it,id:nid(),t:it.t,chg:[]};delete c.grp;items.push(c);save();closePop();render();toast('Copied. Drag the copy where you want it',true);break}
     case 'copyto':openCopyTo(id,document.querySelector(`.view [data-id="${id}"]`)||b);break;
@@ -2319,6 +2327,7 @@ function kbFit(){const vv=window.visualViewport;if(!vv||!popEl)return;const open
       if(r.bottom>pr.bottom-8||r.top<pr.top+50){f.scrollIntoView({block:'center'});const r2=f.getBoundingClientRect(),hd=popEl.querySelector('.lhead');const hb=hd?hd.getBoundingClientRect().bottom:pr.top;if(r2.top<hb+6)popEl.scrollTop-=hb+6-r2.top}}}
   else if(popEl.classList.contains('kb')){popEl.classList.remove('kb');['top','bottom','max-height'].forEach(k=>popEl.style.removeProperty(k));if(popEl.classList.contains('card2')&&innerWidth<=760){}else centrePop()}}
 if(window.visualViewport){visualViewport.addEventListener('resize',kbFit);visualViewport.addEventListener('scroll',kbFit)}
+document.addEventListener('focusout',e=>{if(!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const m=document.querySelector('meta[name=viewport]');if(!m||!/iPhone|iPad/.test(navigator.userAgent))return;const c=m.content;m.content=c+', maximum-scale=1';setTimeout(()=>m.content=c,300)});
 document.addEventListener('focusin',e=>{if(popEl&&popEl.contains(e.target)&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))setTimeout(kbFit,350)});
 function popTop(){const b=document.getElementById('demobar');return (b?b.offsetHeight:0)+8}
 function centrePop(){if(!popEl)return;const tm=popTop();popEl.style.maxHeight=(innerHeight-tm-8)+'px';popEl.style.left=Math.max(8,(innerWidth-popEl.offsetWidth)/2)+'px';popEl.style.top=Math.max(tm,(innerHeight-popEl.offsetHeight)/2)+'px'}
