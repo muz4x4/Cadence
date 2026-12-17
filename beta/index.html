@@ -602,6 +602,17 @@ html,body{overflow-x:hidden;max-width:100%}
 .inbox{max-width:min(760px,100%);box-sizing:border-box}
 .inbox input{max-width:100%;box-sizing:border-box;min-width:0}
 @media (max-width:560px){.inbox .card .cm{flex-wrap:wrap}.inbox .card .sch{margin-left:0;flex-basis:100%;text-align:center;margin-top:6px;padding:9px}}
+/* v0.23: preacher grid, closed days, toast second button, backup warning */
+.spt{border-collapse:collapse;font-size:12.5px}.spt th,.spt td{padding:2px;text-align:center;white-space:nowrap}.spt tr>th:first-child{text-align:left;padding-right:8px;font-weight:600}
+.spt th small{display:block;font-weight:400;color:var(--mut);font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.spc{min-width:58px;min-height:36px;border-radius:8px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--ink);font-size:12.5px;padding:2px 6px}
+.spc.def{border-style:dashed;background:none;color:var(--mut)}.spc.gst{font-style:italic}
+.spk .scroll{overflow-x:auto;max-width:100%}
+.clsd{font-size:11px;font-weight:600;color:var(--ink);border-left:3px solid var(--c);border-radius:6px;padding:2px 6px;margin:2px 0 4px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 16%,transparent) 0 5px,transparent 5px 10px)}
+i.clsd{display:inline-block;font-style:normal;font-size:9.5px;margin:0 0 0 3px;padding:0 3px}
+.toast .t2{color:#fff;opacity:.85;font-weight:600}
+.sybtn.bkwarn::after{content:'!';display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#e8a018;color:#fff;font-size:11px;font-weight:800;margin-left:4px}
+.bkwarnl{color:#b36b00;font-weight:600}
 </style>
 </head>
 <body>
@@ -612,12 +623,12 @@ html,body{overflow-x:hidden;max-width:100%}
 <button class="fab add" id="fabAdd" aria-label="Add mode"></button>
 <button class="fab" id="fab" aria-label="Tools"></button>
 <div class="bulk" id="bulk"></div>
-<div class="toast" id="toast"><span></span><button>Undo</button></div>
+<div class="toast" id="toast"><span></span><button class="t2"></button><button>Undo</button></div>
 <div class="scrim" id="scrim"></div>
 
 <script>
 "use strict";
-const VERSION='v0.22.11';
+const VERSION='v0.23';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -709,6 +720,9 @@ const CAT=[
   {id:'mem',n:'Membership',c:'#8c6a52'},{id:'gov',n:'Constitution & governance',c:'#5b6470'},{id:'safe',n:'Safe church',c:'#c4553a'},
   {id:'giving',n:'Giving',c:'#25936f'},{id:'vol',n:'Volunteering',c:'#3b75d1'},{id:'',n:'No category',c:'#9aa3ae'},
 ];
+// preachers: each has a home campus, but can speak anywhere
+const PC=[{id:'dave',n:'Ps Dave',s:'Dave',c:'#2f6db5',cp:'mac'},{id:'jo',n:'Ps Jo',s:'Jo',c:'#25936f',cp:'orm'},{id:'mark',n:'Ps Mark',s:'Mark',c:'#c4553a',cp:'red'},
+  {id:'lisa',n:'Ps Lisa',s:'Lisa',c:'#8656c0',cp:'log'},{id:'tim',n:'Ps Tim',s:'Tim',c:'#c9921a',cp:'city'}];
 const PAL=['#c4553a','#c9921a','#d23b3b','#8656c0','#5b6470','#139c9c','#e0952a','#2f6db5','#25936f','#d8478a','#6a5ad6','#8c6a52'];
 const PR=[
   {id:'xmas',n:'Christmas 2026',c:'#c4553a'},{id:'summer',n:'Summer series',c:'#c9921a'},{id:'alpha',n:'Alpha T1 2027',c:'#d23b3b'},
@@ -737,14 +751,14 @@ const byId=(L,id)=>L.find(x=>x.id===(id||''))||{id,n:id?'(removed)':'—',s:'?',
 const subsOf=(ch,all)=>{const c=byId(CH,ch);return [{id:'',n:'Any / not set',c:'#9aa3ae'},...(c.subs||[]).filter(x=>all||!x.hid).map(x=>({...x,c:c.c}))]};
 const vl=L=>L.filter(o=>!o.hid);
 const setList=(L,arr)=>L.splice(0,L.length,...arr);
-const LISTS=()=>({cp:CP,ch:CH,mi:MI,ev:EV,cat:CAT});
-const DEFL=JSON.stringify({cp:CP,ch:CH,mi:MI,ev:EV,cat:CAT});
+const LISTS=()=>({cp:CP,ch:CH,mi:MI,ev:EV,cat:CAT,pc:PC});
+const DEFL=JSON.stringify({cp:CP,ch:CH,mi:MI,ev:EV,cat:CAT,pc:PC});
 function resetLists(){const d=JSON.parse(DEFL);for(const k in d)setList(LISTS()[k],d[k]);setPR(JSON.parse(PR0))}
 
 /* ================= data model helpers ================= */
 // Planned once: campus copies of a touchpoint share a group id (grp). Edits flow to every copy that still follows the plan.
 // A copy changed on its own lists the changed fields in chg and stops following for those fields.
-const SYNCF={t:'name',notes:'notes',date:'date',ch:'channel',sc:'page',pr:'project',mi:'ministry',cat:'category',asset:'asset',st:'status'};
+const SYNCF={t:'name',notes:'notes',date:'date',ev:'event',ch:'channel',sc:'page',pr:'project',mi:'ministry',cat:'category',asset:'asset',st:'status'};
 function tidy(i){ // fill new fields on old or sample items
   if(i.mi==='mem'){i.mi='gen';i.cat='mem'}
   if(i.cat==null)i.cat=/constitution/i.test(i.t)?'gov':'';
@@ -755,13 +769,20 @@ function linkGroups(list){ // group the per-campus copies of each event touchpoi
   const by={};for(const i of list){if(!i.ev||i.grp||i.del)continue;const k=i.type==='event'?'e-'+i.ev:'g-'+i.ev+'-'+i.ch+'-'+i.t;(by[k]=by[k]||[]).push(i)}
   for(const k in by)if(by[k].length>1)by[k].forEach(i=>i.grp=k);
 }
+// a series bar and its weekly topics: the topics move when the series moves
+const serWeeks=c=>!c||c.ch!=='series'||c.e-c.s<13?[]:items.filter(w=>!w.del&&w!==c&&w.ch==='series'&&w.e-w.s<7&&(w.ser===c.id||(!w.ser&&w.s>=c.s&&w.s<=c.e)));
+const spkOf=(w,cp)=>{const v=(w.spk||{})[cp];if(v)return {v,def:false};const h=vl(PC).find(p=>p.cp===cp);return {v:h?h.id:'',def:true}};
+const spkName=(v,short)=>!v?'':v[0]==='~'?v.slice(1):short?(byId(PC,v).s||byId(PC,v).n):byId(PC,v).n;
 const sibs=it=>it&&it.grp?items.filter(x=>x.grp===it.grp&&!x.del&&x!==it):[];
+// a Prepare-asset task (task.for = touchpoint id) moves with its touchpoint and goes when the asset is no longer needed
+function moveFor(x,n){if(!n||!x)return;for(const t of items)if(t.for===x.id&&!t.del&&t.st!=='done'){t.s+=n;t.e+=n}}
+function assetGone(ids){let n=0;for(const t of items)if(t.for&&ids.includes(t.for)&&!t.del&&t.st!=='done'){t.del=true;n++}return n}
 const mark=(it,f)=>{it.chg=[...new Set([...(it.chg||[]),f])]};
 function evSetDate(ev,cp,day){ // set, move or clear one campus's date for an event
   const old=ev.d[cp];
-  if(day==null){delete ev.d[cp];return 0}
+  if(day==null){delete ev.d[cp];const gone=items.filter(x=>!x.del&&x.ev===ev.id&&x.cp===cp);gone.forEach(x=>x.del=true);assetGone(gone.map(x=>x.id));return gone.length}
   if(old!=null){const ds=day-old;let n=0;ev.d[cp]=day;
-    for(const x of items)if(!x.del&&x.ev===ev.id&&x.cp===cp&&!(x.chg||[]).includes('date')){x.s+=ds;x.e+=ds;n++}return n}
+    for(const x of items)if(!x.del&&x.ev===ev.id&&x.cp===cp&&!x.for&&!(x.chg||[]).includes('date')){x.s+=ds;x.e+=ds;moveFor(x,ds);n++}return n}
   ev.d[cp]=day;
   if(!items.some(x=>!x.del&&x.ev===ev.id&&x.cp===cp&&x.type==='event'))
     items.push({id:nid(),type:'event',ch:'event',cp,ev:ev.id,t:ev.s||ev.n,s:day,e:day+(ev.len||1)-1,mi:ev.mi||'gen',pr:ev.pr||'',cat:ev.cat||'',sc:'',chg:[],asset:false,notes:'',del:false,st:autoSt(day),grp:'e-'+ev.id});
@@ -769,16 +790,17 @@ function evSetDate(ev,cp,day){ // set, move or clear one campus's date for an ev
 }
 function shiftEvent(it,ds){ // a campus's event date moved: its touchpoints that follow the plan move with it
   const ev=EV.find(e=>e.id===it.ev);if(ev&&ev.d[it.cp]!=null)ev.d[it.cp]+=ds;let n=0;
-  for(const x of items)if(x!==it&&!x.del&&x.ev===it.ev&&x.cp===it.cp&&x.type!=='event'&&!(x.chg||[]).includes('date')){x.s+=ds;x.e+=ds;n++}
+  for(const x of items)if(x!==it&&!x.del&&x.ev===it.ev&&x.cp===it.cp&&x.type!=='event'&&!x.for&&!(x.chg||[]).includes('date')){x.s+=ds;x.e+=ds;moveFor(x,ds);n++}
   return n;
 }
 function edit(it,f,fn,only){ // apply a change to one item and, unless "only", to the copies that follow the plan
-  const s0=it.s;fn(it);
+  const s0=it.s;const wk=f==='date'?serWeeks(it):[];fn(it);
+  if(f==='date'){moveFor(it,it.s-s0);for(const w of wk){w.s+=it.s-s0;w.e+=it.s-s0}}
   if(f==='date'&&it.type==='event'&&it.ev)return shiftEvent(it,it.s-s0);
   const sb=sibs(it);if(!sb.length||f==='cp')return 0;
   if(only){mark(it,f);return 0}
   let n=0;for(const x of sb){if((x.chg||[]).includes(f))continue;if(it.type==='event'&&f==='date')continue;
-    if(f==='date'){x.s+=it.s-s0;x.e=x.s+(it.e-it.s)}else{x[f]=it[f];if(f==='ch'){x.type=it.type;x.sc=it.sc}}n++}
+    if(f==='date'){x.s+=it.s-s0;x.e=x.s+(it.e-it.s);moveFor(x,it.s-s0)}else{x[f]=it[f];if(f==='ch'){x.type=it.type;x.sc=it.sc}}n++}
   return n;
 }
 function relink(it){ // put a changed copy back on the plan
@@ -846,9 +868,9 @@ function sample(){
     ['Mark: The Way',dn(2027,2,7),['Who is this?','Follow me','The cost','Servant king','Into Jerusalem','The cross']]];
   const PREACH=['Ps Dave','Ps Jo','Ps Mark','Ps Lisa','Ps Tim','Guest'];
   for(const [n,s,wks] of SER){
-    add({ch:'series',t:n,s,e:s+wks.length*7-1,notes:'Series dates. Weekly topics sit on each Sunday.',asset:true});
-    wks.forEach((w,i)=>add({ch:'series',t:`Wk${i+1} · ${w}`,s:s+i*7,
-      notes:CP.slice(0,5).map((c,j)=>`${c.n}: ${PREACH[(i+j)%PREACH.length]}`).join('\n')}));
+    const sr=add({ch:'series',t:n,s,e:s+wks.length*7-1,notes:'Series dates. Weekly topics sit on each Sunday.',asset:true});
+    wks.forEach((w,i)=>add({ch:'series',t:`Wk${i+1} · ${w}`,s:s+i*7,ser:sr.id,
+      spk:Object.fromEntries(CP.slice(0,5).map((c,j)=>{const nm=PREACH[(i+j)%PREACH.length],p=PC.find(x=>x.n===nm);return [c.id,p?p.id:'~Guest speaker']}))}));
     wks.forEach((w,i)=>add({ch:'notes',t:`Sermon notes · ${w}`,s:s+i*7-3}));
   }
   // long-running website work
@@ -904,6 +926,9 @@ function adopt(d){ // take a saved data object (any schema) into the app; return
   if(v<2)items.forEach(i=>{if(i.ch==='em'&&/weekly email$/.test(i.t))i.issue=true});
   if(v<3){items.forEach(tidy);linkGroups(items)}
   items.forEach(i=>{if(!i.chg)i.chg=[];if(i.cat==null)i.cat='';if(i.sc==null)i.sc=''});
+  for(const w of items)if(w.ch==='series'&&!w.spk&&w.e-w.s<7&&/:/.test(w.notes||'')){const sp={};
+    for(const ln of w.notes.split('\n')){const m=ln.match(/^\s*(.+?):\s*(.+?)\s*$/);if(!m)continue;const c=CP.find(x=>x.n===m[1]);if(!c)continue;const p=PC.find(x=>x.n===m[2]);sp[c.id]=p?p.id:'~'+m[2]}
+    if(Object.keys(sp).length)w.spk=sp}
   deriveProj();uid=1+Math.max(0,...items.map(i=>+String(i.id).slice(1)||0));
   DM.epoch=d.epoch||DM.epoch||{id:rid(),t:0};DM.listsMt=d.listsMt||0;if(Array.isArray(d.chOff))S.chOff=d.chOff;
   seedSeen();
@@ -923,8 +948,8 @@ function setPR(list){PR.splice(0,PR.length,...list.filter(p=>p.id));PR.push({id:
 function save(nostamp){
   if(!nostamp&&stamp())syncSoon();if(typeof popSaved==='function')popSaved();
   try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView}}))}catch(e){}}
-function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT},off:S.chOff}));if(hist.length>40)hist.shift()}
-function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);if(o.l){setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat)}if(o.off)S.chOff=o.off;save();renderTop();render();if(popEl&&popEl._re)popRedraw();else closePop();toast('Undone')}
+function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT,pc:PC},off:S.chOff}));if(hist.length>40)hist.shift()}
+function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);if(o.l){setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);if(o.l.pc)setList(PC,o.l.pc)}if(o.off)S.chOff=o.off;save();renderTop();render();if(popEl&&popEl._re)popRedraw();else closePop();toast('Undone')}
 const isP=id=>typeof id==='string'&&id.startsWith('P:');
 const get=id=>isP(id)?PR.find(p=>'P:'+p.id===id):items.find(i=>i.id===id);
 
@@ -934,8 +959,9 @@ function visible(it){
   if(h.cp.includes(it.cp)||h.ch.includes(it.ch)||h.st.includes(it.st))return false;
   if(S.lpick){if(!(!h.mi.includes(it.mi)||!h.pr.includes(it.pr||'')||!h.cat.includes(it.cat||'')||(it.ev&&!h.ev.includes(it.ev))))return false}
   else{if(h.mi.includes(it.mi)||h.pr.includes(it.pr||'')||h.cat.includes(it.cat||''))return false;if(it.ev&&h.ev.includes(it.ev))return false}
+  if(S.pcf&&!(it.ch==='series'&&it.e-it.s<7&&CP.some(c=>c.id!=='all'&&spkOf(it,c.id).v===S.pcf)))return false;
   if(byId(CP,it.cp).hid||byId(MI,it.mi).hid||(it.cat&&byId(CAT,it.cat).hid)||(it.ev&&byId(EV,it.ev).hid))return false;
-  if(S.q){const q=S.q.toLowerCase();const hay=(it.t+' '+it.notes+' '+byId(CP,it.cp).n+' '+byId(CH,it.ch).n+' '+(it.pr?byId(PR,it.pr).n:'')+' '+byId(MI,it.mi).n+' '+(it.cat?byId(CAT,it.cat).n:'')+' '+(it.sc?byId(subsOf(it.ch),it.sc).n:'')).toLowerCase();if(!hay.includes(q))return false}
+  if(S.q){const q=S.q.toLowerCase();const hay=(it.t+' '+it.notes+' '+byId(CP,it.cp).n+' '+byId(CH,it.ch).n+' '+(it.pr?byId(PR,it.pr).n:'')+' '+byId(MI,it.mi).n+' '+(it.cat?byId(CAT,it.cat).n:'')+' '+(it.sc?byId(subsOf(it.ch),it.sc).n:'')+' '+(it.spk?Object.values(it.spk).map(v=>spkName(v)).join(' '):'')).toLowerCase();if(!hay.includes(q))return false}
   return true;
 }
 const vis=()=>items.filter(visible);
@@ -1065,6 +1091,7 @@ function rWeek(){
       <div class="dhead"><span class="dn">${dd(d)}</span><span class="dw">${WD[dow(d)]}${dd(d)===1||d===m?' '+MON[mm(d)]:''}</span>
       <span class="load" title="Workload">${off?'Off':Math.round(load)}<span class="bar"><i class="${pct>75?'hi':''}" style="width:${pct}%"></i></span></span></div>
       <div class="dbody">
+      ${closedOn(d).map(c=>`<div class="clsd" style="--c:${c.c}">${esc(c.n)} closed</div>`).join('')}
       ${ev.length?`<div class="dsec">Events & series</div>`+ev.map(i=>tileHTML(i)).join(''):''}
       ${tk.length?`<div class="dsec">Tasks</div>`+tk.map(i=>tileHTML(i)).join(''):''}
       ${tp.length?`<div class="dsec">Touchpoints · ${tp.length}</div>`+tp.map(i=>tileHTML(i)).join(''):''}
@@ -1168,7 +1195,7 @@ function rCal(fw,fy){
     on.sort((x,y)=>(y.type==='event')-(x.type==='event')||(y.ch==='series')-(x.ch==='series')||(x.type==='task')-(y.type==='task')||CH.findIndex(c=>c.id===x.ch)-CH.findIndex(c=>c.id===y.ch));
     const extra=on.length-maxT;
     h+=`<div class="cell${dow(d)%6===0?' we':''}${d===T0?' today':''}${mm(d)%2?' alt':''}${dd(d)<=7?' mtop':''}${dd(d)===1&&dow(d)!==1?' mleft':''}" data-drop="day" data-day="${d}">
-      <div class="cn"><span>${dd(d)}</span>${dd(d)===1?`<b>${MON[mm(d)]}${mm(d)===0?' '+yy(d):''}</b>`:''}</div>
+      <div class="cn"><span>${dd(d)}</span>${dd(d)===1?`<b>${MON[mm(d)]}${mm(d)===0?' '+yy(d):''}</b>`:''}${closedOn(d).map(c=>`<i class="clsd" title="${esc(c.n)} closed" style="--c:${c.c}">${esc(c.s||c.n)}✕</i>`).join('')}</div>
       ${on.slice(0,extra>0?Math.max(0,maxT-1):maxT).map(i=>tileHTML(i)).join('')}
       ${maxT===0&&on.length?`<button class="more dots" data-act="drill" data-day="${d}" title="${on.length} items">${on.slice(0,14).map(i=>`<i style="background:${colorOf(i)}"></i>`).join('')}</button>`
         :extra>0?`<button class="more" data-act="drill" data-day="${d}">+${extra+1} more</button>`:''}</div>`;
@@ -1231,7 +1258,7 @@ function rTasks(){
   let h=`<div class="tasks" style="grid-template-columns:minmax(${days.length>5?104:150}px,.7fr) repeat(${days.length},minmax(${days.length>5?108:150}px,1fr))">
     <section class="day od"><div class="dhead"><span class="dw">Overdue</span><span class="load">${od.length}</span></div><div class="dbody">${od.map(i=>tileHTML(i)).join('')||'<div class="none">Nothing overdue</div>'}</div></section>`;
   for(const d of days){
-    const on=T.filter(i=>i.s<=d&&i.e>=d).sort((a,b)=>(a.st==='done')-(b.st==='done')),off=S.off.includes(d),ld=dayLoad(T,d),pct=Math.min(100,ld/CAP*100);
+    const on=T.filter(i=>i.s<=d&&i.e>=d&&!(d<T0&&i.st!=='done'&&i.e<T0)).sort((a,b)=>(a.st==='done')-(b.st==='done')),off=S.off.includes(d),ld=dayLoad(T,d),pct=Math.min(100,ld/CAP*100);
     h+=`<section class="day${d===T0?' today':''}${off?' off':''}${dow(d)===1&&d!==days[0]?' wk2':''}" data-drop="day" data-day="${d}">
       <div class="dhead"><span class="dn" title="Tap to mark a day off">${dd(d)}</span><span class="dw">${WD[dow(d)]}${dd(d)===1||d===days[0]?' '+MON[mm(d)]:''}</span>
       <span class="load" title="Workload (about ${CAP} a day)">${off?'Off':(Math.round(ld*10)/10)+'/'+CAP}<span class="bar"><i class="${ld>CAP?'hi':''}" style="width:${pct}%"></i></span></span></div>
@@ -1243,7 +1270,7 @@ function flatten(){
   const days=tasksDays().filter(d=>d>=T0&&!S.off.includes(d));
   if(!days.length)return toast('No working days left in this range');
   const T=vis().filter(i=>i.type==='task'&&i.st!=='done');
-  const mov=T.filter(i=>i.s===i.e&&days.includes(i.s)).sort((a,b)=>a.s-b.s);
+  const td=tasksDays(),mov=T.filter(i=>i.s===i.e&&(days.includes(i.s)||(S.off.includes(i.s)&&i.s>=T0&&td.includes(i.s)))).sort((a,b)=>a.s-b.s);
   const load=new Map(days.map(d=>[d,0]));
   for(const i of T)if(!mov.includes(i))for(const d of days)if(i.s<=d&&i.e>=d)load.set(d,load.get(d)+1/(i.e-i.s+1));
   snap();let moved=0;
@@ -1292,7 +1319,7 @@ const inCard=i=>`<div class="card" data-id="${i.id}" style="--c:${colorOf(i)}"><
 const inboxItems=()=>{const q=S.q.toLowerCase();return items.filter(i=>i.inbox&&!i.del&&(!q||i.t.toLowerCase().includes(q))).sort((a,b)=>(b.at||0)-(a.at||0))};
 function rInbox(){
   const L=inboxItems();
-  view.innerHTML=`<div class="inbox"><div class="inadd">${IC.inbox}<input id="inq" placeholder="Park an idea, task or touchpoint, then press Enter" enterkeyhint="done" autocomplete="off"></div>
+  view.innerHTML=`<div class="inbox"><div class="inadd">${IC.inbox}<input id="inq" placeholder="Park an idea, task or touchpoint, then press Enter" enterkeyhint="done" autocomplete="off" value="${esc(INQ)}"></div>
     <div class="snote">Items here have no date. Tap one to edit it. To schedule, use the Inbox panel on the Week, Gantt or Calendar view and drag the item onto a day or row.</div>
     <div class="inlist">${L.map(inCard).join('')||'<div class="empty">Inbox is empty.</div>'}</div></div>`;
 }
@@ -1302,7 +1329,7 @@ function renderInbd(){
   if(!d){d=document.createElement('div');d.id='inbd';d.className='inbd';document.body.appendChild(d)}
   const L=inboxItems();
   d.innerHTML=`<div class="ih"><b>Inbox · ${L.length}</b><span>Drag onto a day or row</span><button class="x" data-act="inbd" aria-label="Close">✕</button></div>
-    <input id="inbq" placeholder="Park an idea… Enter" enterkeyhint="done" autocomplete="off">
+    <input id="inbq" placeholder="Park an idea… Enter" enterkeyhint="done" autocomplete="off" value="${esc(INQ)}">
     <div class="il">${L.map(inCard).join('')||'<div class="none">Nothing parked.</div>'}</div>`;
 }
 
@@ -1311,9 +1338,9 @@ const scrim=document.getElementById('scrim');let popEl=null;
 let RB=null; /* Lists: state before the first reorder, for ↶ Revert */
 let NAV=[],popSavedF=false,popTouch=null,popBase=null,popPrev=null,popUndo=null,restoring=false;
 /* whole-state capture for Revert / Undo inside a pop-up: data, lists and the display prefs */
-const capState=()=>JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT},off:S.chOff,pf:{hide:S.hide,lpick:!!S.lpick,dark:S.dark,colorBy:S.colorBy,startView:S.startView,backups:S.backups}});
+const capState=()=>JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT,pc:PC},off:S.chOff,pf:{hide:S.hide,lpick:!!S.lpick,dark:S.dark,colorBy:S.colorBy,startView:S.startView,backups:S.backups}});
 function restoreState(c){const o=JSON.parse(c);restoring=true;
-  try{items=o.i;setPR(o.p);setList(EV,o.e);setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);S.chOff=o.off;Object.assign(S,o.pf);save();renderTop();render()}finally{restoring=false}}
+  try{items=o.i;setPR(o.p);setList(EV,o.e);setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);if(o.l.pc)setList(PC,o.l.pc);S.chOff=o.off;Object.assign(S,o.pf);save();renderTop();render()}finally{restoring=false}}
 function closePop(keep){if(!keep){NAV=[];RB=null;popSavedF=false;popBase=popPrev=popUndo=null}if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
 function openPop(html,anchor,cls=''){
   const had=!!popEl;closePop(true);if(!had){NAV=[];popSavedF=false;popBase=popPrev=capState();popUndo=null}
@@ -1324,7 +1351,7 @@ function openPop(html,anchor,cls=''){
   let y=r.top;if(y+ph>innerHeight-8)y=Math.max(8,innerHeight-ph-8);
   const tm=popTop();if(ph>innerHeight-tm-8){popEl.style.maxHeight=(innerHeight-tm-8)+'px'}
   x=Math.max(8,Math.min(x,innerWidth-pw-8));y=Math.max(tm,Math.min(y,innerHeight-Math.min(ph,innerHeight-tm-8)-8));
-  popEl.style.left=x+'px';popEl.style.top=y+'px';
+  popEl.style.left=x+'px';popEl.style.top=y+'px';placeToast();
   return popEl;
 }
 scrim.addEventListener('pointerdown',e=>{e.preventDefault();closePop()});
@@ -1337,7 +1364,8 @@ function drill(p,title,html,keep,edit){const keepBase=(keep||p.querySelector(':s
   const ch=drillBase!==capState();if(edit)d.classList.add('edit');const trail=[...NAV.map(n=>n.t),pageTitle(),title].filter(Boolean).join(' › ');
   d.innerHTML=edit?`<div class="lhead"><h4>${esc(trail)}</h4>${ch?'<button class="rv" data-revert="1">↶ Revert</button>':''}<button class="x${ch?' done':''}" data-undrill="1">${ch?'✓ Done':'Close'}</button></div><div class="dbody">${html}</div>`
    :`<div class="lhead"><button class="bkb" data-undrill="1" aria-label="Back">‹</button><h4>${esc(trail)}</h4></div><div class="dbody">${html}</div>`;
-  p.appendChild(d);p.classList.add('drilling');p.scrollTop=0;return d}
+  p.appendChild(d);p.classList.add('drilling');p.scrollTop=0;fitPop(p);return d}
+function fitPop(p){/* keep a pop that grew (drill page) inside the screen; it scrolls inside */const r=p.getBoundingClientRect(),tm=popTop();if(r.bottom>innerHeight-8)p.style.top=Math.max(tm,innerHeight-8-p.offsetHeight)+'px'}
 function undrill(p,quiet){if(!p)return;const d=p.querySelector(':scope>.drill');if(!d)return;if(!quiet){drillBase=null;if(p._ud)p._ud()}d.remove();p.classList.remove('drilling');
   if(!quiet){p.scrollTop=+p.dataset.dsc||0;const m=[...p.children].filter(x=>!x.classList.contains('svd'));m.forEach(x=>{x.classList.remove('dback');void x.offsetWidth;x.classList.add('dback')})}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-undrill]');if(b){e.stopPropagation();flushEdit();const p=b.closest('.pop'),ed=!!p.querySelector(':scope>.drill.edit');undrill(p);if(ed&&p===popEl)popRedraw()}},true);
@@ -1382,7 +1410,8 @@ function popSaved(){
 }
 
 function pickBtns(list,cur,attr){return `<div class="pbtns">${list.map(o=>`<button class="pbtn${o.id===cur?' on':''}" data-set="${attr}" data-v="${o.id}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${o.g?o.g+' ':''}${esc(o.n)}</button>`).join('')}</div>`}
-const FLD=[['Channel','ch',()=>CH,()=>CHV()],['Page / list','sc',it=>subsOf(it.ch,true),it=>subsOf(it.ch)],['Campus','cp',()=>CP,()=>vl(CP)],['Project','pr',()=>PR,()=>PR.filter(p=>!p.hid)],['Ministry','mi',()=>MI,()=>vl(MI)],['Category','cat',()=>CAT,()=>vl(CAT)]];
+const EVO=v=>[{id:'',n:'No event',c:'#9aa3ae'},...(v?vl(EV):EV).map(e=>({...e,c:e.c||'#1f2329'}))];
+const FLD=[['Channel','ch',()=>CH,()=>CHV()],['Page / list','sc',it=>subsOf(it.ch,true),it=>subsOf(it.ch)],['Campus','cp',()=>CP,()=>vl(CP)],['Event','ev',()=>EVO(),()=>EVO(true)],['Project','pr',()=>PR,()=>PR.filter(p=>!p.hid)],['Ministry','mi',()=>MI,()=>vl(MI)],['Category','cat',()=>CAT,()=>vl(CAT)]];
 const curBtn=(k,L,v)=>{const o=byId(L,v);return `<button class="pbtn cur" data-pick="${k}" style="--c:${o.c}"><i></i><span class="nm">${esc(o.n)}</span><span class="car">▾</span></button>`};
 function linkHTML(it,only){
   const sb=sibs(it);if(!sb.length)return '';
@@ -1393,11 +1422,21 @@ function linkHTML(it,only){
     <div class="seg"><button class="pbtn${only?'':' on'}" data-scope="all">Change all campuses</button><button class="pbtn${only?' on':''}" data-scope="one">Only ${esc(cp.n)}</button></div>
     ${it.chg&&it.chg.length?`<div class="lsub">Changed for ${esc(cp.n)} only: ${it.chg.map(f=>SYNCF[f]||f).join(', ')}. <button class="pbtn" data-relink="1">Back to the plan</button></div>`:''}</div>`;
 }
+function spkGrid(it){const wk=(it.e-it.s>=13?serWeeks(it):[it]).sort((a,b)=>a.s-b.s),cps=vl(CP).filter(c=>c.id!=='all');
+  if(!wk.length)return '<div class="spk bknote">No weekly topics in this series yet.</div>';
+  return `<div class="spk"><div class="scroll"><table class="spt"><tr><th></th>${cps.map(c=>`<th>${esc(c.s||c.n)}</th>`).join('')}</tr>${wk.map(w=>`<tr><th>${dd(w.s)} ${MON[mm(w.s)]}<small>${esc(w.t.replace(/^Wk\d+ · /,''))}</small></th>${cps.map(c=>{const o=spkOf(w,c.id);return `<td><button class="spc${o.def?' def':''}${o.v[0]==='~'?' gst':''}" data-spk="${w.id}|${c.id}" style="--c:${o.v&&o.v[0]!=='~'?byId(PC,o.v).c:'#9aa3ae'}">${o.v?esc(spkName(o.v,true)):'＋'}</button></td>`}).join('')}</tr>`).join('')}</table></div>
+    <div class="bknote">Grey names are each campus's home preacher, used unless you pick someone. Tap a cell to choose a preacher or type a guest speaker.</div></div>`}
+function spkPick(w,cp){const cur=(w.spk||{})[cp]||'',home=vl(PC).filter(p=>p.cp===cp),other=vl(PC).filter(p=>p.cp!==cp);
+  const btn=p=>`<button class="pbtn${cur===p.id?' on':''}" data-spset="${p.id}" style="--c:${p.c}"><i></i>${esc(p.n)}</button>`;
+  return `${home.length?`<h5>Home campus</h5><div class="pbtns">${home.map(btn).join('')}</div>`:''}${other.length?`<h5>Other preachers</h5><div class="pbtns">${other.map(btn).join('')}</div>`:''}
+    <h5>Guest speaker</h5><div class="row"><input id="spg" placeholder="Name, kept for this week only" value="${cur[0]==='~'?esc(cur.slice(1)):''}"><button class="pbtn acc" data-spguest="1">Use</button></div>
+    <div style="margin-top:8px"><button class="pbtn" data-spset="">${home.length?'Back to the home preacher':'Clear'}</button></div>`}
+let SPK=null;
 function openCard(id,anchor){
   if(isP(id))return openProj(id.slice(2),anchor);
   const it=get(id);if(!it){closePop();return}let only=false;if(anchor&&anchor.isConnected===false)anchor=document.querySelector(`.view [data-id="${id}"]`);
   const ev=it.ev?EV.find(e=>e.id===it.ev):null,pr=it.pr?byId(PR,it.pr):null;
-  const flds=FLD.filter(([,k])=>k!=='sc'||(byId(CH,it.ch).subs||[]).length);
+  const flds=FLD.filter(([,k])=>(k!=='sc'||(byId(CH,it.ch).subs||[]).length)&&(k!=='ev'||it.type!=='event'));
   const fo4=it.for?items.find(x=>x.id===it.for&&!x.del):null;
   const p=openPop(`<div class="lhead"><input class="ttl" id="cT" value="${esc(it.t)}" aria-label="Name"><button class="x" data-act="close">Close</button></div>
     ${fo4?`<div class="forlink">◪ <span>Asset for <b>${esc(fo4.t)}</b> · ${dd(fo4.s)} ${MON[mm(fo4.s)]}</span><button class="pbtn acc" data-act="edit" data-id="${fo4.id}">Open touchpoint</button></div>`:''}
@@ -1409,6 +1448,7 @@ function openCard(id,anchor){
     <div class="fgrid">${flds.map(([lab,k,LF])=>`<div class="fld"><h5>${lab}</h5>${curBtn(k,LF(it),it[k])}</div>`).join('')}
       <div class="fld"><h5>Asset</h5><button class="pbtn cur" data-tog="asset">${it.asset?'◪ Needed':'Not needed'}</button></div></div>
     <div id="assoff"></div><div class="fopts" id="fopts"></div>
+    ${it.ch==='series'?`<h5>Preachers</h5>${spkGrid(it)}`:''}
     ${ev?`<h5>Event</h5><div style="font-size:12px">${esc(ev.n)} · ${Object.entries(ev.d).map(([c,d])=>`${byId(CP,c).s} ${dd(d)} ${MON[mm(d)]}`).join(', ')}</div>`:''}
     <h5>Message / notes</h5><textarea id="cN" placeholder="Caption, message, details…">${esc(it.notes)}</textarea>
     <div class="foot">${pr&&it.pr?`<button class="pbtn acc" data-act="openproj" data-v="${it.pr}">Open project</button>`:''}
@@ -1421,13 +1461,17 @@ function openCard(id,anchor){
   txt('#cT','t');txt('#cN','notes');
   p.querySelector('#cS').addEventListener('change',e=>{if(!e.target.value)return;upd('date',i=>{const n=fromIso(e.target.value),len=i.e-i.s;i.s=n;i.e=n+len});p.querySelector('#cE').value=iso(it.e)});
   p.querySelector('#cE').addEventListener('change',e=>{if(!e.target.value)return;upd('date',i=>{i.e=Math.max(i.s,fromIso(e.target.value))})});
+  p.addEventListener('keydown',e=>{if(e.target.id==='spg'&&e.key==='Enter'){e.preventDefault();const g=p.querySelector('[data-spguest]');if(g)g.click()}});
   p.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     const fo=p.querySelector('#fopts');
+    if(b.dataset.spk){const [wid,cp]=b.dataset.spk.split('|');SPK={wid,cp};drill(p,`${byId(CP,cp).n} · ${get(wid).t}`,spkPick(get(wid),cp));return}
+    if(SPK&&(b.dataset.spset!=null||b.dataset.spguest)){const w=get(SPK.wid);const v=b.dataset.spguest?'~'+((p.querySelector('#spg')||{}).value||'').trim():b.dataset.spset;if(v==='~')return;
+      snap();w.spk={...(w.spk||{})};if(v)w.spk[SPK.cp]=v;else delete w.spk[SPK.cp];save();rerenderKeep();undrill(p);const g=p.querySelector('.spk');if(g)g.outerHTML=spkGrid(it);return}
     if(b.dataset.scope){only=b.dataset.scope==='one';relinkUI();return}
     if(b.dataset.relink){snap();relink(it);save();rerenderKeep();openCard(id,anchor);toast('Back on the plan',true);return}
     if(b.dataset.pick){const k=b.dataset.pick;const [lab,,,LF]=FLD.find(f=>f[1]===k);drill(p,lab,pickBtns(LF(it),it[k],k));return}
-    if(b.dataset.tog){upd('asset',i=>i.asset=!i.asset);b.textContent=it.asset?'◪ Needed':'Not needed';
+    if(b.dataset.tog){let rm=0;upd('asset',i=>{i.asset=!i.asset;if(!i.asset)rm=assetGone([i.id,...sibs(i).map(x=>x.id)])});if(rm)toast(`Prepare asset task removed (in the Bin)`,true);b.textContent=it.asset?'◪ Needed':'Not needed';
       const ao=p.querySelector('#assoff');const ids=[it.id,...sibs(it).map(x=>x.id)];
       ao.innerHTML=it.asset&&it.type!=='task'&&!items.some(x=>!x.del&&ids.includes(x.for))?`<div class="inbnote"><span>Add a “Prepare asset” task${assetDay(it)<it.s?' on '+dd(assetDay(it))+' '+MON[mm(assetDay(it))]:''}, in the same project? You can drag it anywhere after.</span> <button class="pbtn acc" data-mkasset="1">Add task</button></div>`:'';return}
     if(b.dataset.mkasset){snap();const t=mkAssetTask(it);save();rerenderKeep();p.querySelector('#assoff').innerHTML='';toast(`Added “${t.t}” on ${dd(t.s)} ${MON[mm(t.s)]}`,true);return}
@@ -1440,7 +1484,7 @@ function openCard(id,anchor){
   });
 }
 // asset prep task: 3 days before, moved back off a weekend, never before today
-function assetDay(it){let d=it.s-3;const w=dow(d);if(w===6)d-=1;if(w===0)d-=2;return Math.max(Math.min(d,it.s),Math.min(T0,it.s))}
+function assetDay(it){let d=it.s-3;const pj=it.pr?PR.find(p=>p.id===it.pr):null;if(pj&&pj.ready!=null&&pj.ready<it.s)d=Math.min(d,pj.ready);const w=dow(d);if(w===6)d-=1;if(w===0)d-=2;return Math.max(Math.min(d,it.s),Math.min(T0,it.s))}
 function mkAssetTask(it){const sb=sibs(it),d=assetDay(it);
   const t={id:nid(),t:'Prepare asset: '+it.t,type:'task',ch:'task',cp:sb.length?'all':it.cp,mi:it.mi,pr:it.pr||'',ev:it.ev||'',cat:it.cat||'',sc:'',chg:[],asset:false,notes:'',del:false,s:d,e:d,st:'prep',for:it.id};
   items.push(t);return t}
@@ -1458,7 +1502,8 @@ function openMenu(id,anchor){
     <button class="pbtn" data-act="ready" data-id="${id}">● Mark ready</button>
     ${it.inbox?`<button class="pbtn" data-act="unpark" data-id="${id}">▸ Schedule today</button>`:`<button class="pbtn" data-act="park" data-id="${id}">⇣ Park in Inbox</button>`}
     <button class="pbtn red" data-act="del" data-id="${id}">🗑 Delete${sibs(it).length?' for this campus':''}</button>
-    ${sibs(it).length?`<button class="pbtn red" data-act="delall" data-id="${id}">🗑 Delete for all ${sibs(it).length+1} campuses</button>`:''}`,anchor,'menu');
+    ${sibs(it).length?`<button class="pbtn red" data-act="delall" data-id="${id}">🗑 Delete for all ${sibs(it).length+1} campuses</button>`:''}
+    ${it.type==='event'&&it.ev&&EV.find(e=>e.id===it.ev)?`<button class="pbtn red" data-act="evcancel" data-v="${it.ev}">✕ Cancel this event everywhere</button>`:''}`,anchor,'menu');
   if(el)el.classList.add('lift');
 }
 function openProj(pid,anchor){
@@ -1510,7 +1555,8 @@ function openLayers(anchor){
   const p=openPop(`<div style="width:min(520px,calc(100vw - 40px))"><div class="lhead"><h4>Layers</h4><button class="x" data-act="close">Close</button></div>
     <div class="pbtns" style="margin-bottom:6px"><button class="pbtn" data-lclear="1">Clear all</button><button class="pbtn" data-lshow="1">Show all</button></div>
     ${S.lpick?'<div class="pickon"><b>Picking.</b> Only items that match something you turn on below are shown. <b>Show all</b> goes back to normal.</div>':'<div class="pdesc">Turn things off to hide them. <b>Clear all</b>, then tap what you want, to see only that. Long-press a button for <b>only this</b>.</div>'}
-    ${LSECS.map(([t,d])=>sec(t,d)).join('')}</div>`,anchor);
+    ${LSECS.map(([t,d])=>sec(t,d)).join('')}
+    ${vl(PC).length?`<div class="lsec"><h5>Preacher</h5></div><div class="pbtns">${[{id:'',n:'Anyone',c:''},...vl(PC)].map(o=>`<button class="pbtn${(S.pcf||'')===o.id?' on':''}" data-pcf="${o.id}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${esc(o.n)}</button>`).join('')}</div><div class="pdesc">Pick a preacher to see only the series weeks they speak at.</div>`:''}</div>`,anchor);
   p.dataset.page='layers';p.scrollTop=keep;p._re=()=>openLayers(anchor);
   const redo=()=>{save();renderTop();render();openLayers(anchor)};
   let lp=null;
@@ -1523,7 +1569,8 @@ function openLayers(anchor){
     if(b.dataset.lall){S.hide[b.dataset.lall]=[];redo()}
     if(b.dataset.lnone){const d=b.dataset.lnone;S.hide[d]=layerList(d).map(o=>o.id);redo()}
     if(b.dataset.lclear){for(const d of LPD)S.hide[d]=layerList(d).map(o=>o.id);S.lpick=true;redo()}
-    if(b.dataset.lshow){for(const k of ['mi','cat','pr','ev','st'])S.hide[k]=[];S.lpick=false;redo()}
+    if(b.dataset.lshow){for(const k of ['mi','cat','pr','ev','st'])S.hide[k]=[];S.lpick=false;S.pcf='';redo()}
+    if(b.dataset.pcf!=null){S.pcf=b.dataset.pcf;redo();if(S.pcf)toast(`Showing the weeks ${byId(PC,S.pcf).n} speaks`)}
   });
 }
 function snapL(){}
@@ -1577,7 +1624,9 @@ function openHelp(gl){
     <dt>Page</dt><dd>A specific outlet inside a channel, such as the Mackenzie Facebook page. Also called a sub-channel.</dd>
     <dt>Campus</dt><dd>Mackenzie, Ormeau, Redlands, Logan, City and Online. “Whole church” is for things meant for everyone.</dd>
     <dt>Event</dt><dd>Something that happens, such as Carols. It's one event with its own date at each campus, so you never enter it six times.</dd>
-    <dt>Series</dt><dd>A sermon series, shown as a long bar across its weeks.</dd>
+    <dt>Series</dt><dd>A sermon series, shown as a long bar across its weeks. Its weekly topics move with it. Tap it to set who preaches each week at each campus.</dd>
+    <dt>Preacher</dt><dd>Set up in More → Lists → Preachers, each with a home campus. Any preacher can be picked for any campus, and guest speakers are typed in for one week. Layers → Preacher shows where someone is speaking.</dd>
+    <dt>Closed days</dt><dd>Days a campus is closed, set in More → Lists → Campuses. They show on Week and Calendar, and planned items can be moved past them.</dd>
     <dt>Project</dt><dd>The prep and the campaign around something, such as “Christmas 2026”, with a start, an end and a <b>ready</b> line. Prep happens before the ready line; comms go out after it.</dd>
     <dt>Task</dt><dd>A to-do for a day, with no time, such as “Film volunteer video”. Tasks fill the Tasks view, your Mon–Fri workload.</dd>
     <dt>Inbox</dt><dd>A parking spot for ideas with no date yet. Drag them onto a day or a project later.</dd>
@@ -1618,7 +1667,7 @@ const dataHash=()=>hashOf(JSON.stringify([items,PR,LISTS()]));
 async function bkMake(kind,raw){
   const json=raw||bkJSON();const ts=Date.now();
   const body=await gz(json);const bytes=body.gz?body.gz.byteLength:json.length;
-  const rec={id:kind+'-'+ts,ts,day:localDay(),kind,hash:raw?'':dataHash(),count:(raw?JSON.parse(raw).items:items).filter(i=>!i.del).length,bytes,size:json.length,...body};
+  const rec={id:kind+'-'+ts,ts,day:localDay(),kind,src:SY.fileId||'',flabel:SY.label||'',hash:raw?'':dataHash(),count:(raw?JSON.parse(raw).items:items).filter(i=>!i.del).length,bytes,size:json.length,...body};
   await bkTx('readwrite',st=>st.put(rec));await bkPrune();return rec;
 }
 async function bkPrune(){
@@ -1649,9 +1698,10 @@ async function bkAuto(){ // snapshot at most every 5 minutes, and only if someth
 /* ---- Drive backups: one file a day kept for a month, then one a month kept for 6 months ---- */
 let dbkBusy=false;
 // your own files back up into "Cadence Backups"; a file shared with you gets its own clearly named folder in your Drive
-const bkFolderName=()=>SY.mine!==false?'Cadence Backups':`Cadence Backups – ${SY.owner||'shared'}${SY.label?' '+SY.label:''}`;
+const bkKey=()=>BETA?'beta':SY.mine===false?SY.fileId:SY.label==='Demo'?'demo':'1';
+const bkFolderName=()=>BETA?'Cadence Backups – Beta':SY.mine===false?`Cadence Backups – ${SY.owner||'shared'}${SY.label?' '+SY.label:''}`:SY.label==='Demo'?'Cadence Backups – Demo':'Cadence Backups';
 async function bkFolder(){
-  const key=SY.mine!==false?'1':SY.fileId;SY.bkFolders=SY.bkFolders||{};
+  const key=bkKey();SY.bkFolders=SY.bkFolders||{};
   if(SY.bkFolders[key])return SY.bkFolders[key];
   const q=encodeURIComponent(`appProperties has { key='cadenceBackups' and value='${key}' } and trashed=false and mimeType='application/vnd.google-apps.folder'`);
   const f=(await (await gapi_('GET',`${DAPI}?q=${q}&fields=files(id)&pageSize=1`)).json()).files||[];
@@ -1669,11 +1719,11 @@ async function driveBackup(force){ // runs with the 5-minute snapshot; writes to
   dbkBusy=true;
   try{
     const folder=await bkFolder(),all=await driveBkList(),mine=all.filter(f=>f.appProperties&&f.appProperties.src===SY.fileId);
-    const name=`Cadence backup ${SY.label?SY.label+' ':''}${day}.json`,body=bkJSON();
+    const name=`Cadence backup ${BETA?'Beta ':''}${SY.label?SY.label+' ':''}${day}.json`,body=bkJSON();
     const today=mine.find(f=>f.appProperties.day===day);
     if(today)await gapi_('PATCH',`${UAPI}/${today.id}?uploadType=media&fields=id`,body,'application/json');
     else{const bd='cadence'+rid();
-      const meta={name,parents:[folder],mimeType:'application/json',appProperties:{cadenceBackup:'1',day,src:SY.fileId,label:SY.label||''}};
+      const meta={name,parents:[folder],mimeType:'application/json',appProperties:{cadenceBackup:'1',day,src:SY.fileId,label:SY.label||'',name:(SY.name||'').slice(0,60),app:BETA?'beta':'main'}};
       // check again right before creating, in case another device made today's file a moment ago
       const again=(await driveBkList()).filter(f=>f.appProperties&&f.appProperties.src===SY.fileId&&f.appProperties.day===day);
       if(again.length)await gapi_('PATCH',`${UAPI}/${again[0].id}?uploadType=media&fields=id`,body,'application/json');
@@ -1699,7 +1749,7 @@ async function bkRestoreData(json,label){
   snap();adopt(d);newEpoch();save();if(SY.fileId){SY.dirty=true;syncSoon()}closePop();renderTop();render();
   toast(`Restored ${label}${SY.fileId?'. The Drive file will be replaced on the next sync':''}`,true);
 }
-async function bkRestore(id){const r=(await bkList()).find(x=>x.id===id);if(!r)return;try{openPreview(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){toast("Couldn't read that backup")}}
+async function bkRestore(id){const r=(await bkList()).find(x=>x.id===id);if(!r)return;if(SY.label==='REAL'&&r.src&&r.src!==SY.fileId)return toast(`That snapshot was taken on ${r.flabel==='Demo'?'a Demo file':'another file'}. It can't be loaded into the REAL plan.`,false,null,null,6000);try{openPreview(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){toast("Couldn't read that backup")}}
 function bkRestoreFile(){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
   inp.onchange=async()=>{const f=inp.files[0];if(!f)return;openPreview(await f.text(),'file '+f.name)};inp.click()}
 function openPreview(json,label,onLoad){ // look before loading: summary of a backup, then Load or Cancel
@@ -1762,9 +1812,10 @@ function updSyncUI(full){ // refresh the sync button, rail line and Sync panel i
   const b=document.getElementById('sybtn');
   if(b){const st=syncState();b.className='sybtn '+st;b.hidden=!SY.fileId;
     b.querySelector('.t').textContent={ok:'Synced',pending:'Saving…',syncing:'Syncing',signin:'Sign in',offline:'Offline',error:'Sync problem'}[st]||'Sync';
-    b.querySelector('.a').textContent=st==='ok'&&SY.last?ago(SY.last):'';b.title=(SY.name||'')+(SY.msg?' – '+SY.msg:'')}
+    b.querySelector('.a').textContent=st==='ok'&&SY.last?ago(SY.last):'';b.classList.toggle('bkwarn',bkStale());b.title=(SY.name||'')+(SY.msg?' – '+SY.msg:'')+(bkStale()?' – Drive backups have paused: '+(tokenOk()?'tap Sync':'sign in'):'')}
   if(full){const r=document.querySelector('.rail .syl');if(r)r.outerHTML=syncLineHTML();const el=document.getElementById('sypanel');if(el)el.innerHTML=syncPanelHTML()}
 }
+const bkStale=()=>!!(SY.fileId&&S.backups&&SY.driveBk!==false&&(SY.bkAt?Date.now()-SY.bkAt>36*3600e3:Date.now()-(SY.joinedAt||Date.now())>36*3600e3));
 function syncState(){if(SY.state==='syncing')return 'syncing';if(SY.state&&SY.state!=='ok')return SY.state;if(!tokenOk())return 'signin';return SY.dirty?'pending':'ok'}
 function signIn(next,silent){
   save();const st=rid();sessionStorage.setItem(PFX+'oauth',JSON.stringify({st,next:next||'',silent:!!silent}));
@@ -1935,6 +1986,7 @@ function syncPanelHTML(){
       <button class="pbtn" data-sy="switch">Switch file</button><button class="pbtn red" data-sy="disc">Disconnect this device</button></div>
       ${recentHTML()}
       <div class="bkrow" style="margin-top:10px"><b style="font-size:12.5px">Drive backups from this device</b><div class="seg"><button class="pbtn${SY.driveBk!==false?' on':''}" data-sy="dbkon">On</button><button class="pbtn${SY.driveBk===false?' on':''}" data-sy="dbkoff">Off</button></div></div>
+      <div class="bknote${bkStale()?' bkwarnl':''}">${SY.driveBk===false?'Drive backups are off on this device.':SY.bkAt?`Last Drive backup ${ago(SY.bkAt)}.`:'No Drive backup from this device yet.'}${bkStale()?(tokenOk()?' Backups have paused. Tap Sync now.':' Backups have paused because Google sign-in has lapsed. Tap “Sign in and sync”.'):''}</div>
       <div class="bknote">Daily and monthly backups go in “${esc(bkFolderName())}” in this Google account's Drive.</div>
       <div class="bknote">Syncs when the app opens, when you come back to it, and a few seconds after each change. If two devices change the same item, the newest edit wins and the other goes to the Bin.</div>`;
   }else if(!signed){
@@ -1978,6 +2030,7 @@ function openSync(){
   });
 }
 function initSync(){
+  if(SY.fileId&&!SY.joinedAt){SY.joinedAt=Date.now();sySave()}
   const r=readRedirect();
   if(r&&r.ok){
     if(r.next==='setup'||r.next==='pick')setTimeout(()=>{openSync();if(r.next==='pick')openPicker()},300);
@@ -1995,11 +2048,11 @@ function initSync(){
 
 /* ================= lists editor ================= */
 let LT='cp',LX='';
-const LTABS=[['cp','Campuses','campus'],['ch','Channels','channel'],['mi','Ministries','ministry'],['cat','Categories','category'],['ev','Events','event'],['pr','Projects','project']];
-const LNOTE={cp:'Hide a campus to remove it from filters and pickers. Its items are kept.',ch:'Hide a channel to turn it off. Pages are the sub-channels, such as one Facebook page per campus.',
+const LTABS=[['cp','Campuses','campus'],['ch','Channels','channel'],['mi','Ministries','ministry'],['cat','Categories','category'],['ev','Events','event'],['pr','Projects','project'],['pc','Preachers','preacher']];
+const LNOTE={pc:'Preachers for the sermon series grid. Each has a home campus but can be picked for any campus. Guest speakers are typed on the week itself.',cp:'Hide a campus to remove it from filters and pickers. Its items are kept.',ch:'Hide a channel to turn it off. Pages are the sub-channels, such as one Facebook page per campus.',
   mi:'Ministries are areas of church life, such as Kids or Youth.',cat:'Categories are ongoing work with no dates of their own, such as Membership.',
   ev:'One event, a date for each campus. Moving a campus date moves that campus’s touchpoints for the event.',pr:'Tap Edit for dates, ready line, colour and ministry.'};
-const listOf=k=>({cp:CP,ch:CH,mi:MI,cat:CAT,ev:EV,pr:PR})[k];
+const listOf=k=>({cp:CP,ch:CH,mi:MI,cat:CAT,ev:EV,pr:PR,pc:PC})[k];
 const lfixed=o=>o.kind||o.id===''||o.id==='all'||o.id==='gen';
 const lkeep=o=>LT==='ch'&&!!SLOTDEF[o.id];  // slot channels can't be removed
 let LMT='';
@@ -2026,7 +2079,10 @@ function lDrag(e,g,p){e.preventDefault();const row=g.closest('.lrow'),box=p.quer
       popTouch={el:null,t:Date.now()};save();renderTop();render();openLists();toast(`Moved “${o.n}”`,true)}
     else openLists()};
   g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)}
+const closedItems=(cp,r)=>items.filter(i=>!i.del&&!i.inbox&&i.cp===cp&&i.type!=='event'&&i.s>=r[0]&&i.s<=r[1]);
+const closedOn=d=>vl(CP).filter(c=>(c.off||[]).some(r=>d>=r[0]&&d<=r[1]));
 function lUses(k,id){
+  if(k==='pc'){const w=items.filter(i=>i.spk&&Object.values(i.spk).includes(id));return {live:w.filter(i=>!i.del).length,bin:w.filter(i=>i.del).length,other:0}}
   const its=items.filter(i=>k==='ev'?i.ev===id&&i.type!=='event':(i[k]||'')===id);
   let other=0;
   if(k==='mi')other=PR.filter(p=>p.id&&p.mi===id).length+EV.filter(e=>e.mi===id).length;
@@ -2045,6 +2101,7 @@ function lMoreHTML(o){
   return h}
 function lRemove(o){const L=listOf(LT);L.splice(L.indexOf(o),1);for(const k in S.hide)S.hide[k]=S.hide[k].filter(x=>!(k===LT&&x===o.id));S.chOff=S.chOff.filter(x=>!(LT==='ch'&&x===o.id))}
 function lMerge(o,to){const k=LT;let n=0;
+  if(k==='pc'){for(const i of items)if(i.spk)for(const c in i.spk)if(i.spk[c]===o.id){i.spk[c]=to;n++}lRemove(o);return n}
   if(k==='ev'){const T=EV.find(e=>e.id===to);
     for(const i of items){if(i.ev!==o.id)continue;n++;
       if(i.type==='event'){if(T.d[i.cp]==null&&o.d[i.cp]!=null){T.d[i.cp]=o.d[i.cp];i.ev=to;i.t=T.s||T.n;i.grp='e-'+to}else i.del=true}
@@ -2061,17 +2118,22 @@ function listRows(){
   const L=listOf(LT).filter(o=>!o.kind&&o.id!=='');
   return L.map(o=>{const h=lhid(o);
     return `<div class="lrow lr2${h?' hid':''}" data-lid="${esc(o.id)}"><button class="lgrip" data-lgrip="1" title="Hold and drag to reorder" aria-label="Drag to reorder">≡</button>
-      <button class="lopen" data-lopen="1"><i style="--c:${o.c||'#1f2329'}"></i><span class="lnm">${esc(o.n)}</span>${o.s&&['cp','ch','ev'].includes(LT)?`<small>${esc(o.s)}</small>`:''}${h?'<em>Hidden</em>':''}${LT==='ch'&&(o.subs||[]).length?`<small>${(o.subs||[]).filter(x=>!x.hid).length} pages</small>`:''}${LT==='ev'?`<small>${Object.keys(o.d||{}).length} dates</small>`:''}<b>›</b></button></div>`}).join('')||'<div class="bknote">Nothing here yet.</div>';
+      <button class="lopen" data-lopen="1"><i style="--c:${o.c||'#1f2329'}"></i><span class="lnm">${esc(o.n)}</span>${o.s&&['cp','ch','ev','pc'].includes(LT)?`<small>${esc(o.s)}</small>`:''}${h?'<em>Hidden</em>':''}${LT==='ch'&&(o.subs||[]).length?`<small>${(o.subs||[]).filter(x=>!x.hid).length} pages</small>`:''}${LT==='ev'?`<small>${Object.keys(o.d||{}).length} dates</small>`:''}<b>›</b></button></div>`}).join('')||'<div class="bknote">Nothing here yet.</div>';
 }
 function lDetailHTML(o){const h=lhid(o),t=LTABS.find(x=>x[0]===LT)[2];
   let x=`<div class="ldet" data-lid="${esc(o.id)}"><h5>Name</h5><input class="ln" data-lf="n" value="${esc(o.n)}" aria-label="Name">`;
-  if(['cp','ch','ev'].includes(LT))x+=`<h5>Short name</h5><input class="ls" data-lf="s" value="${esc(o.s||'')}" placeholder="Short" aria-label="Short name">`;
+  if(['cp','ch','ev','pc'].includes(LT))x+=`<h5>Short name</h5><input class="ls" data-lf="s" value="${esc(o.s||'')}" placeholder="Short" aria-label="Short name">`;
   x+=`<h5>Colour</h5><div class="pbtns sw">${PAL.map(c=>`<button class="swb${c===o.c?' on':''}" data-lpc="${c}" style="--c:${c}"></button>`).join('')}</div>`;
   if(LT==='ch')x+=`<h5>Pages / lists</h5><div class="lsub2" style="margin:0">${(o.subs||[]).map(sb=>`<div class="lrow sm${sb.hid?' hid':''}" data-sid="${esc(sb.id)}"><input class="ln" data-sf="n" value="${esc(sb.n)}"><button class="pbtn${sb.hid?' acc':''}" data-shide="1">${sb.hid?'Show':'Hide'}</button></div>`).join('')}<button class="pbtn" data-sadd="1">+ Add page or list</button></div>`;
   if(LT==='ev')x+=`<h5>Date at each campus</h5><div class="lsub2" style="margin:0">${vl(CP).filter(c=>c.id!=='all').map(c=>`<div class="lrow sm"><span class="lcp" style="--c:${c.c}"><i></i>${esc(c.n)}</span><input type="date" data-evd="${c.id}" value="${o.d&&o.d[c.id]!=null?iso(o.d[c.id]):''}"><button class="pbtn" data-evclr="${c.id}">Not here</button></div>`).join('')}
       <div class="lrow sm"><span class="lcp">Length</span><input type="number" min="1" max="30" data-evlen="1" value="${o.len||1}" style="width:64px"> days</div></div>`;
+  if(LT==='pc')x+=`<h5>Home campus</h5><div class="pbtns">${vl(CP).filter(c=>c.id!=='all').map(c=>`<button class="pbtn${o.cp===c.id?' on':''}" data-lhome="${c.id}" style="--c:${c.c}"><i></i>${esc(c.n)}</button>`).join('')}</div>`;
+  if(LT==='cp'&&o.id!=='all')x+=`<h5>Closed days</h5><div class="lsub2" style="margin:0">${(o.off||[]).map((r,k)=>{const n=closedItems(o.id,r).length;return `<div class="lrow sm"><span class="lcp" style="width:auto;flex:1">${fmt(r[0])} – ${fmt(r[1])}</span>${n?`<button class="pbtn acc" data-coffmv="${k}">Move ${n} item${n>1?'s':''} after</button>`:'<span class="lfix">Nothing planned</span>'}<button class="pbtn" data-coffdel="${k}" aria-label="Remove">✕</button></div>`}).join('')}
+    <div class="lrow sm"><input type="date" id="cofS" aria-label="Closed from"><span>→</span><input type="date" id="cofE" aria-label="Closed until"><button class="pbtn" data-coffadd="1">Add</button></div></div>
+    <div class="bknote" style="margin-top:4px">Days this campus is closed, such as a summer break. They show on Week and Calendar, and anything planned there can be moved to the next open day.</div>`;
   if(LT==='pr')x+=`<h5>Project</h5><button class="pbtn" data-lpr="1">Dates, ready line and ministry…</button>`;
   x+=`<h5>Show or hide</h5>${lfixed(o)?'<span class="lfix">Always on</span>':`<button class="pbtn${h?' acc':''}" data-lhide="1">${h?'Show this '+t:'Hide this '+t}</button><div class="bknote" style="margin-top:4px">Hidden ${t==='campus'?'campuses':t+'s'} leave filters and pickers. Their items are kept.</div>`}`;
+  if(LT==='ev'&&items.some(i=>!i.del&&i.ev===o.id))x+=`<h5>Cancelled?</h5><button class="pbtn red" data-evcancel="1">Cancel this event everywhere</button><div class="bknote" style="margin-top:4px">Moves its ${items.filter(i=>!i.del&&i.ev===o.id).length} items (every campus's event, touchpoints and tasks) to the Bin and hides the event. Undo puts it all back.</div>`;
   if(!lfixed(o)&&!lkeep(o))x+=`<h5>Delete or merge</h5><div class="lmore">${lMoreHTML(o)}</div>`;
   return x+'</div>'}
 function openLists(tab){
@@ -2095,7 +2157,7 @@ function openLists(tab){
     if(el.dataset.lf){const o=objOf(el);const nv=el.value.trim();if(!nv||nv===o[el.dataset.lf])return;snap();o[el.dataset.lf]=nv;if(el.dataset.lf==='n'){const h=p.querySelector('.drill.edit h4');if(h)h.textContent=h.textContent.replace(/[^›]*$/,' '+nv)}
       if(LT==='ev'&&el.dataset.lf==='s')items.forEach(i=>{if(i.ev===o.id&&i.type==='event')i.t=o.s+(i.cp==='onl'?' (stream)':'')});changed()}
     if(el.dataset.sf){const o=objOf(el.closest('.lsub2'));const sb=o.subs.find(x=>x.id===el.closest('[data-sid]').dataset.sid);const nv=el.value.trim();if(!nv||nv===sb.n)return;snap();sb.n=nv;changed()}
-    if(el.dataset.evd){const o=objOf(el);snap();const n=evSetDate(o,el.dataset.evd,el.value?fromIso(el.value):null);changed();if(n)toast(`Moved ${n} item${n>1?'s':''} with the new date`,true);openLists()}
+    if(el.dataset.evd){const o=objOf(el);snap();const n=evSetDate(o,el.dataset.evd,el.value?fromIso(el.value):null);changed();if(n)toast(el.value?`Moved ${n} item${n>1?'s':''} with the new date`:`Not at ${byId(CP,el.dataset.evd).n}: ${n} item${n>1?'s':''} moved to the Bin`,true);openLists()}
     if(el.dataset.evlen){const o=objOf(el);snap();o.len=Math.max(1,Math.min(30,+el.value||1));items.forEach(i=>{if(i.ev===o.id&&i.type==='event')i.e=i.s+o.len-1});changed()}
   });
   p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -2106,7 +2168,7 @@ function openLists(tab){
     if(b.dataset.ladd){snap();let o;
       if(LT==='pr'){o=createProject('New project',T0)}
       else{const L=listOf(LT),id='x'+Date.now().toString(36);o={id,n:'New '+t[2],c:PAL[L.length%PAL.length]};
-        if(LT==='cp'||LT==='ch'||LT==='ev')o.s='New';if(LT==='ev'){o.d={};o.len=1;o.pr='';o.mi='gen';LX=id+':dates'}if(LT==='ch')o.subs=[];
+        if(LT==='cp'||LT==='ch'||LT==='ev'||LT==='pc')o.s='New';if(LT==='pc')o.cp='mac';if(LT==='ev'){o.d={};o.len=1;o.pr='';o.mi='gen';LX=id+':dates'}if(LT==='ch')o.subs=[];
         const at=LT==='cp'?L.findIndex(x=>x.id==='all'):LT==='ch'?L.findIndex(x=>x.id==='task'):LT==='cat'?L.findIndex(x=>x.id===''):-1;at<0?L.push(o):L.splice(at,0,o)}
       LD=o.id;changed();openLists();const r=popEl.querySelector('.drill .ldet .ln');if(r){r.focus();r.select()}return}
     const o=b.closest('.lsub2,.lrow,.ldet')&&objOf(b);if(!o)return;
@@ -2118,10 +2180,15 @@ function openLists(tab){
     if(b.dataset.lmt){LMT=LMT===b.dataset.lmt?'':b.dataset.lmt;openLists();return}
     if(b.dataset.ldel){const u=lUses(LT,o.id);if(u.live+u.bin+u.other)return;snap();if(LT==='ev')items.forEach(i=>{if(i.ev===o.id)i.del=true});lRemove(o);LX='';changed();openLists();toast(`Deleted “${o.n}”`,true);return}
     if(b.dataset.lmerge){const to=byId(listOf(LT),LMT);snap();const n=lMerge(o,LMT);LX='';LMT='';deriveProj();changed();openLists();toast(`Merged into “${to.n}”${n?`: ${n} item${n>1?'s':''} moved`:''}`,true);return}
-    if(b.dataset.lhide){snap();if(LT==='ch'){const k=S.chOff.indexOf(o.id);k<0?S.chOff.push(o.id):S.chOff.splice(k,1)}else o.hid=!o.hid;changed();openLists();return}
+    if(b.dataset.lhome){snap();o.cp=b.dataset.lhome;changed();openLists();return}
+    if(b.dataset.coffadd){const a=p.querySelector('#cofS').value,z=p.querySelector('#cofE').value||a;if(!a)return toast('Pick the first closed day');const r=[fromIso(a),fromIso(z)].sort((x,y)=>x-y);snap();(o.off=o.off||[]).push(r);o.off.sort((x,y)=>x[0]-y[0]);changed();openLists();const n=closedItems(o.id,r).length;toast(`${o.n} closed ${fmt(r[0])} – ${fmt(r[1])}${n?`: ${n} item${n>1?'s are':' is'} planned then`:''}`,true);return}
+    if(b.dataset.coffdel){snap();o.off.splice(+b.dataset.coffdel,1);changed();openLists();return}
+    if(b.dataset.coffmv){const r=o.off[+b.dataset.coffmv],L=closedItems(o.id,r);snap();for(const i of L){const d=r[1]+1-i.s;i.s+=d;i.e+=d;if(sibs(i).length)mark(i,'date');moveFor(i,d)}changed();openLists();toast(`Moved ${L.length} item${L.length>1?'s':''} to ${fmt(r[1]+1)}`,true);return}
+    if(b.dataset.lhide){snap();const was=lhid(o),fk={cp:'cp',ch:'ch',mi:'mi',cat:'cat',ev:'ev'}[LT],hn=fk?items.filter(i=>!i.del&&!i.inbox&&i.e>=T0&&(i[fk]||'')===o.id).length:0;setTimeout(()=>toast(was?`${o.n} shown again`:`${o.n} hidden${hn?`: ${hn} upcoming item${hn>1?'s are':' is'} hidden too (kept, not deleted)`:''}`,true,null,null,hn?7000:3200),0);if(LT==='ch'){const k=S.chOff.indexOf(o.id);k<0?S.chOff.push(o.id):S.chOff.splice(k,1)}else o.hid=!o.hid;changed();openLists();return}
     if(b.dataset.sadd){snap();(o.subs=o.subs||[]).push({id:o.id+'-'+Date.now().toString(36),n:'New page'});changed();openLists();const r=popEl.querySelectorAll('.lsub2 .ln');const l=r[r.length-1];if(l){l.focus();l.select()}return}
     if(b.dataset.shide){const sb=o.subs.find(x=>x.id===b.closest('[data-sid]').dataset.sid);snap();sb.hid=!sb.hid;changed();openLists();return}
-    if(b.dataset.evclr){snap();evSetDate(o,b.dataset.evclr,null);changed();openLists();return}
+    if(b.dataset.evclr){snap();const n=evSetDate(o,b.dataset.evclr,null);changed();openLists();toast(`Not at ${byId(CP,b.dataset.evclr).n}${n?`: ${n} item${n>1?'s':''} moved to the Bin`:''}`,true);return}
+    if(b.dataset.evcancel){cancelEvent(o.id);openLists();return}
   });
 }
 const bkWhen=ts=>{const d=new Date(ts);return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})};
@@ -2137,14 +2204,19 @@ async function bkPanelHTML(){
     <div class="pbtns" style="margin:6px 0"><button class="pbtn" data-act="bknow">Back up now</button><button class="pbtn" data-act="bkfile">Save backup file</button><button class="pbtn" data-act="bkload">Restore from file</button>${tokenOk()?'<button class="pbtn" data-act="bkdrive">Restore from Drive…</button>':''}</div>
     <div class="bklist">${list||'<div class="bknote">No backups yet.</div>'}</div>`;
 }
+let DBKALL=false;
 async function openDriveBackups(){
   if(!tokenOk())return signIn('setup');
-  let fs=[];try{fs=await driveBkList()}catch(e){return toast("Couldn't list Drive backups: "+e.message)}
+  let all=[];try{all=await driveBkList()}catch(e){return toast("Couldn't list Drive backups: "+e.message)}
+  const mine=f=>f.appProperties.src===SY.fileId,others=all.filter(f=>!mine(f)),fs=DBKALL||!SY.fileId?all:all.filter(mine);
+  const lab=f=>`${f.appProperties.label==='REAL'?'<b class="rl">REAL</b>':f.appProperties.label==='Demo'?'<b class="dm">DEMO</b>':''} ${esc(f.appProperties.name||(mine(f)?SY.name||'':'another file'))}${f.appProperties.app==='beta'?' · beta':''}${mine(f)?' · this file':''}`;
   const p=openPop(`<div style="width:min(400px,calc(100vw - 40px))"><div class="lhead"><h4 style="margin:0">Backups in Google Drive</h4><button class="x" data-act="close">Close</button></div>
-    <div class="bknote">One a day for the last month, then one a month. Tap one to see what's in it before loading.</div>
-    <div class="bklist" style="max-height:60vh">${fs.map(f=>`<div class="bki"><div><b>${esc(f.appProperties.day)}</b><small>${esc(f.appProperties.label||'')}${f.appProperties.src===SY.fileId?' · this file':''} · ${Math.max(1,Math.round((+f.size||0)/1024))} KB</small></div><button class="pbtn" data-dbk="${f.id}" data-day="${esc(f.appProperties.day)}">Restore</button></div>`).join('')||'<div class="bknote" style="padding:8px">No Drive backups yet.</div>'}</div></div>`,null);
+    <div class="bknote">${SY.fileId&&!DBKALL?`Backups of “${esc(SY.name||'this file')}”: one a day for the last month, then one a month.`:'Backups of every Cadence file in this Google account.'} Tap one to see what's in it before loading.</div>
+    <div class="bklist" style="max-height:60vh">${fs.map(f=>`<div class="bki"><div><b>${esc(f.appProperties.day)}</b><small>${lab(f)} · ${Math.max(1,Math.round((+f.size||0)/1024))} KB</small></div><button class="pbtn" data-dbk="${f.id}" data-day="${esc(f.appProperties.day)}">Restore</button></div>`).join('')||'<div class="bknote" style="padding:8px">No Drive backups of this file yet.</div>'}</div>
+    ${SY.fileId&&others.length?`<button class="pbtn" data-dball="1" style="margin-top:8px">${DBKALL?'Show only this file':`Show other files' backups (${others.length})`}</button>`:''}</div>`,null);
   centrePop();
-  p.addEventListener('click',async e=>{const b=e.target.closest('[data-dbk]');if(!b)return;
+  p.addEventListener('click',async e=>{if(e.target.closest('[data-dball]')){DBKALL=!DBKALL;openDriveBackups();return}const b=e.target.closest('[data-dbk]');if(!b)return;
+    const f=all.find(x=>x.id===b.dataset.dbk);if(SY.label==='REAL'&&f&&!mine(f))return toast(`That backup is from ${f.appProperties.label==='Demo'?'a Demo file':'another file'}. It can't be loaded into the REAL plan.`,false,null,null,6000);
     try{const txt=await (await gapi_('GET',`${DAPI}/${b.dataset.dbk}?alt=media`)).text();openPreview(txt,'Drive backup from '+b.dataset.day)}catch(err){toast("Couldn't read that backup: "+err.message)}});
 }
 const BACK='';
@@ -2189,12 +2261,20 @@ async function bkRefresh(){const el=document.getElementById('bkpanel');if(el){el
 const view=document.getElementById('view');
 let toastT;
 let toastFn=null;
-function toast(msg,canUndo,label,fn,ms){const t=document.getElementById('toast');t.firstChild.textContent=msg;
+let toastAlt=null;
+function toast(msg,canUndo,label,fn,ms,alt){const t=document.getElementById('toast');t.firstChild.textContent=msg;
+  const t2=t.querySelector('.t2');toastAlt=alt?alt.fn:null;t2.textContent=alt?alt.label:'';t2.style.display=alt?'':'none';
   toastFn=fn||(canUndo?undo:null);t.lastChild.textContent=label||'Undo';t.lastChild.style.display=toastFn?'':'none';
   /* phones: with a pop-up open, sit the toast just under the pop-up's header so it never covers Revert / Done / Back or the bottom buttons */
-  let top='';if(popEl&&matchMedia('(max-width:760px)').matches){const hs=[...popEl.querySelectorAll('.lhead')].filter(h=>h.offsetParent);const h=hs[hs.length-1];if(h)top=Math.round(h.getBoundingClientRect().bottom+6)+'px'}t.style.top=top;
-  t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||3200)}
+  t.classList.add('show');placeToast();clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||3200)}
 document.getElementById('toast').lastChild.onclick=()=>{const f=toastFn;document.getElementById('toast').classList.remove('show');if(f)f()};
+document.querySelector('#toast .t2').onclick=()=>{const f=toastAlt;document.getElementById('toast').classList.remove('show');if(f)f()};
+/* phones: keep the toast clear of an open pop-up: above it, below it, or just under its header */
+function placeToast(){const t=document.getElementById('toast');let top='';
+  if(popEl&&matchMedia('(max-width:760px)').matches&&t.classList.contains('show')){const r=popEl.getBoundingClientRect(),h=t.offsetHeight||56,tm=popTop()+4;
+    if(r.top-tm>=h+6)top=Math.round(r.top-h-6);else if(innerHeight-r.bottom>=h+20)top=Math.round(r.bottom+8);
+    else{const hs=[...popEl.querySelectorAll('.lhead')].filter(x=>x.offsetParent);const hd=hs[hs.length-1];top=Math.round((hd?hd.getBoundingClientRect().bottom:r.top)+6)}}
+  t.style.top=top===''?'':top+'px'}
 /* ---- updates: compare running VERSION with version.json on the server; data in localStorage is untouched ---- */
 async function latestVersion(){const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;return (await r.json()).version}
 async function applyUpdate(v){toast(`Updating to ${v}…`);try{await fetch('./?t='+Date.now(),{cache:'reload'});await fetch('index.html',{cache:'reload'})}catch(e){}
@@ -2268,7 +2348,9 @@ function step(dir){
   else S.anchor+=dir*7*BOARDZ[S.zoom.board];
   morph('slide',dir,render);
 }
-function softDelete(ids){snap();ids.forEach(id=>{const i=get(id);if(i)i.del=true});save();closePop();render();toast(ids.length>1?`${ids.length} items moved to Bin`:'Moved to Bin',true)}
+function cancelEvent(id){const ev=EV.find(e=>e.id===id);if(!ev)return;snap();const gone=items.filter(x=>!x.del&&x.ev===id);gone.forEach(x=>x.del=true);const a=assetGone(gone.map(x=>x.id));ev.hid=true;save();closePop(true);render();if(popEl&&popEl._re)popRedraw();
+  toast(`${ev.n} cancelled: ${gone.length+a} item${gone.length+a===1?'':'s'} moved to the Bin`,true,null,null,8000)}
+function softDelete(ids){snap();ids.forEach(id=>{const i=get(id);if(i)i.del=true});const a=assetGone(ids);save();closePop();render();toast((ids.length>1?`${ids.length} items moved to Bin`:'Moved to Bin')+(a?` with its Prepare asset task`:''),true)}
 function act(b,e){
   const a=b.dataset.act,id=b.dataset.id;
   if(['sync','lists','mpage','help','gloss','hfiles','dbk','bkdrive','rsconf'].includes(a)&&b.closest('.pop')&&popEl&&popEl._re)pushNav();
@@ -2313,6 +2395,7 @@ function act(b,e){
     case 'copyto':openCopyTo(id,document.querySelector(`.view [data-id="${id}"]`)||b);break;
     case 'ready':{snap();const n=edit(get(id),'st',i=>i.st='ready',false);save();closePop();render();if(n)toast(`Marked ready at ${n+1} campuses`,true);break}
     case 'del':softDelete([id]);break;
+    case 'evcancel':closePop();cancelEvent(b.dataset.v);break;
     case 'delall':softDelete([id,...sibs(get(id)).map(x=>x.id)]);break;
     case 'restore':{snap();get(id).del=false;save();const pg=popEl&&popEl.dataset.page;closePop(true);render();if(pg==='bk')openMore('bk');toast('Restored',true);break}
     case 'update':closePop();toast('Checking for update…');checkUpdate(false);break;
@@ -2335,7 +2418,9 @@ function act(b,e){
       const its=items.filter(i=>i.pr===pr&&!i.del);render();rGantt(its.length?Math.min(...its.map(i=>i.s))+14:T0);toast(`Showing ${byId(PR,pr).n} only. Tap “Show all” to clear`);break}
     case 'coll':{const k=b.dataset.k,i=S.coll.indexOf(k);i<0?S.coll.push(k):S.coll.splice(i,1);save();flip(()=>rGantt());break}
     case 'drill':{const d=+b.dataset.day,r=b.closest('.cell').getBoundingClientRect();S.anchor=d;animateCW(1,r.top+r.height/2);break}
-    case 'bmove':{const n=+b.dataset.n;snap();sel.forEach(id=>{const i=get(id);i.s+=n;i.e+=n;if(sibs(i).some(x=>!sel.has(x.id)))mark(i,'date')});save();render();break}
+    case 'bmove':{const n=+b.dataset.n;snap();sel.forEach(id=>{const i=get(id);i.s+=n;i.e+=n;if(sibs(i).some(x=>!sel.has(x.id)))mark(i,'date');
+      if(i.type==='event'&&i.ev){const ev=EV.find(e=>e.id===i.ev);if(ev&&ev.d[i.cp]!=null){ev.d[i.cp]+=n;for(const x of items)if(!x.del&&!sel.has(x.id)&&x.ev===i.ev&&x.cp===i.cp&&x.type!=='event'&&!(x.chg||[]).includes('date')){x.s+=n;x.e+=n;moveFor(x,n)}}}
+      if(!sel.has(i.for))moveFor(i,n)});save();render();toast(`Moved ${sel.size} item${sel.size>1?'s':''} ${n>0?'+':''}${n} day${Math.abs(n)>1?'s':''}`,true);break}
     case 'bcopy':{snap();const ids=[...sel];sel.clear();ids.forEach(id=>{const i=get(id);const c={...i,id:nid()};c.s+=7;c.e+=7;items.push(c);sel.add(c.id)});save();render();toast(`Copied ${ids.length} one week later`,true);break}
     case 'bcamp':{const ids=[...sel];const p=openPop(`<h5>Copy ${ids.length} items to</h5><div class="pbtns">${vl(CP).map(c=>`<button class="pbtn" data-c="${c.id}" style="--c:${c.c}"><i></i>${c.n}</button>`).join('')}</div>`,b,'menu');
       p.onclick=e=>{const x=e.target.closest('[data-c]');if(!x)return;snap();ids.forEach(id=>{const i=get(id);if(sibs(i).some(y=>y.cp===x.dataset.c)||i.cp===x.dataset.c)return;if(!i.grp)i.grp='g'+Date.now().toString(36)+id;const ev=i.ev&&EV.find(v=>v.id===i.ev);const dl=ev&&ev.d[x.dataset.c]&&ev.d[i.cp]?ev.d[x.dataset.c]-ev.d[i.cp]:0;items.push({...i,id:nid(),cp:x.dataset.c,s:i.s+dl,e:i.e+dl,chg:[]})});save();closePop();render();toast(`Copied to ${byId(CP,x.dataset.c).n}`,true)};break}
@@ -2386,11 +2471,11 @@ function openAdd(info,x,y){
   box.style.left=Math.max(6,Math.min(innerWidth-box.offsetWidth-6,x-20))+'px';box.style.top=Math.max(6,Math.min(innerHeight-box.offsetHeight-6,y-18))+'px';
   const inp=box.querySelector('input');inp.focus();
   inp.addEventListener('keydown',e=>{
-    if(e.key==='Escape')closeAdd();
+    if(e.key==='Escape'){e.stopPropagation();closeAdd(false);if(S.add){S.add=false;render()}}
     if(e.key==='Enter'&&inp.value.trim()){createItem(inp.value.trim(),addCtx);inp.value='';}
   });
 }
-function closeAdd(){const b=document.getElementById('addbox');if(b)b.remove();addCtx=null}
+function closeAdd(commit=true){const b=document.getElementById('addbox');if(!b)return;const v=b.querySelector('input').value.trim(),ctx=addCtx;b.remove();addCtx=null;if(commit&&v&&ctx)createItem(v,ctx)}
 let lastCh='fb';
 function createItem(t,info){
   snap();
@@ -2411,7 +2496,10 @@ function createItem(t,info){
 }
 
 /* ================= pointer: tap / drag / long-press / resize ================= */
-let P=null,ghost=null,hl=null;
+let P=null,ghost=null,hl=null,LPMENU=0;
+/* the finger that long-pressed is still down when the menu appears: ignore the tap it makes when lifted */
+window.addEventListener('click',e=>{if(Date.now()-LPMENU<700&&e.target.closest('.pop')){e.stopPropagation();e.preventDefault()}},true);
+window.addEventListener('pointerdown',()=>{if(Date.now()-LPMENU>50)LPMENU=0},true);
 function tileEl(t){return t.closest('.view .tile, .view .card, .inbd .card')}
 document.addEventListener('pointerdown',e=>{
   if(e.target.closest('.pop,.addbox,.bulk,.tools,.top,.rail,.fab,.view button,.inbd button,.inbd input'))return;
@@ -2422,7 +2510,7 @@ document.addEventListener('pointerdown',e=>{
   P={mode:'tile',id:t.dataset.id,el:t,x0:e.clientX,y0:e.clientY,pt:e.pointerType,lifted:e.pointerType==='mouse',drag:false};
   if(e.pointerType!=='mouse'){
     P.t1=setTimeout(()=>{if(!P||P.drag)return;P.lifted=true;t.classList.add('lift');navigator.vibrate&&navigator.vibrate(8);
-      P.t2=setTimeout(()=>{if(P&&!P.drag){const id=P.id;P=null;openMenu(id,t)}},420)},260);
+      P.t2=setTimeout(()=>{if(P&&!P.drag){const id=P.id;P=null;LPMENU=Date.now();openMenu(id,t)}},420)},260);
   }
 });
 document.addEventListener('pointermove',e=>{
@@ -2436,7 +2524,7 @@ document.addEventListener('pointermove',e=>{
 document.addEventListener('touchmove',e=>{if(P&&(P.lifted||P.mode==='rz'))e.preventDefault()},{passive:false});
 document.addEventListener('pointerup',e=>{
   if(!P)return;const p=P;P=null;clearTimeout(p.t1);clearTimeout(p.t2);
-  if(p.mode==='rz'){if(p.days){const it=get(p.id);if(isP(p.id))it.e=it.s+p.days-1;else edit(it,'date',i=>i.e=i.s+p.days-1,false);save()}render();return}
+  if(p.mode==='rz'){const it=get(p.id);if(p.days&&p.days!==it.e-it.s+1){const ids=[it.id,...(isP(p.id)?[]:sibs(it).map(x=>x.id))];if(isP(p.id))it.e=it.s+p.days-1;else edit(it,'date',i=>i.e=i.s+p.days-1,false);save();render();toast(`Now ${p.days} day${p.days>1?'s':''}`,true)}else{hist.pop();render()}return}
   if(p.drag){endDrag(e,p);return}
   p.el.classList.remove('lift');
   tap(p.id,p.el,e.target);
@@ -2486,17 +2574,19 @@ function endDrag(e,p){
   const fld=info.key!=null&&info.field&&info.field!=='cp'?info.field:null;
   // copies of this item at other campuses that still follow the plan
   const fol=single&&!wasInbox&&it.type!=='event'?sibs(it):[];
-  for(const x of fol){let moved=false;if(delta&&!x.chg.includes('date')){x.s+=delta;x.e+=delta;moved=true}
+  for(const x of fol){let moved=false;if(delta&&!x.chg.includes('date')){x.s+=delta;x.e+=delta;moveFor(x,delta);moved=true}
     if(fld&&!x.chg.includes(fld)&&x[fld]!==info.key){x[fld]=info.key;if(fld==='ch')x.type=info.key==='task'?'task':info.key==='event'?'event':'tp';moved=true}x._f=moved}
   const nf=fol.filter(x=>x._f).length;fol.forEach(x=>delete x._f);
   const evN=single&&it.type==='event'&&delta?shiftEvent(it,delta):0;
-  for(const x of group){x.s+=delta;x.e+=delta;if(info.key!=null&&info.field)x[info.field]=info.key;if(info.field==='ch')x.type=x.ch==='task'?'task':x.ch==='event'?'event':'tp';
+  const gids=new Set(group.map(x=>x.id)),gw=group.flatMap(x=>serWeeks(x)).filter(w=>!gids.has(w.id));
+  for(const w of gw){w.s+=delta;w.e+=delta}
+  for(const x of group){x.s+=delta;x.e+=delta;if(!gids.has(x.for))moveFor(x,delta);if(info.key!=null&&info.field)x[info.field]=info.key;if(info.field==='ch')x.type=x.ch==='task'?'task':x.ch==='event'?'event':'tp';
     if(info.set){Object.assign(x,info.set);x.slot=info.slot;x.type=x.type==='task'?'tp':x.type}
     if(x.inbox){x.inbox=false;delete x.at}}
   save();render();
   if(fromDrawer){toast(`Scheduled for ${fmt(it.s)}`,true);return}
   if(evN){toast(`Moved ${byId(CP,it.cp).n} ${it.t} and ${evN} of its touchpoints`,true);return}
-  if(nf){const id=it.id,cp=byId(CP,it.cp).n;toast(`Changed for ${nf+1} campuses`,false,`Only ${cp}`,()=>{undo();const y=get(id);y.s+=delta;y.e+=delta;if(fld){y[fld]=info.key;mark(y,fld)}if(delta)mark(y,'date');if(info.field==='cp')y.cp=info.key;save();render();toast(`Changed for ${cp} only`,true)},7000);return}
+  if(nf){const id=it.id,cp=byId(CP,it.cp).n;toast(`Changed for ${nf+1} campuses`,true,null,null,7000,{label:`Only ${cp}`,fn:()=>{undo();const y=get(id);y.s+=delta;y.e+=delta;if(fld){y[fld]=info.key;mark(y,fld)}if(delta)mark(y,'date');if(info.field==='cp')y.cp=info.key;save();render();toast(`Changed for ${cp} only`,true)}});return}
   toast(delta?`Moved ${delta>0?'+':''}${delta} day${Math.abs(delta)===1?'':'s'}`:'Moved',true);
 }
 
@@ -2515,11 +2605,14 @@ document.addEventListener('click',e=>{
   if(dn_){const d=+dn_.closest('[data-day]').dataset.day;const i=S.off.indexOf(d);i<0?S.off.push(d):S.off.splice(i,1);save();render();toast(i<0?'Marked as a day off':'Day off cleared');return}
   if(!e.target.closest('.addbox'))closeAdd();
 });
+addEventListener('storage',e=>{if(e.key!==LS||!e.newValue)return;try{const d=JSON.parse(e.newValue);if(!d||!d.items)return;closeAdd(false);closePop();adopt(d);renderTop();render();toast('Updated with changes made in another tab or window',false,null,null,5000)}catch(_){}});
+let INQ=''; // a half-typed Inbox idea survives redraws until Enter
 document.addEventListener('input',e=>{
   if(e.target.id==='q'){S.q=e.target.value;render()}
+  if(e.target.id==='inq'||e.target.id==='inbq')INQ=e.target.value;
 });
 document.addEventListener('keydown',e=>{
-  if((e.target.id==='inq'||e.target.id==='inbq')&&e.key==='Enter'&&e.target.value.trim()){createItem(e.target.value.trim(),{inbox:true,day:T0});return}
+  if((e.target.id==='inq'||e.target.id==='inbq')&&e.key==='Enter'&&e.target.value.trim()){INQ='';createItem(e.target.value.trim(),{inbox:true,day:T0});return}
   if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.target.closest('input,textarea')){e.preventDefault();undo()}
   if(e.key==='Escape'){closePop();closeAdd();if(S.add){S.add=false;render()}}
   if(e.target.closest('input,textarea'))return;
