@@ -463,6 +463,15 @@ body:not(.railx) .rail .syl .lbl{display:none}
 .addbox{position:fixed;z-index:120;display:flex;gap:4px;align-items:center;background:var(--bg);border:2px solid var(--acc);border-radius:10px;padding:3px;box-shadow:var(--shadow)}
 .addbox input{border:0;outline:0;background:none;width:200px;height:28px;padding:0 6px;font-size:14px}
 .addbox small{font-size:10px;color:var(--mut);padding-right:6px;white-space:nowrap}
+.addbox{flex-wrap:wrap;max-width:calc(100vw - 12px)}.addbox .ahint{flex-basis:100%;white-space:normal;padding:0 6px 2px;color:var(--acc);font-weight:600}
+.addbox .ax{width:34px;height:34px;border-radius:17px;background:var(--bg2);font-size:15px;font-weight:700;flex:none}
+.inhint{font-size:12px;color:var(--acc);font-weight:600;margin:4px 2px 0}
+.inadd .ax{width:34px;height:34px;border-radius:17px;background:var(--bg2);font-size:15px;font-weight:700;flex:none;display:none}.inadd:focus-within .ax{display:block}
+#tipbar{position:fixed;z-index:95;left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 20px));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow);font-size:13.5px;line-height:1.4;display:flex;gap:10px;align-items:flex-start}
+#tipbar b.tl{color:#ffd166;flex:none}#tipbar .tb{display:flex;flex-direction:column;gap:6px;flex:none}#tipbar button{height:34px;padding:0 12px;border-radius:17px;background:rgba(255,255,255,.18)!important;color:var(--bg)!important;font-weight:600;font-size:13px;white-space:nowrap}
+#tipbar button.ok{background:var(--acc)!important;color:#fff!important}
+.kcard table{width:100%;border-collapse:collapse;font-size:13.5px}.kcard td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.kcard td:first-child{white-space:nowrap;font-weight:600;width:42%}
+kbd{display:inline-block;min-width:20px;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--bg2);font:600 12px/1.4 system-ui;text-align:center}
 .bulk{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:90;display:none;gap:4px;align-items:center;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px;box-shadow:var(--shadow);max-width:calc(100vw - 16px);overflow-x:auto}
 .bulk.show{display:flex}
 .bulk .pbtn{background:rgba(127,127,127,.25);color:inherit;height:34px}
@@ -630,7 +639,7 @@ i.clsd{display:inline-block;font-style:normal;font-size:9.5px;margin:0 0 0 3px;p
 
 <script>
 "use strict";
-const VERSION='v0.25';
+const VERSION='v0.26';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -949,7 +958,7 @@ function load(){
 function setPR(list){PR.splice(0,PR.length,...list.filter(p=>p.id));PR.push({id:'',n:'No project',c:'#9aa3ae'})}
 function save(nostamp){
   if(!nostamp&&stamp())syncSoon();if(typeof popSaved==='function')popSaved();
-  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,ver:VERSION,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView}}))}catch(e){}}
+  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,ver:VERSION,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView,tips:S.tips}}))}catch(e){}}
 function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT,pc:PC},off:S.chOff}));if(hist.length>40)hist.shift()}
 function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);if(o.l){setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);if(o.l.pc)setList(PC,o.l.pc)}if(o.off)S.chOff=o.off;save();renderTop();render();if(popEl&&popEl._re)popRedraw();else closePop();toast('Undone')}
 const isP=id=>typeof id==='string'&&id.startsWith('P:');
@@ -1066,6 +1075,42 @@ function renderTools(){
 }
 
 /* ================= views ================= */
+const TOUCH=()=>matchMedia('(pointer:coarse)').matches;
+const TIPS={
+  week:t=>t?'Tap a tile to edit it. Long-press a tile for Copy, Copy to campuses and Delete. Drag to move it; drag its right edge to make it longer. Tap a day number to mark a day off.':'Click a tile to edit it. Right-click for Copy, Copy to campuses and Delete. Drag to move it; drag its right edge to make it longer. Double-click an empty spot to add. Click a day number to mark a day off.',
+  gantt:t=>(t?'Pinch to zoom in and out. ':'Pinch the trackpad, or Ctrl + scroll, to zoom. ')+'Drag a bar to move it and drag its edge to stretch it. Rows can show channels, campuses, projects or ministries (toolbar). Drop an Inbox item on “+ New project” to start a project.',
+  cal:t=>'Scroll up and down through the months. '+(t?'Pinch':'Ctrl + scroll')+' to zoom. Tap “+N more” to see everything on that day. Drag a tile to another day.',
+  board:t=>'Columns group items by channel. Drag a card to another column to change its channel. The toolbar can group by campus, project or ministry instead.',
+  tasks:t=>'Drag tasks between days to even out the load. Flatten spreads them across the week. Tap a day number to mark a day off; Flatten moves tasks off it.',
+  slots:t=>'Rows are weeks and columns are slots. Tap an empty slot to fill it, drag to move, and use − and + to change the number of slots in a week.',
+  inbox:t=>'Type an idea and press '+(t?'Return':'Enter')+'. The box stays open for the next one; '+(t?'tap ✕ or outside':'press Esc')+' when you’re done. Open the Inbox panel on Week, Gantt or Calendar and drag items onto a day.'};
+const TIPH=new Set(); // tips set aside for now (you started doing something else); they come back next time the app opens
+document.addEventListener('pointerdown',e=>{const b=document.getElementById('tipbar');if(b&&!b.contains(e.target)){TIPH.add(S.view);b.remove()}},true);
+function showTip(){let b=document.getElementById('tipbar');const k=S.view,seen=S.tips||{};
+  if(seen.off||seen[k]||TIPH.has(k)||popEl||!TIPS[k]||S.add||S.selMode||document.getElementById('addbox')||document.getElementById('tools').classList.contains('open')){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='tipbar';document.body.appendChild(b)}
+  b.innerHTML=`<b class="tl">Tip</b><span>${TIPS[k](TOUCH())}</span><span class="tb"><button class="ok" data-tipok="1">Got it</button><button data-tipall="1">All tips</button></span>`;
+  const r=document.querySelector('.rail').getBoundingClientRect(),phone=r.top>innerHeight/2;let top=phone?r.top:innerHeight-6;
+  for(const id of ['fab','fabAdd']){const f=document.getElementById(id);if(f&&f.getClientRects().length){const q=f.getBoundingClientRect();if(q.height)top=Math.min(top,q.top)}} // sit above the round + and tools buttons
+  b.style.bottom=(innerHeight-top+10)+'px';
+  b.onclick=e=>{if(e.target.closest('[data-tipok]')){S.tips={...(S.tips||{}),[k]:1};save(true);b.remove()}if(e.target.closest('[data-tipall]')){S.tips={...(S.tips||{}),[k]:1};save(true);b.remove();openKeys()}}}
+function pushNavIf(b){if(b&&b.closest&&b.closest('.pop')&&popEl&&popEl._re)pushNav()}
+function openKeys(){
+  const rows=[['Add lots quickly','Turn on <b>+ Add</b>, tap a day or row, type, press Enter. The box stays open: keep typing and pressing Enter. Esc or ✕ stops.'],
+   ['Park an idea','Inbox box: type and press Enter. It stays open for the next one.'],
+   ['Edit','Tap a tile.'],['More actions','Long-press a tile (right-click on a laptop): Copy, Copy to campuses, Edit, Delete.'],
+   ['Move','Drag a tile. Campus copies move too; the message offers “Only &lt;campus&gt;”.'],['Make longer or shorter','Drag the right edge of a tile or bar.'],
+   ['Schedule an Inbox item','Open the Inbox panel and drag the item onto a day or row. On the Gantt, drop it on “+ New project” to make a project.'],
+   ['Zoom','Pinch (touch or trackpad), Ctrl + scroll, the zoom slider, or + and −.'],['Day off','Tap a day number on Week or Tasks.'],
+   ['Show only one thing','Layers: long-press a button for “only this”. Clear all, then pick.'],['Reorder a list','More › Lists: drag the ≡ grip.'],
+   ['Undo','Undo in the message, ↶ Revert in a pop-up, or Ctrl/⌘ + Z.'],['Deleted something','More › Bin.'],['Sync now','Tap the Sync button. An amber dot means Drive backups have paused.']];
+  const keys=[['N or A','Add mode on or off'],['T','Today'],['← →','Back or forward'],['+ −','Zoom'],['Delete','Delete selected items'],['Ctrl/⌘ + Z','Undo'],['Esc','Close or stop adding'],['?','This card']];
+  const p=openPop(`<div class="kcard" style="width:min(520px,calc(100vw - 40px))"><div class="lhead"><h4>Tips and shortcuts</h4><button class="x" data-act="close">Close</button></div>
+    <table>${rows.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
+    <h5 style="margin:14px 0 4px">Keyboard (laptop)</h5><table>${keys.map(([a,b])=>`<tr><td>${a.split(' ').map(x=>/^(or|\+)$/.test(x)?x:`<kbd>${x}</kbd>`).join(' ')}</td><td>${b}</td></tr>`).join('')}</table>
+    <div class="pbtns" style="margin-top:10px"><a class="pbtn acc" href="guide/howto.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Full guide with pictures ›</a><button class="pbtn" data-tipsreset="1">Show the view tips again</button></div></div>`,null);
+  centrePop();p._re=()=>openKeys();
+  p.querySelector('[data-tipsreset]').onclick=()=>{S.tips={};save(true);closePop();render();toast('Tips will show again on each view')}}
 function render(){
   document.documentElement.classList.toggle('dark',S.dark);
   document.querySelector('meta[name=theme-color]').content=S.dark?'#15181c':'#ffffff';
@@ -1074,7 +1119,7 @@ function render(){
   renderRail();renderTools();
   const t=document.getElementById('ttl'); if(t)t.textContent=titleText(); else renderTop();
   ({week:rWeek,gantt:rGantt,cal:rCal,board:rBoard,tasks:rTasks,slots:rSlots,inbox:rInbox})[S.view]();
-  renderBulk();renderInbd();
+  renderBulk();renderInbd();setTimeout(showTip,0);placeToast();
 }
 
 // ---- week board (default) ----
@@ -1321,7 +1366,8 @@ const inCard=i=>`<div class="card" data-id="${i.id}" style="--c:${colorOf(i)}"><
 const inboxItems=()=>{const q=S.q.toLowerCase();return items.filter(i=>i.inbox&&!i.del&&(!q||i.t.toLowerCase().includes(q))).sort((a,b)=>(b.at||0)-(a.at||0))};
 function rInbox(){
   const L=inboxItems();
-  view.innerHTML=`<div class="inbox"><div class="inadd">${IC.inbox}<input id="inq" placeholder="Park an idea, task or touchpoint, then press Enter" enterkeyhint="done" autocomplete="off" value="${esc(INQ)}"></div>
+  view.innerHTML=`<div class="inbox"><div class="inadd">${IC.inbox}<input id="inq" placeholder="Park an idea, task or touchpoint, then press Enter" enterkeyhint="next" autocomplete="off" value="${esc(INQ)}"><button class="ax" data-inqdone="1" aria-label="Done">✕</button></div>
+    <div class="inhint">${TOUCH()?'Return parks it and keeps the box open for the next one. Tap ✕ or outside when you’re done.':'Enter parks it and keeps the box open for the next one. Esc or click outside when you’re done.'}</div>
     <div class="snote">Items here have no date. Tap one to edit it. To schedule, use the Inbox panel on the Week, Gantt or Calendar view and drag the item onto a day or row.</div>
     <div class="inlist">${L.map(inCard).join('')||'<div class="empty">Inbox is empty.</div>'}</div></div>`;
 }
@@ -1331,7 +1377,7 @@ function renderInbd(){
   if(!d){d=document.createElement('div');d.id='inbd';d.className='inbd';document.body.appendChild(d)}
   const L=inboxItems();
   d.innerHTML=`<div class="ih"><b>Inbox · ${L.length}</b><span>Drag onto a day or row</span><button class="x" data-act="inbd" aria-label="Close">✕</button></div>
-    <input id="inbq" placeholder="Park an idea… Enter" enterkeyhint="done" autocomplete="off" value="${esc(INQ)}">
+    <input id="inbq" placeholder="Park an idea… Enter" enterkeyhint="next" autocomplete="off" value="${esc(INQ)}"><div class="inhint" style="font-size:11px">${TOUCH()?'Return adds and keeps going':'Enter adds and keeps going · Esc stops'}. Drag items onto a day or row.</div>
     <div class="il">${L.map(inCard).join('')||'<div class="none">Nothing parked.</div>'}</div>`;
 }
 
@@ -1345,6 +1391,7 @@ function restoreState(c){const o=JSON.parse(c);restoring=true;
   try{items=o.i;setPR(o.p);setList(EV,o.e);setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);if(o.l.pc)setList(PC,o.l.pc);S.chOff=o.off;Object.assign(S,o.pf);save();renderTop();render()}finally{restoring=false}}
 function closePop(keep){if(!keep){NAV=[];RB=null;popSavedF=false;popBase=popPrev=popUndo=null}if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
 function openPop(html,anchor,cls=''){
+  {const tb=document.getElementById('tipbar');if(tb)tb.remove()}
   const had=!!popEl;closePop(true);if(!had){NAV=[];popSavedF=false;popBase=popPrev=capState();popUndo=null}
   popEl=document.createElement('div');popEl.className='pop '+cls;popEl.innerHTML=html;document.body.appendChild(popEl);scrim.classList.add('show');navDecorate();if(popSavedF)setDone();
   const r=anchor?anchor.getBoundingClientRect?anchor.getBoundingClientRect():anchor:{left:innerWidth/2,right:innerWidth/2,top:80,bottom:80};
@@ -1614,9 +1661,10 @@ let LPAT=0;
 function openHelp(gl){
   const p=openPop(`<div class="help"><div class="lhead">${BACK}<h4>Getting started</h4><button class="x" data-act="close">Close</button></div>
     <p>Cadence is your planning board for comms across every campus. It plans only. It doesn't post anything.</p>
+    <div class="pbtns" style="margin:4px 0 8px"><a class="pbtn acc" href="guide/howto.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">How to use Cadence (with pictures) ›</a><button class="pbtn" data-act="keys">Tips and shortcuts</button></div>
     <ol>
     <li><b>Connect Google Drive</b> (once per device): More → Sync → Connect. Your plan is then saved to Drive and the same on your iPad, phone and laptop.</li>
-    <li><b>Add things fast.</b> Tap <b>+ Add</b>, tap a day or a row, type a name, press Enter. Keep typing to add more. Tap Add again to stop.</li>
+    <li><b>Add things fast.</b> Tap <b>+ Add</b>, tap a day or a row, type a name, press Enter (Return on iPad and iPhone). The box stays open, so keep typing and pressing Enter to add more. Press Esc or tap ✕ to stop.</li>
     <li><b>Park ideas</b> in the <b>Inbox</b> when they have no date yet. Later, open the Inbox panel and drag an idea onto a day.</li>
     <li><b>Plan once for all campuses.</b> On an item, tap <b>Copy to campuses</b>. The copies stay linked: change one and they all change. Tap <b>Only &lt;campus&gt;</b> first to change just one.</li>
     <li><b>Move and change.</b> Drag to move. Tap for details. Long-press for more. Pinch to zoom on a touch screen or trackpad.</li>
@@ -2334,9 +2382,10 @@ function openMore(pg){
     <h5>Theme</h5>${seg('dark',[['0','Light'],['1','Dark']],S.dark?'1':'0')}
     <h5>Tile colour</h5>${seg('colorBy',[['ch','By channel'],['cp','By campus']],S.colorBy)}
     <h5>Opens on</h5>${seg('startView',[['last','Last view'],['week','Week'],['gantt','Gantt'],['cal','Calendar'],['tasks','Tasks']],S.startView||'last')}
-    <div class="bknote" style="margin-top:8px">It always opens on today.</div></div>`}
+    <div class="bknote" style="margin-top:8px">It always opens on today.</div>
+    <h5>Tips</h5><div class="pbtns"><button class="pbtn" data-act="keys">Tips and shortcuts</button><button class="pbtn" data-act="tipsreset">Show the view tips again</button></div></div>`}
   if(pg==='help')h=W(380)+H('Help and version')+`<p class="pdesc">How to use Cadence, what the words mean, and which version you have.</p>
-    ${vfootHTML()}<div class="pbtns"><button class="pbtn" data-act="help">? Getting started</button><button class="pbtn" data-act="hfiles">Your files</button><button class="pbtn" data-act="gloss">Glossary</button><a class="pbtn" href="${BETA?'../':''}privacy.html" target="_blank" rel="noopener">Privacy</a></div></div>`;
+    ${vfootHTML()}<div class="pbtns"><button class="pbtn" data-act="help">? Getting started</button><a class="pbtn acc" href="guide/howto.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">How to use Cadence (pictures)</a><button class="pbtn" data-act="keys">Tips and shortcuts</button><button class="pbtn" data-act="hfiles">Your files</button><button class="pbtn" data-act="gloss">Glossary</button><a class="pbtn" href="${BETA?'../':''}privacy.html" target="_blank" rel="noopener">Privacy</a></div></div>`;
   if(pg==='danger')h=W(360)+H('Danger zone')+`<p class="pdesc">These replace everything on this device. Each one saves a backup first and asks you to type RESET.</p>
     <div class="pbtns"><button class="pbtn" data-act="rsconf" data-k="sample">Reload sample data</button><button class="pbtn red" data-act="rsconf" data-k="clear">Clear all data</button></div></div>`;
   const p=openPop(h,null);p.dataset.page=pg;centrePop();p._re=()=>openMore(pg);
@@ -2376,7 +2425,9 @@ function placeToast(){const t=document.getElementById('toast');let top='';
   if(popEl&&matchMedia('(max-width:760px)').matches&&t.classList.contains('show')){const r=popEl.getBoundingClientRect(),h=t.offsetHeight||56,tm=popTop()+4;
     if(r.top-tm>=h+6)top=Math.round(r.top-h-6);else if(innerHeight-r.bottom>=h+20)top=Math.round(r.bottom+8);
     else{const hs=[...popEl.querySelectorAll('.lhead')].filter(x=>x.offsetParent);const hd=hs[hs.length-1];top=Math.round((hd?hd.getBoundingClientRect().bottom:r.top)+6)}}
-  t.style.top=top===''?'':top+'px'}
+  t.style.top=top===''?'':top+'px';
+  if(top===''&&t.classList.contains('show')){ // never cover the box you type into (Inbox, add box)
+    const tr=t.getBoundingClientRect();for(const el of document.querySelectorAll('#inq,#inbq,#addbox')){const r=el.getBoundingClientRect();if(r.height&&tr.top<r.bottom&&tr.bottom>r.top&&tr.left<r.right&&tr.right>r.left){t.style.top=Math.round(r.bottom+8)+'px';break}}}}
 /* ---- updates: compare running VERSION with version.json on the server; data in localStorage is untouched ---- */
 async function latestVersion(){const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;return (await r.json()).version}
 async function applyUpdate(v){toast(`Updating to ${v}…`);try{await fetch('./?t='+Date.now(),{cache:'reload'});await fetch('index.html',{cache:'reload'})}catch(e){}
@@ -2464,6 +2515,8 @@ function act(b,e){
     case 'gloss':openHelp(true);break;
     case 'hfiles':openHelp('files');break;
     case 'help':openHelp();break;
+    case 'keys':pushNavIf(b);openKeys();break;
+    case 'tipsreset':S.tips={};save(true);closePop();render();toast('Tips will show again on each view');break;
     case 'bkon':S.backups=true;save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();bkAuto().then(bkRefresh);toast('Automatic backups on');break;
     case 'bkoff':S.backups=false;save();bkRefresh();toast('Automatic backups off');break;
     case 'bkdrive':openDriveBackups();break;
@@ -2568,7 +2621,8 @@ function openAdd(info,x,y){
   const where=info.newproj?['New project · starts '+fmt(info.day)]:[fmt(info.day)];
   if(info.set)where.push(byId(CH,info.set.ch).s+' · '+byId(CP,info.set.cp).n+' · slot '+(info.slot+1));
   if(info.key!=null){const L={ch:CH,cp:CP,pr:PR,mi:MI,st:ST,cat:CAT}[info.field];where.push(byId(L,info.key).n||'')}
-  box.innerHTML=`<input placeholder="Name, then Enter" enterkeyhint="done"><small>${esc(where.join(' · '))}</small>`;
+  box.innerHTML=`<input placeholder="Name, then Enter" enterkeyhint="next"><button class="ax" data-addstop="1" aria-label="Stop adding">✕</button><small>${esc(where.join(' · '))}</small><small class="ahint">${TOUCH()?'Return adds it and stays open for the next one. ✕ to stop.':'Enter adds it and stays open for the next one. Esc or ✕ to stop.'}</small>`;
+  box.querySelector('[data-addstop]').addEventListener('click',e=>{e.stopPropagation();closeAdd(true);if(S.add){S.add=false;render()}});
   document.body.appendChild(box);
   box.style.left=Math.max(6,Math.min(innerWidth-box.offsetWidth-6,x-20))+'px';box.style.top=Math.max(6,Math.min(innerHeight-box.offsetHeight-6,y-18))+'px';
   const inp=box.querySelector('input');inp.focus();
@@ -2660,6 +2714,7 @@ function moveDrag(e){
   if(e.clientY>vr.bottom-30)sc.scrollTop+=10;else if(e.clientY<vr.top+30)sc.scrollTop-=10;
 }
 function endDrag(e,p){
+  if(p&&p.drag&&!(S.tips||{}).drag){S.tips={...(S.tips||{}),drag:1};setTimeout(()=>{if(!document.getElementById('toast').classList.contains('show'))toast('Tip: drag a tile’s right edge to make it longer or shorter.',false,null,null,5000)},3500)}
   if(ghost){ghost.remove();ghost=null}if(hl){hl.classList.remove('droph');hl=null}
   const under=document.elementFromPoint(e.clientX,e.clientY);const info=under&&dropInfo(e.clientX,e.clientY,under);
   const it=get(p.id);
@@ -2713,13 +2768,16 @@ document.addEventListener('input',e=>{
   if(e.target.id==='q'){S.q=e.target.value;render()}
   if(e.target.id==='inq'||e.target.id==='inbq')INQ=e.target.value;
 });
+document.addEventListener('click',e=>{if(e.target.closest('[data-inqdone]')){const q=document.getElementById('inq');if(q)q.blur()}});
 document.addEventListener('keydown',e=>{
+  if((e.target.id==='inq'||e.target.id==='inbq')&&e.key==='Escape'){e.target.blur();return}
   if((e.target.id==='inq'||e.target.id==='inbq')&&e.key==='Enter'&&e.target.value.trim()){INQ='';createItem(e.target.value.trim(),{inbox:true,day:T0});return}
   if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.target.closest('input,textarea')){e.preventDefault();undo()}
   if(e.key==='Escape'){closePop();closeAdd();if(S.add){S.add=false;render()}}
   if(e.target.closest('input,textarea'))return;
   if(e.key==='n'||e.key==='a'){S.add=!S.add;render()}
   if(e.key==='t'){act({dataset:{act:'today'}})}
+  if(e.key==='?'){openKeys()}
   if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1);
   if(e.key==='='||e.key==='+')zoomBy(1);if(e.key==='-')zoomBy(-1);
   if((e.key==='Delete'||e.key==='Backspace')&&sel.size)softDelete([...sel]);
