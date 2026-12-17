@@ -484,7 +484,7 @@ body:not(.railx) .rail .syl .lbl{display:none}
 
 <script>
 "use strict";
-const VERSION='v0.20';
+const VERSION='v0.20.1';
 
 /* ================= icons ================= */
 const I=(p,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -1318,7 +1318,7 @@ function openHelp(){
     <li><b>Slots</b>: Sunday announcements, emails and the bulletin, week by week, showing the gaps.</li></ul>
     <p><b>Safety</b></p>
     <ul><li>Nothing is ever really deleted. Deleted items go to the Bin in More, and Undo is in every message.</li>
-    <li>Turn on <b>Automatic backups</b> in More. They're kept on this device as well as in Drive.</li>
+    <li><b>Backups are automatic.</b> On this device, a snapshot every 5 minutes while you work, kept back to 6 months. In Google Drive's “Cadence Backups” folder, one a day for a month, then one a month for 6 months. Restore in More.</li>
     <li>Tap <b>↻ Update</b> at the bottom of the menu (in More on a phone) to get the newest version. Your data is kept.</li></ul></div>`,null);
   centrePop();
 }
