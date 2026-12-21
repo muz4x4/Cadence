@@ -15,20 +15,26 @@ Planning app for a multi-campus church's comms director (Kate). One static page,
 ## Main release
 Only when Muz says to release, and always by pull request. Never push root files straight to `main`.
 1. Copy `beta/index.html`, `beta/version.json` and `beta/guide/` over the root copies. Do not copy `beta/manifest.json` or the beta icons.
-2. Open a pull request titled `Release vX.Y to main (from beta)`, listing what Kate will notice. Muz merges it.
+2. Open a pull request titled `Release vX.Y to main (from beta)`, listing what Kate will notice. Muz merges it once the Tests check is green.
+
+An urgent safety fix may go to main on its own, without beta's unfinished features, if Muz agrees. Apply the same fix to beta first, and number it `vX.Y.1`.
 
 ## Checks
-- There are no automated tests yet. At minimum, confirm the page's script parses and the app opens in a browser at phone and laptop widths with no console errors.
+- Tests: `node tests/check.mjs`, then `cd tests && npm install && npx playwright install chromium webkit && npx playwright test`. They use a pretend Google Drive. GitHub runs them on every pull request and every push to `main`.
+- Beta can be pushed straight to `main`, so run the tests before pushing.
+- Every fix or feature that touches saving, backups or sync gets a test. Never weaken or delete a test to make it pass: tell Muz why it fails.
 - Say what you checked and what still needs a real iPhone, or a real Google sign-in.
 
 ## Rules that protect Kate's plan
 - Beta must never open, write to or back up a file marked REAL. Never loosen those `BETA` checks.
+- If the saved plan can't be read, stop (`BROKEN` in the code): no saving, backing up or syncing until a good copy is loaded. Sample data is only for a brand new device.
 - Plans and backups made by older versions must still load. Changes to the data shape need a conversion step.
 - Two devices edit the same plan. Sync merges item by item using each item's change time (`mt`), so never replace that with whole-file overwrites.
 - Google permission stays at `drive.file` only. Ask Muz before adding any other.
 - This repo is public. Sample data, screenshots and the guide must use demo content, never the real plan.
 
 ## Gotchas
+- Never rename this repo. It changes the app's web address, and plans on installed copies do not move with it.
 - The Google client ID and Picker API key in the code are meant to be public. The key is restricted to `muz4x4.github.io` and the Picker API, so it fails elsewhere, including localhost.
 - The Picker key is used only by Switch file. Testing Sync does not test it.
 - All of Muz's apps share the `muz4x4.github.io` browser storage. Keep the `cadence` prefix and never clear storage you did not create.

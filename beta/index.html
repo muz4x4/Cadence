@@ -630,6 +630,12 @@ i.clsd{display:inline-block;font-style:normal;font-size:9.5px;margin:0 0 0 3px;p
 .toast .t2{color:#fff;opacity:.85;font-weight:600}
 .sybtn.bkwarn::after{content:'!';display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#e8a018;color:#fff;font-size:11px;font-weight:800;margin-left:4px}
 .bkwarnl{color:#b36b00;font-weight:600}
+#broken{position:fixed;inset:0;z-index:99999;background:var(--bg);color:var(--ink);overflow:auto;display:flex;padding:24px 18px}
+#broken .brbox{margin:auto;max-width:520px;width:100%;font-size:15px;line-height:1.5}
+#broken h2{font-size:21px;line-height:1.25;margin:0 0 10px}#broken h3{font-size:15px;margin:22px 0 6px}#broken p{margin:0 0 14px}
+#broken .brmsg{background:var(--bg2);border-radius:10px;padding:10px 12px}
+#broken .pbtns{display:flex;flex-wrap:wrap;gap:8px}#broken .pbtn{min-height:44px;height:auto;padding:8px 14px;font-size:15px}
+#broken .brb{display:block;width:100%;text-align:left;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -645,7 +651,7 @@ i.clsd{display:inline-block;font-style:normal;font-size:9.5px;margin:0 0 0 3px;p
 
 <script>
 "use strict";
-const VERSION='v0.27';
+const VERSION='v0.28';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -967,21 +973,42 @@ function adopt(d){ // take a saved data object (any schema) into the app; return
   seedSeen();
   return v<SCHEMA;
 }
+/* If the saved plan can't be read, BROKEN is set: nothing is saved, backed up or synced until a good copy is loaded.
+   Sample data is only for a brand new device. It must never stand in for a plan that exists somewhere. */
+let BROKEN=null;
+function planProblem(d){ // '' if this looks like a whole plan, otherwise what is wrong
+  if(!d||typeof d!=='object'||!Array.isArray(d.items))return 'it has no list of items';
+  const bad=a=>a.some(o=>!o||typeof o!=='object'||o.id==null);
+  if(bad(d.items))return 'some items can\'t be read';
+  if(d.projects!=null&&(!Array.isArray(d.projects)||bad(d.projects)))return 'the projects can\'t be read';
+  for(const k in d.lists||{})if(Array.isArray(d.lists[k])&&bad(d.lists[k]))return 'the lists can\'t be read';
+  return ''}
+function adoptSafe(d){ // like adopt, but if anything goes wrong the current plan is put back as it was
+  const bad=planProblem(d);if(bad)throw new Error('That copy is damaged: '+bad);
+  const was=JSON.stringify(dataBlob());
+  try{return adopt(d)}catch(e){adopt(JSON.parse(was));throw new Error('That copy is damaged')}}
+function planBroken(raw){BROKEN={raw};items=[];resetLists();seen.clear();DM.epoch={id:'',t:0};DM.listsMt=0;DM.ord={};DM.offMt=0;seedSeen()}
 function load(){
-  try{const raw=localStorage.getItem(LS),d=JSON.parse(raw||'null');
+  let raw=null;
+  try{raw=localStorage.getItem(LS);const d=JSON.parse(raw||'null');const bad=d&&planProblem(d);if(bad)throw new Error(bad);
     if(d&&d.items){const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.startView&&S.startView!=='last')S.view=S.startView;if(S.groupBy==='st')S.groupBy='ch';S.zoom=Object.assign({...ZDEF},S.zoom);
       if(pf.bkv!==2)S.backups=true; // v0.20: backups on by default for everyone
       S.hide=Object.assign({cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},S.hide);S.add=false;S.selMode=false;S.anchor=T0;S.inbd=false;
       if(d.dm){DM.epoch=d.dm.epoch;DM.listsMt=d.dm.listsMt||0}
       if(adopt(d)){upgraded=true;bkMake('pre-upgrade',raw).catch(()=>{})}else if(d.ver!==VERSION)bkMake('pre-upgrade',raw).catch(()=>{}); // a backup before every new version
-      return}}catch(e){console.warn(e)}
+      return}}catch(e){console.warn(e);return planBroken(raw)}
+  if(SY.fileId)return planBroken(null); // connected to Drive but this device's copy is gone
   items=sample();deriveProj();newEpoch();seedSeen();
 }
 function setPR(list){PR.splice(0,PR.length,...list.filter(p=>p.id));PR.push({id:'',n:'No project',c:'#9aa3ae'})}
 function save(nostamp){
+  if(BROKEN)return;
   if(!nostamp)commitStep();
   if(!nostamp&&stamp())syncSoon();if(typeof popSaved==='function')popSaved();
-  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,ver:VERSION,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView,tips:S.tips}}))}catch(e){}}
+  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,ver:VERSION,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView,tips:S.tips}}));saveBad=0}catch(e){saveFailed(e)}}
+let saveBad=0;
+function saveFailed(e){console.warn('save failed',e);if(Date.now()-saveBad<20e3)return;saveBad=Date.now();
+  toast(`Not saved on this device: its storage is full or blocked. ${SY.fileId?'Keep Cadence open until it says Synced.':'Save a backup file now so you don\'t lose changes.'}`,false,'Save a file',()=>bkDownload(bkJSON(),`cadence-backup-${localDay()}.json`),15000)}
 /* ---- Undo / Redo: the last 10 steps you made on this device, this session.
    A step remembers each changed item before and after. Undo puts an item back only if it still looks exactly as your step left it,
    so changes that came in from another device are never undone; those items are skipped and counted. ---- */
@@ -1764,6 +1791,7 @@ function openHelp(gl){
     <p><b>Safety</b></p>
     <ul><li>Nothing is deleted straight away. Deleted things go to the <b>Bin</b> (More → Bin) for 90 days, and Undo is in every message. A deleted project, event or campus goes to the Bin together with its items, and comes back together.</li>
     <li><b>Backups are automatic.</b> On this device, a snapshot every 5 minutes while you work, kept back to 6 months. In Google Drive's “Cadence Backups” folder, one a day for a month, then one a month for 6 months. Restore in More → Backups and restore.</li>
+    <li><b>If your plan can't be opened</b> on a device, Cadence stops and says so. It won't save or sync until it has a good copy, from Google Drive or a backup.</li>
     <li>Tap <b>↻ Update</b> at the bottom of the menu (in More on a phone) to get the newest version. Your data is kept.</li></ul>
     <h4 id="hfiles" style="margin:16px 0 4px">Your files</h4>
     <p>Cadence keeps your plan in one file in Google Drive. Every device connected to that file shows the same plan.</p>
@@ -1840,6 +1868,7 @@ const bkJSON=()=>JSON.stringify({app:'Cadence',version:VERSION,schema:SCHEMA,sav
 const hashOf=str=>{let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+'.'+str.length};
 const dataHash=()=>hashOf(JSON.stringify([items,PR,LISTS()]));
 async function bkMake(kind,raw){
+  if(BROKEN&&!raw)throw new Error('No plan to back up');
   const json=raw||bkJSON();const ts=Date.now();
   const body=await gz(json);const bytes=body.gz?body.gz.byteLength:json.length;
   const rec={id:kind+'-'+ts,ts,day:localDay(),kind,src:SY.fileId||'',flabel:SY.label||'',hash:raw?'':dataHash(),count:(raw?JSON.parse(raw).items:items).filter(i=>!i.del).length,bytes,size:json.length,...body};
@@ -1862,7 +1891,7 @@ async function bkPrune(){
 }
 let bkBusy=false;
 async function bkAuto(){ // snapshot at most every 5 minutes, and only if something changed since the last one
-  if(!S.backups||!window.indexedDB||bkBusy)return;bkBusy=true;
+  if(BROKEN||!S.backups||!window.indexedDB||bkBusy)return;bkBusy=true;
   try{const L=await bkList(),last=L.find(x=>['auto','daily','weekly'].includes(x.kind));
     const h=dataHash();
     if(!last||(Date.now()-last.ts>=5*MIN-5e3&&last.hash!==h))await bkMake('auto');else await bkPrune();
@@ -1888,7 +1917,7 @@ async function driveBkList(){
   return ((await (await gapi_('GET',`${DAPI}?q=${q}&fields=files(id,name,appProperties,modifiedTime,size)&pageSize=200&orderBy=name desc`)).json()).files)||[];
 }
 async function driveBackup(force){ // runs with the 5-minute snapshot; writes today's file at most every 30 minutes
-  if(!S.backups||SY.driveBk===false||!SY.fileId||!tokenOk()||!navigator.onLine||dbkBusy)return;
+  if(BROKEN||!S.backups||SY.driveBk===false||!SY.fileId||!tokenOk()||!navigator.onLine||dbkBusy)return;
   const day=localDay(),h=dataHash();
   if(!force&&SY.bkDay===day&&(SY.bkHash===h||Date.now()-(SY.bkAt||0)<30*MIN))return;
   dbkBusy=true;
@@ -1919,9 +1948,9 @@ async function driveBackup(force){ // runs with the 5-minute snapshot; writes to
 function bkDownload(json,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 function bkSaveFile(){bkDownload(JSON.stringify({app:'Cadence',version:VERSION,saved:new Date().toISOString(),schema:SCHEMA,items,projects:PR,lists:LISTS()}),`cadence-backup-${localDay()}.json`);S.lastFile=Date.now();save();toast('Backup file saved. On iPad choose “Save to Files”.')}
 async function bkRestoreData(json,label){
-  const d=JSON.parse(json);if(!d||!Array.isArray(d.items))throw new Error('Not a Cadence backup');
+  const d=JSON.parse(json),bad=planProblem(d);if(bad)throw new Error('This backup is damaged: '+bad);
   try{await bkMake('pre-restore')}catch(e){}
-  snap();adopt(d);newEpoch();save();if(SY.fileId){SY.dirty=true;syncSoon()}closePop();renderTop();render();
+  snap();adoptSafe(d);planFound();newEpoch();save();if(SY.fileId){SY.dirty=true;syncSoon()}closePop();renderTop();render();
   toast(`Restored ${label}${SY.fileId?'. The Drive file will be replaced on the next sync':''}`,true);
 }
 async function bkRestore(id){const r=(await bkList()).find(x=>x.id===id);if(!r)return;if(SY.label==='REAL'&&r.src&&r.src!==SY.fileId)return toast(`That snapshot was taken on ${r.flabel==='Demo'?'a Demo file':'another file'}. It can't be loaded into the REAL plan.`,false,null,null,6000);try{openPreview(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){toast("Couldn't read that backup")}}
@@ -1930,6 +1959,7 @@ function bkRestoreFile(){const inp=document.createElement('input');inp.type='fil
 function openPreview(json,label,onLoad){ // look before loading: summary of a backup, then Load or Cancel
   let d;try{d=JSON.parse(json)}catch(e){d=null}
   if(!d||!Array.isArray(d.items))return toast("That isn't a Cadence backup");
+  {const bad=planProblem(d);if(bad)return toast(`That backup is damaged: ${bad}. Your plan hasn't been changed. Try another backup.`,false,null,null,9000)}
   const live=d.items.filter(i=>!i.del),dated=live.filter(i=>!i.inbox&&i.s!=null);
   const cpL=(d.lists&&d.lists.cp)||CP,chL=(d.lists&&d.lists.ch)||CH;
   const cnt=(arr,k,L)=>{const m={};arr.forEach(i=>m[i[k]]=(m[i[k]]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([id,n])=>`${esc(byId(L,id).s||byId(L,id).n)} ${n}`).join(' · ')};
@@ -1945,7 +1975,7 @@ function openPreview(json,label,onLoad){ // look before loading: summary of a ba
     <div class="bknote">Your current data (${items.filter(i=>!i.del).length} items) is backed up first, so you can switch back.${SY.fileId?` <b style="color:#d03b3b">This device syncs to “${esc(SY.name||'Drive')}”${SY.label?' ('+SY.label+')':''}, so the Drive file will be replaced too.</b>`:''}</div>
     <div class="foot" style="display:flex;gap:6px;margin-top:10px;justify-content:flex-end"><button class="pbtn" data-act="close">Cancel</button><button class="pbtn acc" id="pvgo">Load this backup</button></div></div>`,null);
   centrePop();
-  p.querySelector('#pvgo').onclick=onLoad||(()=>bkRestoreData(json,label).catch(()=>toast("Couldn't load that backup")));
+  p.querySelector('#pvgo').onclick=onLoad||(()=>bkRestoreData(json,label).catch(()=>toast("Couldn't load that backup. Your plan hasn't been changed.",false,null,null,8000)));
 }
 function openReset(kind){
   const clear=kind==='clear';
@@ -2029,7 +2059,7 @@ function useMeta(m){SY.fileId=m.id;SY.name=m.name;if(m.ownedByMe!=null)SY.mine=!
 async function driveList(){const q=encodeURIComponent("appProperties has { key='cadence' and value='1' } and trashed=false");
   const r=await gapi_('GET',`${DAPI}?q=${q}&fields=files(${META})&orderBy=modifiedTime desc&pageSize=20`);return (await r.json()).files||[]}
 let syncP=null,syncT=0;
-function syncSoon(){if(!SY.fileId)return;chgGen++;SY.dirty=true;sySave();updSyncUI();clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),1000)}
+function syncSoon(){if(!SY.fileId||BROKEN)return;chgGen++;SY.dirty=true;sySave();updSyncUI();clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),1000)}
 // one sync at a time; a request made while one is running queues one more run, so a change made mid-sync is never dropped
 let syncAgain=false;
 function syncNow(manual,quiet){
@@ -2042,6 +2072,7 @@ async function doSync(manual,quiet){
   if(!tokenOk()){setSync('signin');if(manual)signIn('resume');else maybeSilent();return}
   if(!navigator.onLine){setSync('offline');return}
   if(manual&&document.activeElement&&document.activeElement.matches('.pop input,.pop textarea'))document.activeElement.blur(); // commit a field being typed in
+  if(BROKEN){if(!manual&&(quiet||Date.now()-brTry<15e3))return;brTry=Date.now();return planFromDrive()}
   if(!quiet||SY.dirty)setSync('syncing');
   try{
     const m=await (await gapi_('GET',`${DAPI}/${SY.fileId}?fields=${encodeURIComponent(quiet&&!SY.dirty?'version':META)}`)).json();
@@ -2084,9 +2115,10 @@ function mergeLists(rem){let changed=false,push=false;const ls=rem.lists||{},rm=
   return {changed,push}}
 function mergeRemote(rem){ // newest edit wins per item; a version that lost a real clash goes to the Bin
   if(!rem||!Array.isArray(rem.items))return {};
+  {const bad=planProblem(rem);if(bad)throw new Error('The Drive file is damaged: '+bad+'. The plan on this device is fine')}
   const rE=rem.epoch||{id:'',t:0},lE=DM.epoch||{id:'',t:0};
   if(rE.id!==lE.id){
-    if(rE.t>=lE.t){bkMake('pre-restore').catch(()=>{});adopt(rem);DM.epoch=rE;return {changed:true}}
+    if(rE.t>=lE.t){bkMake('pre-restore').catch(()=>{});adoptSafe(rem);DM.epoch=rE;return {changed:true}}
     return {push:true};
   }
   let push=false,changed=false,conflicts=0;const L=new Map(items.map(i=>[i.id,i])),out=[];
@@ -2107,6 +2139,49 @@ function mergeRemote(rem){ // newest edit wins per item; a version that lost a r
     if(Array.isArray(rem.projects))setPR(rem.projects);if(Array.isArray(rem.chOff))S.chOff=rem.chOff;DM.listsMt=rem.listsMt;changed=true}
   else if((rem.listsMt||0)<(DM.listsMt||0))push=true;
   return {push,changed,conflicts};
+}
+/* ---- the saved plan couldn't be read: get a good copy back before anything else can happen ---- */
+let brTry=0;
+async function planFromDrive(){
+  setSync('syncing');showBroken('Getting your plan from Google Drive…');
+  try{
+    const m=await (await gapi_('GET',`${DAPI}/${SY.fileId}?fields=${encodeURIComponent(META)}`)).json();
+    const rem=await (await gapi_('GET',`${DAPI}/${SY.fileId}?alt=media`)).json();
+    if(BETA&&rem&&rem.label==='REAL'){SY.fileId='';sySave();setSync('');return showBroken('That file is marked REAL, so beta disconnected from it.')}
+    adoptSafe(rem);if(rem.epoch)DM.epoch=rem.epoch;
+    const lost=SY.dirty;planFound();useMeta(m);if(rem.label!=null)SY.label=rem.label;SY.last=Date.now();SY.dirty=false;addRecent();sySave();
+    save(true);renderTop();render();applyMode();setSync('ok');
+    toast(`Your plan is back, from Google Drive.${lost?' Check your last few changes: any that hadn\'t synced from this device are missing.':''}`,false,null,null,lost?15000:7000);
+  }catch(e){
+    if(e.code===401){setSync('signin');showBroken('Sign in to Google to get your plan back from Drive.')}
+    else if(e.code===0){setSync('offline');showBroken('You\'re offline. Connect to the internet to get your plan back from Drive.')}
+    else{setSync('error',e.message);showBroken(e.code===404?'The Drive file wasn\'t found. It may have been deleted or unshared.':'The Drive copy couldn\'t be loaded. '+(e.message||''),true)}
+  }
+}
+function planFound(){ // a good copy is loaded: keep the unreadable text to one side, then let saving start again
+  if(!BROKEN)return;
+  try{if(BROKEN.raw)localStorage.setItem(LS+'.unreadable',BROKEN.raw)}catch(e){}
+  BROKEN=null;const o=document.getElementById('broken');if(o)o.remove()}
+async function showBroken(msg,driveFailed){
+  let o=document.getElementById('broken');
+  if(!o){o=document.createElement('div');o.id='broken';o.setAttribute('role','alertdialog');o.setAttribute('aria-labelledby','brh');document.body.appendChild(o);
+    for(const t of ['click','pointerdown','keydown'])o.addEventListener(t,e=>e.stopPropagation())}
+  const drive=!!SY.fileId,busy=SY.state==='syncing';
+  let L=[];if(!drive||driveFailed)try{L=(await bkList()).filter(r=>r.count&&(SY.label!=='REAL'||!r.src||r.src===SY.fileId)).slice(0,6)}catch(e){}
+  if(!BROKEN)return;
+  o.innerHTML=`<div class="brbox"><h2 id="brh">Your plan couldn't be opened on this device</h2>
+    <p>${drive?`This device's copy can't be read. Your plan is kept in Google Drive too${SY.name?` (“${esc(SY.name)}”)`:''}, and Cadence won't change it until a good copy is loaded.`:"The saved copy can't be read. Nothing has been deleted or replaced."}</p>
+    ${msg?`<p class="brmsg" role="status">${esc(msg)}</p>`:''}
+    <div class="pbtns">${drive?`<button class="pbtn acc" data-br="drive" ${busy?'disabled':''}>${tokenOk()?'Get it from Google Drive':'Sign in and get it from Drive'}</button>`:''}<button class="pbtn${drive?'':' acc'}" data-br="again">Try again</button>
+    ${!drive||driveFailed?'<button class="pbtn" data-br="file">Load a backup file</button>':''}${drive?'':'<button class="pbtn" data-br="new">Start again with sample data</button>'}</div>
+    ${L.length?`<h3>Backups on this device</h3>${driveFailed?'<p>Loading one of these also replaces the Drive file.</p>':''}${L.map(r=>`<button class="pbtn brb" data-br="snap" data-id="${esc(r.id)}">${bkWhen(r.ts)} · ${r.count} items</button>`).join('')}`:''}</div>`;
+  o.onclick=async e=>{const b=e.target.closest('[data-br]');if(!b)return;const k=b.dataset.br;
+    if(k==='again')location.reload();
+    else if(k==='drive')tokenOk()?syncNow(true):signIn('resume');
+    else if(k==='new'){if(confirm('Start again with sample data? Only do this if you have no backup to load.')){planFound();resetLists();items=sample();deriveProj();newEpoch();seedSeen();save(true);renderTop();render()}}
+    else if(k==='file'){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=async()=>{const f=inp.files[0];if(f)brLoad(await f.text(),'file '+f.name)};inp.click()}
+    else if(k==='snap'){try{const r=(await bkList()).find(x=>x.id===b.dataset.id);brLoad(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){showBroken('That backup couldn\'t be read. Try another one.',driveFailed)}}};
+  async function brLoad(json,label){try{await bkRestoreData(json,label)}catch(e){showBroken((e instanceof SyntaxError?'That isn\'t a Cadence backup.':e.message+'.')+' Try another one.',driveFailed)}}
 }
 function maybeSilent(){ // quietly renew the 1-hour pass, at most every 10 minutes, only when the app is in front
   if(document.hidden||!SY.fileId||Date.now()-SY.silentAt<10*60e3||P||popEl||document.getElementById('addbox'))return;
@@ -2143,7 +2218,7 @@ async function joinFile(id,quick){
     if(BETA&&rem.label==='REAL'){setSync(SY.fileId?'ok':'');return toast('Beta never opens REAL data. Use the main Cadence app for that file.',false,null,null,8000)}
     const go=async()=>{
       try{await bkMake('pre-restore')}catch(e){}
-      snap();adopt(rem);save(true);useMeta(m);SY.label=rem.label||'';SY.last=Date.now();SY.dirty=false;addRecent();sySave();
+      snap();adoptSafe(rem);planFound();save(true);useMeta(m);SY.label=rem.label||'';SY.last=Date.now();SY.dirty=false;addRecent();sySave();
       closePop();renderTop();render();setSync('ok');applyMode();nowOn()};
     SY.state='';if(quick)go();else openPreview(JSON.stringify(rem),`“${m.name}” from Drive`,go);
   }catch(e){setSync(e.code===401?'signin':'error',e.message);toast("Couldn't open that file: "+e.message)}
@@ -2976,7 +3051,7 @@ view.addEventListener('touchmove',e=>{if(!pz||e.touches.length!==2)return;e.prev
 view.addEventListener('touchend',e=>{if(e.touches.length<2&&pz){pz=null;if(S.view==='cal'){clearTimeout(setCW.t);setCW.t=setTimeout(()=>{const fy=view.clientHeight/2;rCal(calFocus(fy),fy);save()},120)}if(S.view==='gantt'){clearTimeout(setGW.t);setGW.t=setTimeout(()=>{flip(()=>rGantt());save()},120)}}});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
-initCalScroll();load();renderTop();render();initSync();applyMode();
+initCalScroll();load();renderTop();render();if(BROKEN)showBroken();initSync();applyMode();
 if(upgraded){save(true);setTimeout(()=>toast('Data updated for v0.16 (a backup was saved first). More → Reset sample data shows the new sample.',false,null,null,9000),700)}
 setTimeout(()=>checkUpdate(true),1500);
 setTimeout(bkAuto,2500);
