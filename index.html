@@ -479,6 +479,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 6px;border:1px solid var(--l
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);z-index:150;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;box-shadow:var(--shadow);transition:transform .2s;font-weight:500;white-space:nowrap}
 .toast.show{transform:translateX(-50%)}
 .toast button{color:var(--acc);font-weight:700;padding:4px 8px}
+.toast{pointer-events:none}.toast.show button,.toast.show b{pointer-events:auto}
 .scrim{position:fixed;inset:0;z-index:95;display:none}
 .scrim.show{display:block}
 .empty{padding:40px;text-align:center;color:var(--mut)}
@@ -578,6 +579,11 @@ html.dark .pop .lhead .rv{background:#7b8591}
   .lrows{max-height:none;overflow:visible}.listpop{display:block}
 }
 .mstat .vfoot{margin:0 0 10px}
+.bulk .bh{font-size:11px;opacity:.8;white-space:nowrap}
+.tb.ur{font-size:22px!important;font-weight:700}.tb.ur:disabled{opacity:.3}
+#undofab{display:none;position:fixed;z-index:85;left:10px;gap:6px}
+@media (max-width:760px){#undofab.show{display:flex;bottom:calc(76px + env(safe-area-inset-bottom))}body.adding #undofab.show{display:flex}}
+#undofab button{width:48px;height:48px;border-radius:24px;background:var(--bg);border:1.5px solid var(--line);box-shadow:var(--shadow);font-size:22px;font-weight:700;color:var(--ink)}#undofab button:disabled{opacity:.35}
 .livenote{background:#fff4d6;color:#5a4200;border:1px solid #e9c46a;border-radius:9px;padding:8px 10px;margin:6px 0;font-size:13px;display:flex;flex-direction:column;gap:6px}.livenote.gone{background:#fde8e8;color:#7a1f1f;border-color:#e8a0a0}html.dark .livenote{background:#3a3220;color:#f3e2b3;border-color:#6b5a2e}html.dark .livenote.gone{background:#3a2222;color:#f3c2c2;border-color:#6b3a3a}
 .bkb2{flex-wrap:wrap}.bkb2>div:first-child{flex:1;min-width:150px}.bkb2 .pbtns{flex:none}.bkconf{flex-basis:100%;background:var(--bg3);border-radius:8px;padding:8px;font-size:13px;display:flex;flex-direction:column;gap:6px}
 .lrow .lgrip{width:40px;height:40px;flex:none;border-radius:8px;background:var(--bg);color:var(--mut);font-size:22px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -624,6 +630,12 @@ i.clsd{display:inline-block;font-style:normal;font-size:9.5px;margin:0 0 0 3px;p
 .toast .t2{color:#fff;opacity:.85;font-weight:600}
 .sybtn.bkwarn::after{content:'!';display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#e8a018;color:#fff;font-size:11px;font-weight:800;margin-left:4px}
 .bkwarnl{color:#b36b00;font-weight:600}
+#broken{position:fixed;inset:0;z-index:99999;background:var(--bg);color:var(--ink);overflow:auto;display:flex;padding:24px 18px}
+#broken .brbox{margin:auto;max-width:520px;width:100%;font-size:15px;line-height:1.5}
+#broken h2{font-size:21px;line-height:1.25;margin:0 0 10px}#broken h3{font-size:15px;margin:22px 0 6px}#broken p{margin:0 0 14px}
+#broken .brmsg{background:var(--bg2);border-radius:10px;padding:10px 12px}
+#broken .pbtns{display:flex;flex-wrap:wrap;gap:8px}#broken .pbtn{min-height:44px;height:auto;padding:8px 14px;font-size:15px}
+#broken .brb{display:block;width:100%;text-align:left;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -639,7 +651,7 @@ i.clsd{display:inline-block;font-style:normal;font-size:9.5px;margin:0 0 0 3px;p
 
 <script>
 "use strict";
-const VERSION='v0.26';
+const VERSION='v0.28';
 // The same file runs at /Cadence/ (Kate's live app) and /Cadence/beta/ (testing). Beta keeps all its storage separate and never opens REAL data.
 const BETA=/\/beta\//.test(location.pathname);
 const PFX=BETA?'cadence.beta.':'cadence.';
@@ -789,6 +801,12 @@ const sibs=it=>it&&it.grp?items.filter(x=>x.grp===it.grp&&!x.del&&x!==it):[];
 function moveFor(x,n){if(!n||!x)return;for(const t of items)if(t.for===x.id&&!t.del&&t.st!=='done'){t.s+=n;t.e+=n}}
 function assetGone(ids){let n=0;for(const t of items)if(t.for&&ids.includes(t.for)&&!t.del&&t.st!=='done'){t.del=true;n++}return n}
 const mark=(it,f)=>{it.chg=[...new Set([...(it.chg||[]),f])]};
+/* move a set of items by n days, the same way everywhere (bulk bar, Move to…, dragging a selection) */
+function shiftSel(ids,n){const S_=new Set(ids);let k=0;if(!n)return 0;
+  for(const id of ids){const i=get(id);if(!i||i.del)continue;k++;i.s+=n;i.e+=n;if(sibs(i).some(x=>!S_.has(x.id)))mark(i,'date');
+    if(i.type==='event'&&i.ev){const ev=EV.find(e=>e.id===i.ev);if(ev&&ev.d[i.cp]!=null){ev.d[i.cp]+=n;for(const x of items)if(!x.del&&!S_.has(x.id)&&x.ev===i.ev&&x.cp===i.cp&&x.type!=='event'&&!(x.chg||[]).includes('date')){x.s+=n;x.e+=n;moveFor(x,n)}}}
+    if(!S_.has(i.for))moveFor(i,n)}
+  return k}
 function evSetDate(ev,cp,day){ // set, move or clear one campus's date for an event
   const old=ev.d[cp];
   if(day==null){delete ev.d[cp];const gone=items.filter(x=>!x.del&&x.ev===ev.id&&x.cp===cp);gone.forEach(x=>x.del=true);assetGone(gone.map(x=>x.id));return gone.length}
@@ -919,9 +937,19 @@ const newEpoch=()=>{DM.epoch={id:rid(),t:Date.now()}};
 const seen=new Map();
 const listKey=()=>JSON.stringify([LISTS(),PR,S.chOff]);
 function itemKey(i){const{mt,...r}=i;return JSON.stringify(r)}
-function seedSeen(){seen.clear();for(const i of items){if(!i.mt)i.mt=1;seen.set(i.id,itemKey(i))}seen.set('#lists',listKey())}
+/* list entries (campuses, channels, projects, preachers…) each carry their own mt, like items, so two devices editing
+   different entries at the same time both keep their changes. The order of each list and the channel on/off set have their own times in DM. */
+const LK=['cp','ch','mi','ev','cat','pc','pr'];
+const LOF=k=>k==='pr'?PR:LISTS()[k];
+const ekey=o=>{const{mt,...r}=o;return JSON.stringify(r)};
+const ordKey=k=>LOF(k).map(o=>o.id).join('|');
+function seedSeen(){seen.clear();for(const i of items){if(!i.mt)i.mt=1;seen.set(i.id,itemKey(i))}
+  for(const k of LK){for(const o of LOF(k)){if(!o.mt)o.mt=1;seen.set('L|'+k+'|'+o.id,ekey(o))}seen.set('O|'+k,ordKey(k))}seen.set('OFF',JSON.stringify(S.chOff));
+  DM.ord=DM.ord||{};DM.offMt=DM.offMt||0;seen.set('#lists',listKey())}
 function stamp(){const now=Date.now();let ch=false;
   for(const i of items){const j=itemKey(i);if(seen.get(i.id)!==j){i.mt=now;seen.set(i.id,j);ch=true}}
+  DM.ord=DM.ord||{};for(const k of LK){for(const o of LOF(k)){const j=ekey(o),sk='L|'+k+'|'+o.id;if(seen.get(sk)!==j){o.mt=now;seen.set(sk,j)}}const ok=ordKey(k);if(seen.get('O|'+k)!==ok){DM.ord[k]=now;seen.set('O|'+k,ok)}}
+  {const oj=JSON.stringify(S.chOff);if(seen.get('OFF')!==oj){DM.offMt=now;seen.set('OFF',oj)}}
   const lj=listKey();if(lj!==seen.get('#lists')){DM.listsMt=now;seen.set('#lists',lj);ch=true}
   return ch}
 const ZDEF={week:3,gw:36,cw:5,board:3,tasks:0,slots:2};
@@ -941,26 +969,109 @@ function adopt(d){ // take a saved data object (any schema) into the app; return
     for(const ln of w.notes.split('\n')){const m=ln.match(/^\s*(.+?):\s*(.+?)\s*$/);if(!m)continue;const c=CP.find(x=>x.n===m[1]);if(!c)continue;const p=PC.find(x=>x.n===m[2]);sp[c.id]=p?p.id:'~'+m[2]}
     if(Object.keys(sp).length)w.spk=sp}
   deriveProj();uid=1+Math.max(0,...items.map(i=>+String(i.id).slice(1)||0));try{binSweep()}catch(e){}
-  DM.epoch=d.epoch||DM.epoch||{id:rid(),t:0};DM.listsMt=d.listsMt||0;if(Array.isArray(d.chOff))S.chOff=d.chOff;
+  DM.epoch=d.epoch||DM.epoch||{id:rid(),t:0};DM.listsMt=d.listsMt||0;if(d.lmeta){DM.ord=d.lmeta.ord||{};DM.offMt=d.lmeta.off||0}else if(d.dm&&d.dm.ord){DM.ord=d.dm.ord;DM.offMt=d.dm.offMt||0}if(Array.isArray(d.chOff))S.chOff=d.chOff;
   seedSeen();
   return v<SCHEMA;
 }
+/* If the saved plan can't be read, BROKEN is set: nothing is saved, backed up or synced until a good copy is loaded.
+   Sample data is only for a brand new device. It must never stand in for a plan that exists somewhere. */
+let BROKEN=null;
+function planProblem(d){ // '' if this looks like a whole plan, otherwise what is wrong
+  if(!d||typeof d!=='object'||!Array.isArray(d.items))return 'it has no list of items';
+  const bad=a=>a.some(o=>!o||typeof o!=='object'||o.id==null);
+  if(bad(d.items))return 'some items can\'t be read';
+  if(d.projects!=null&&(!Array.isArray(d.projects)||bad(d.projects)))return 'the projects can\'t be read';
+  for(const k in d.lists||{})if(Array.isArray(d.lists[k])&&bad(d.lists[k]))return 'the lists can\'t be read';
+  return ''}
+function adoptSafe(d){ // like adopt, but if anything goes wrong the current plan is put back as it was
+  const bad=planProblem(d);if(bad)throw new Error('That copy is damaged: '+bad);
+  const was=JSON.stringify(dataBlob());
+  try{return adopt(d)}catch(e){adopt(JSON.parse(was));throw new Error('That copy is damaged')}}
+function planBroken(raw){BROKEN={raw};items=[];resetLists();seen.clear();DM.epoch={id:'',t:0};DM.listsMt=0;DM.ord={};DM.offMt=0;seedSeen()}
 function load(){
-  try{const raw=localStorage.getItem(LS),d=JSON.parse(raw||'null');
+  let raw=null;
+  try{raw=localStorage.getItem(LS);const d=JSON.parse(raw||'null');const bad=d&&planProblem(d);if(bad)throw new Error(bad);
     if(d&&d.items){const pf=d.prefs||{};delete pf.zoom;if(pf.zoom2){pf.zoom=pf.zoom2;delete pf.zoom2}Object.assign(S,pf);if(S.startView&&S.startView!=='last')S.view=S.startView;if(S.groupBy==='st')S.groupBy='ch';S.zoom=Object.assign({...ZDEF},S.zoom);
       if(pf.bkv!==2)S.backups=true; // v0.20: backups on by default for everyone
       S.hide=Object.assign({cp:[],ch:[],mi:[],pr:[],ev:[],st:[],cat:[]},S.hide);S.add=false;S.selMode=false;S.anchor=T0;S.inbd=false;
       if(d.dm){DM.epoch=d.dm.epoch;DM.listsMt=d.dm.listsMt||0}
       if(adopt(d)){upgraded=true;bkMake('pre-upgrade',raw).catch(()=>{})}else if(d.ver!==VERSION)bkMake('pre-upgrade',raw).catch(()=>{}); // a backup before every new version
-      return}}catch(e){console.warn(e)}
+      return}}catch(e){console.warn(e);return planBroken(raw)}
+  if(SY.fileId)return planBroken(null); // connected to Drive but this device's copy is gone
   items=sample();deriveProj();newEpoch();seedSeen();
 }
 function setPR(list){PR.splice(0,PR.length,...list.filter(p=>p.id));PR.push({id:'',n:'No project',c:'#9aa3ae'})}
 function save(nostamp){
+  if(BROKEN)return;
+  if(!nostamp)commitStep();
   if(!nostamp&&stamp())syncSoon();if(typeof popSaved==='function')popSaved();
-  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,ver:VERSION,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView,tips:S.tips}}))}catch(e){}}
-function snap(){hist.push(JSON.stringify({i:items,p:PR,e:EV,l:{cp:CP,ch:CH,mi:MI,cat:CAT,pc:PC},off:S.chOff}));if(hist.length>40)hist.shift()}
-function undo(){if(!hist.length)return toast('Nothing to undo');const o=JSON.parse(hist.pop());items=o.i;setPR(o.p);if(o.e)setList(EV,o.e);if(o.l){setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);if(o.l.pc)setList(PC,o.l.pc)}if(o.off)S.chOff=o.off;save();renderTop();render();if(popEl&&popEl._re)popRedraw();else closePop();toast('Undone')}
+  try{localStorage.setItem(LS,JSON.stringify({schema:SCHEMA,ver:VERSION,dm:DM,items,projects:PR,lists:LISTS(),prefs:{chOff:S.chOff,slot:S.slot,zoom2:S.zoom,colorBy:S.colorBy,rowsBy:S.rowsBy,groupBy:S.groupBy,fold:S.fold,hide:S.hide,dark:S.dark,railx:S.railx,view:S.view,off:S.off,coll:S.coll,backups:S.backups,bkv:2,lastFile:S.lastFile,lpick:S.lpick,startView:S.startView,tips:S.tips}}));saveBad=0}catch(e){saveFailed(e)}}
+let saveBad=0;
+function saveFailed(e){console.warn('save failed',e);if(Date.now()-saveBad<20e3)return;saveBad=Date.now();
+  toast(`Not saved on this device: its storage is full or blocked. ${SY.fileId?'Keep Cadence open until it says Synced.':'Save a backup file now so you don\'t lose changes.'}`,false,'Save a file',()=>bkDownload(bkJSON(),`cadence-backup-${localDay()}.json`),15000)}
+/* ---- Undo / Redo: the last 10 steps you made on this device, this session.
+   A step remembers each changed item before and after. Undo puts an item back only if it still looks exactly as your step left it,
+   so changes that came in from another device are never undone; those items are skipped and counted. ---- */
+let UNDO=[],REDO=[],PEND=null;const UNDO_MAX=10;
+function listsSnap(){const r={};for(const k of LK)r[k]=LOF(k).map(o=>[o.id,ekey(o)]);r.off=JSON.stringify(S.chOff);return r}
+function snap(){if(!PEND)PEND={items:new Map(items.map(i=>[i.id,itemKey(i)])),lists:listsSnap()}}
+function unsnap(){PEND=null}
+function clearHistory(){UNDO=[];REDO=[];PEND=null;renderUndo()}
+function stepLabel(ch,lch){
+  const n={add:0,del:0,res:0,mov:0,chg:0};let one=null;
+  for(const [id,b,a] of ch){const B=b&&JSON.parse(b),A=JSON.parse(a);one=A;
+    if(!B)n.add++;else if(!B.del&&A.del)n.del++;else if(B.del&&!A.del)n.res++;
+    else{const x={...B},y={...A};delete x.s;delete x.e;delete x.chg;delete y.s;delete y.e;delete y.chg;if(JSON.stringify(x)===JSON.stringify(y)&&(B.s!==A.s||B.e!==A.e))n.mov++;else n.chg++}}
+  const k=['del','add','res','mov','chg'].find(k=>n[k]),w={del:'Deleted',add:'Added',res:'Restored',mov:'Moved',chg:'Changed'};
+  if(!k)return 'Edited lists';
+  const c=n[k];return `${w[k]} ${c===1&&ch.length===1&&one&&one.t?'“'+one.t+'”':c+' item'+(c>1?'s':'')}`+(ch.length>c?` (+${ch.length-c} more)`:'')+(lch?' and lists':'')}
+function commitStep(){if(!PEND)return;const B=PEND;PEND=null;const ch=[];
+  for(const i of items){const b=B.items.get(i.id)||null,a=itemKey(i);if(b!==a)ch.push([i.id,b,a])}
+  const LA=listsSnap(),ld=[];
+  for(const k of LK){const bm=new Map(B.lists[k]),am=new Map(LA[k]);for(const id of new Set([...bm.keys(),...am.keys()])){const b=bm.get(id)||null,a=am.get(id)||null;if(b!==a)ld.push([k,id,b,a])}
+    const bo=B.lists[k].map(x=>x[0]).join('|'),ao=LA[k].map(x=>x[0]).join('|');if(bo!==ao)ld.push([k,'#order',bo,ao])}
+  if(B.lists.off!==LA.off)ld.push(['off','',B.lists.off,LA.off]);
+  const lch=ld.length?ld:null;
+  if(!ch.length&&!lch)return;
+  UNDO.push({label:stepLabel(ch,lch),items:ch,lists:lch,at:Date.now()});if(UNDO.length>UNDO_MAX)UNDO.shift();REDO=[];renderUndo()}
+function applyStep(st,back){let n=0,skip=0,skipL=false;
+  for(const [id,b,a] of st.items){const from=back?a:b,to=back?b:a;const i=items.find(x=>x.id===id);
+    if(from===null){ // redo of an item the step created: it's a tombstone now
+      if(i&&i._undone){for(const k of Object.keys(i))delete i[k];Object.assign(i,JSON.parse(to));n++}else skip++;continue}
+    if(!i||itemKey(i)!==from){skip++;continue}
+    if(to===null){i.del=true;i.gone=true;i._undone=1;n++;continue} // undo of an item the step created
+    for(const k of Object.keys(i))if(k!=='mt')delete i[k];Object.assign(i,JSON.parse(to));n++}
+  for(const [k,id,b,a] of st.lists||[]){const from=back?a:b,to=back?b:a;
+    if(k==='off'){if(JSON.stringify(S.chOff)===from)S.chOff=JSON.parse(to);else skipL=true;continue}
+    const L=LOF(k);
+    if(id==='#order'){if(ordKey(k)!==from){skipL=true;continue}const want=to.split('|'),arr=want.map(x=>L.find(o=>o.id===x)).filter(Boolean);for(const o of L)if(!arr.includes(o))arr.push(o);if(k==='pr')setPR(arr);else setList(L,arr);continue}
+    const o=L.find(x=>x.id===id);
+    if(from===null){if(o&&o._undone){for(const x of Object.keys(o))delete o[x];Object.assign(o,JSON.parse(to))}else if(!o){const n=JSON.parse(to);if(k==='pr')PR.splice(PR.length-1,0,n);else L.push(n)}else skipL=true;continue}
+    if(!o||ekey(o)!==from){skipL=true;continue}
+    if(to===null){o.gone=true;o.hid=true;o._undone=1;continue}
+    for(const x of Object.keys(o))if(x!=='mt')delete o[x];Object.assign(o,JSON.parse(to))}
+  return {n,skip,skipL}}
+function undoRedo(back){const A=back?UNDO:REDO,Bk=back?REDO:UNDO;if(!A.length)return toast(back?'Nothing to undo':'Nothing to redo');
+  PEND=null;const st=A.pop();const r=applyStep(st,back);Bk.push(st);
+  sel.forEach(id=>{const i=get(id);if(!i||i.del)sel.delete(id)});deriveProj();save();renderTop();render();if(popEl&&popEl._re)popRedraw();renderUndo();
+  const sk=r.skip+(r.skipL?1:0);toast(`${back?'Undone':'Redone'}: ${st.label}${sk?`. ${r.skip?r.skip+' item'+(r.skip>1?'s':''):''}${r.skip&&r.skipL?' and ':''}${r.skipL?'the lists':''} left as they are: changed since, here or on another device`:''}`,false,null,null,sk?7000:3200)}
+function undo(){undoRedo(true)}
+function redo(){undoRedo(false)}
+function renderUndo(){const u=UNDO[UNDO.length-1],r=REDO[REDO.length-1];
+  document.querySelectorAll('[data-act=undo]').forEach(b=>{b.disabled=!u;b.title=u?'Undo: '+u.label:'Nothing to undo';const l=b.querySelector('.sub');if(l)l.textContent=u?'Undo':'—'});
+  document.querySelectorAll('[data-act=redo]').forEach(b=>{b.disabled=!r;b.title=r?'Redo: '+r.label:'Nothing to redo'});
+  let f=document.getElementById('undofab');if(!f){f=document.createElement('div');f.id='undofab';f.innerHTML='<button data-act="undo" aria-label="Undo">↶</button><button data-act="redo" aria-label="Redo">↷</button>';document.body.appendChild(f);renderUndo();return}
+  f.classList.toggle('show',!!(u||r))}
+function openUndoList(){
+  const L=UNDO.slice().reverse();
+  const p=openPop(`<div style="width:min(380px,calc(100vw - 40px))"><div class="lhead"><h4>Your last steps</h4><button class="x" data-act="close">Close</button></div>
+    <div class="bknote">Your own changes on this device since the app opened, newest first. Tap one to undo it and everything after it.</div>
+    <div class="bklist">${L.map((st,k)=>`<div class="bki"><div><b>${esc(st.label)}</b><small>${ago(st.at)}</small></div><button class="pbtn" data-ux="${k+1}">Undo${k?` ${k+1} steps`:''}</button></div>`).join('')||'<div class="bknote" style="padding:8px">Nothing to undo yet.</div>'}</div></div>`,null);
+  centrePop();p.addEventListener('click',e=>{const b=e.target.closest('[data-ux]');if(!b)return;const k=+b.dataset.ux;closePop();for(let j=0;j<k;j++)undoRedo(true)})}
+let undoLP=null,undoLPd=0;
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-act=undo]');if(!b)return;clearTimeout(undoLP);undoLP=setTimeout(()=>{undoLPd=Date.now();openUndoList()},550)},true);
+document.addEventListener('pointerup',()=>clearTimeout(undoLP),true);
+document.addEventListener('click',e=>{if(Date.now()-undoLPd<700&&e.target.closest('[data-act=undo]')){e.stopImmediatePropagation();e.preventDefault()}},true);
 const isP=id=>typeof id==='string'&&id.startsWith('P:');
 const get=id=>isP(id)?PR.find(p=>'P:'+p.id===id):items.find(i=>i.id===id);
 
@@ -1053,7 +1164,8 @@ function renderTools(){
   const rows={ch:'Channel',cp:'Campus',pr:'Project',mi:'Ministry',st:'Status',cat:'Category'};
   const inb=v==='inbox';
   document.getElementById('tools').innerHTML=(inb?'':
-   `<button class="tb" data-act="today">${IC.today}Today</button>
+   `<div class="navpair"><button class="tb nv ur" data-act="undo" title="Undo">↶</button><button class="tb nv ur" data-act="redo" title="Redo">↷</button></div>
+    <button class="tb" data-act="today">${IC.today}Today</button>
     <div class="navpair"><button class="tb nv" data-act="prev" title="Back">‹</button><button class="tb nv" data-act="next" title="Forward">›</button></div>
     <div class="tsep"></div>
     <div class="zoomwrap"><button class="zb" data-act="zin" title="Zoom in">+</button>
@@ -1119,7 +1231,7 @@ function render(){
   renderRail();renderTools();
   const t=document.getElementById('ttl'); if(t)t.textContent=titleText(); else renderTop();
   ({week:rWeek,gantt:rGantt,cal:rCal,board:rBoard,tasks:rTasks,slots:rSlots,inbox:rInbox})[S.view]();
-  renderBulk();renderInbd();setTimeout(showTip,0);placeToast();
+  renderBulk();renderInbd();renderUndo();setTimeout(showTip,0);placeToast();
 }
 
 // ---- week board (default) ----
@@ -1324,7 +1436,7 @@ function flatten(){
   for(const i of mov){let best=null;
     for(const d of days){const l=load.get(d);if(!best||l<best.l-1e-6||(Math.abs(l-best.l)<1e-6&&Math.abs(d-i.s)<Math.abs(best.d-i.s)))best={d,l}}
     if(best.d!==i.s)moved++;i.s=i.e=best.d;load.set(best.d,best.l+1)}
-  if(!moved){hist.pop();return toast('Already balanced')}
+  if(!moved){unsnap();return toast('Already balanced')}
   save();flip(()=>rTasks());toast(`Flattened: moved ${moved} task${moved>1?'s':''}`,true);
 }
 
@@ -1391,6 +1503,7 @@ function restoreState(c){const o=JSON.parse(c);restoring=true;
   try{items=o.i;setPR(o.p);setList(EV,o.e);setList(CP,o.l.cp);setList(CH,o.l.ch);setList(MI,o.l.mi);setList(CAT,o.l.cat);if(o.l.pc)setList(PC,o.l.pc);S.chOff=o.off;Object.assign(S,o.pf);save();renderTop();render()}finally{restoring=false}}
 function closePop(keep){if(!keep){NAV=[];RB=null;popSavedF=false;popBase=popPrev=popUndo=null}if(popEl){popEl.remove();popEl=null}scrim.classList.remove('show');document.querySelectorAll('.tile.lift').forEach(t=>t.classList.remove('lift'))}
 function openPop(html,anchor,cls=''){
+  {const t=document.getElementById('toast');if(t.classList.contains('show')&&Date.now()-toastAt>400)t.classList.remove('show')} // an older message would sit over the new page; Undo stays on the ↶ button
   {const tb=document.getElementById('tipbar');if(tb)tb.remove()}
   const had=!!popEl;closePop(true);if(!had){NAV=[];popSavedF=false;popBase=popPrev=capState();popUndo=null}
   popEl=document.createElement('div');popEl.className='pop '+cls;popEl.innerHTML=html;document.body.appendChild(popEl);scrim.classList.add('show');navDecorate();if(popSavedF)setDone();
@@ -1678,6 +1791,7 @@ function openHelp(gl){
     <p><b>Safety</b></p>
     <ul><li>Nothing is deleted straight away. Deleted things go to the <b>Bin</b> (More → Bin) for 90 days, and Undo is in every message. A deleted project, event or campus goes to the Bin together with its items, and comes back together.</li>
     <li><b>Backups are automatic.</b> On this device, a snapshot every 5 minutes while you work, kept back to 6 months. In Google Drive's “Cadence Backups” folder, one a day for a month, then one a month for 6 months. Restore in More → Backups and restore.</li>
+    <li><b>If your plan can't be opened</b> on a device, Cadence stops and says so. It won't save or sync until it has a good copy, from Google Drive or a backup.</li>
     <li>Tap <b>↻ Update</b> at the bottom of the menu (in More on a phone) to get the newest version. Your data is kept.</li></ul>
     <h4 id="hfiles" style="margin:16px 0 4px">Your files</h4>
     <p>Cadence keeps your plan in one file in Google Drive. Every device connected to that file shows the same plan.</p>
@@ -1750,10 +1864,11 @@ const bkList=async()=>((await bkTx('readonly',st=>st.getAll()))||[]).sort((a,b)=
 async function gz(str){if(!window.CompressionStream)return{raw:str};return{gz:await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()}}
 async function gunz(o){if(o.raw!=null)return o.raw;return await new Response(new Blob([o.gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
 const localDay=(t=new Date())=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
-const bkJSON=()=>JSON.stringify({app:'Cadence',version:VERSION,schema:SCHEMA,saved:new Date().toISOString(),epoch:DM.epoch,listsMt:DM.listsMt,items,projects:PR,lists:LISTS(),chOff:S.chOff});
+const bkJSON=()=>JSON.stringify({app:'Cadence',version:VERSION,schema:SCHEMA,saved:new Date().toISOString(),epoch:DM.epoch,listsMt:DM.listsMt,lmeta:{ord:DM.ord||{},off:DM.offMt||0},items,projects:PR,lists:LISTS(),chOff:S.chOff});
 const hashOf=str=>{let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+'.'+str.length};
 const dataHash=()=>hashOf(JSON.stringify([items,PR,LISTS()]));
 async function bkMake(kind,raw){
+  if(BROKEN&&!raw)throw new Error('No plan to back up');
   const json=raw||bkJSON();const ts=Date.now();
   const body=await gz(json);const bytes=body.gz?body.gz.byteLength:json.length;
   const rec={id:kind+'-'+ts,ts,day:localDay(),kind,src:SY.fileId||'',flabel:SY.label||'',hash:raw?'':dataHash(),count:(raw?JSON.parse(raw).items:items).filter(i=>!i.del).length,bytes,size:json.length,...body};
@@ -1776,7 +1891,7 @@ async function bkPrune(){
 }
 let bkBusy=false;
 async function bkAuto(){ // snapshot at most every 5 minutes, and only if something changed since the last one
-  if(!S.backups||!window.indexedDB||bkBusy)return;bkBusy=true;
+  if(BROKEN||!S.backups||!window.indexedDB||bkBusy)return;bkBusy=true;
   try{const L=await bkList(),last=L.find(x=>['auto','daily','weekly'].includes(x.kind));
     const h=dataHash();
     if(!last||(Date.now()-last.ts>=5*MIN-5e3&&last.hash!==h))await bkMake('auto');else await bkPrune();
@@ -1802,7 +1917,7 @@ async function driveBkList(){
   return ((await (await gapi_('GET',`${DAPI}?q=${q}&fields=files(id,name,appProperties,modifiedTime,size)&pageSize=200&orderBy=name desc`)).json()).files)||[];
 }
 async function driveBackup(force){ // runs with the 5-minute snapshot; writes today's file at most every 30 minutes
-  if(!S.backups||SY.driveBk===false||!SY.fileId||!tokenOk()||!navigator.onLine||dbkBusy)return;
+  if(BROKEN||!S.backups||SY.driveBk===false||!SY.fileId||!tokenOk()||!navigator.onLine||dbkBusy)return;
   const day=localDay(),h=dataHash();
   if(!force&&SY.bkDay===day&&(SY.bkHash===h||Date.now()-(SY.bkAt||0)<30*MIN))return;
   dbkBusy=true;
@@ -1833,9 +1948,9 @@ async function driveBackup(force){ // runs with the 5-minute snapshot; writes to
 function bkDownload(json,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 function bkSaveFile(){bkDownload(JSON.stringify({app:'Cadence',version:VERSION,saved:new Date().toISOString(),schema:SCHEMA,items,projects:PR,lists:LISTS()}),`cadence-backup-${localDay()}.json`);S.lastFile=Date.now();save();toast('Backup file saved. On iPad choose “Save to Files”.')}
 async function bkRestoreData(json,label){
-  const d=JSON.parse(json);if(!d||!Array.isArray(d.items))throw new Error('Not a Cadence backup');
+  const d=JSON.parse(json),bad=planProblem(d);if(bad)throw new Error('This backup is damaged: '+bad);
   try{await bkMake('pre-restore')}catch(e){}
-  snap();adopt(d);newEpoch();save();if(SY.fileId){SY.dirty=true;syncSoon()}closePop();renderTop();render();
+  snap();adoptSafe(d);planFound();newEpoch();save();if(SY.fileId){SY.dirty=true;syncSoon()}closePop();renderTop();render();
   toast(`Restored ${label}${SY.fileId?'. The Drive file will be replaced on the next sync':''}`,true);
 }
 async function bkRestore(id){const r=(await bkList()).find(x=>x.id===id);if(!r)return;if(SY.label==='REAL'&&r.src&&r.src!==SY.fileId)return toast(`That snapshot was taken on ${r.flabel==='Demo'?'a Demo file':'another file'}. It can't be loaded into the REAL plan.`,false,null,null,6000);try{openPreview(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){toast("Couldn't read that backup")}}
@@ -1844,6 +1959,7 @@ function bkRestoreFile(){const inp=document.createElement('input');inp.type='fil
 function openPreview(json,label,onLoad){ // look before loading: summary of a backup, then Load or Cancel
   let d;try{d=JSON.parse(json)}catch(e){d=null}
   if(!d||!Array.isArray(d.items))return toast("That isn't a Cadence backup");
+  {const bad=planProblem(d);if(bad)return toast(`That backup is damaged: ${bad}. Your plan hasn't been changed. Try another backup.`,false,null,null,9000)}
   const live=d.items.filter(i=>!i.del),dated=live.filter(i=>!i.inbox&&i.s!=null);
   const cpL=(d.lists&&d.lists.cp)||CP,chL=(d.lists&&d.lists.ch)||CH;
   const cnt=(arr,k,L)=>{const m={};arr.forEach(i=>m[i[k]]=(m[i[k]]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([id,n])=>`${esc(byId(L,id).s||byId(L,id).n)} ${n}`).join(' · ')};
@@ -1859,7 +1975,7 @@ function openPreview(json,label,onLoad){ // look before loading: summary of a ba
     <div class="bknote">Your current data (${items.filter(i=>!i.del).length} items) is backed up first, so you can switch back.${SY.fileId?` <b style="color:#d03b3b">This device syncs to “${esc(SY.name||'Drive')}”${SY.label?' ('+SY.label+')':''}, so the Drive file will be replaced too.</b>`:''}</div>
     <div class="foot" style="display:flex;gap:6px;margin-top:10px;justify-content:flex-end"><button class="pbtn" data-act="close">Cancel</button><button class="pbtn acc" id="pvgo">Load this backup</button></div></div>`,null);
   centrePop();
-  p.querySelector('#pvgo').onclick=onLoad||(()=>bkRestoreData(json,label).catch(()=>toast("Couldn't load that backup")));
+  p.querySelector('#pvgo').onclick=onLoad||(()=>bkRestoreData(json,label).catch(()=>toast("Couldn't load that backup. Your plan hasn't been changed.",false,null,null,8000)));
 }
 function openReset(kind){
   const clear=kind==='clear';
@@ -1874,7 +1990,7 @@ function openReset(kind){
   go.onclick=()=>{if(go.disabled)return;go.disabled=true;
     bkMake('pre-reset').catch(()=>{}).then(()=>{
       if(clear){items=[];setPR([]);setList(EV,[]);uid=1}else{resetLists();items=sample();deriveProj()}newEpoch();
-      hist=[];sel.clear();save();closePop();renderTop();render();
+      clearHistory();sel.clear();save();closePop();renderTop();render();
       toast(clear?'All data cleared. A backup was saved first.':'Sample data reloaded. A backup was saved first.')})};
 }
 
@@ -1930,7 +2046,7 @@ async function gapi_(method,url,body,type){
 }
 const DAPI='https://www.googleapis.com/drive/v3/files',UAPI='https://www.googleapis.com/upload/drive/v3/files';
 const META='id,name,version,modifiedTime,ownedByMe,owners(displayName,emailAddress),capabilities(canEdit)';
-function dataBlob(){return {app:'Cadence',schema:SCHEMA,version:VERSION,saved:new Date().toISOString(),label:SY.label||'',epoch:DM.epoch,listsMt:DM.listsMt,items,projects:PR,lists:LISTS(),chOff:S.chOff}}
+function dataBlob(){return {app:'Cadence',schema:SCHEMA,version:VERSION,saved:new Date().toISOString(),label:SY.label||'',epoch:DM.epoch,listsMt:DM.listsMt,lmeta:{ord:DM.ord||{},off:DM.offMt||0},items,projects:PR,lists:LISTS(),chOff:S.chOff}}
 async function driveCreate(label){
   const name='Cadence data'+(label==='REAL'?' – REAL':label==='Demo'?' – Demo':'');
   SY.label=label;const bd='cadence'+rid();
@@ -1943,7 +2059,7 @@ function useMeta(m){SY.fileId=m.id;SY.name=m.name;if(m.ownedByMe!=null)SY.mine=!
 async function driveList(){const q=encodeURIComponent("appProperties has { key='cadence' and value='1' } and trashed=false");
   const r=await gapi_('GET',`${DAPI}?q=${q}&fields=files(${META})&orderBy=modifiedTime desc&pageSize=20`);return (await r.json()).files||[]}
 let syncP=null,syncT=0;
-function syncSoon(){if(!SY.fileId)return;chgGen++;SY.dirty=true;sySave();updSyncUI();clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),1000)}
+function syncSoon(){if(!SY.fileId||BROKEN)return;chgGen++;SY.dirty=true;sySave();updSyncUI();clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),1000)}
 // one sync at a time; a request made while one is running queues one more run, so a change made mid-sync is never dropped
 let syncAgain=false;
 function syncNow(manual,quiet){
@@ -1956,6 +2072,7 @@ async function doSync(manual,quiet){
   if(!tokenOk()){setSync('signin');if(manual)signIn('resume');else maybeSilent();return}
   if(!navigator.onLine){setSync('offline');return}
   if(manual&&document.activeElement&&document.activeElement.matches('.pop input,.pop textarea'))document.activeElement.blur(); // commit a field being typed in
+  if(BROKEN){if(!manual&&(quiet||Date.now()-brTry<15e3))return;brTry=Date.now();return planFromDrive()}
   if(!quiet||SY.dirty)setSync('syncing');
   try{
     const m=await (await gapi_('GET',`${DAPI}/${SY.fileId}?fields=${encodeURIComponent(quiet&&!SY.dirty?'version':META)}`)).json();
@@ -1964,7 +2081,7 @@ async function doSync(manual,quiet){
     let push=SY.dirty,remote=null;const gen=chgGen;
     if(String(m.version)!==SY.ver){remote=await (await gapi_('GET',`${DAPI}/${SY.fileId}?alt=media`)).json();
       const res=mergeRemote(remote);push=push||res.push;
-      if(res.changed){seedSeen();save(true);renderTop();render();liveRefresh();if(res.conflicts)toast(`${res.conflicts} item${res.conflicts>1?'s were':' was'} changed on two devices. The newest edit was kept; the other is in the Bin.`,false,null,null,8000)}}
+      if(res.changed){PEND=null;seedSeen();save(true);renderTop();render();liveRefresh();if(res.conflicts)toast(`${res.conflicts} item${res.conflicts>1?'s were':' was'} changed on two devices. The newest edit was kept; the other is in the Bin.`,false,null,null,8000)}}
     if(m.name)SY.name=m.name;if(m.owners)SY.owner=m.owners&&m.owners[0]?(m.owners[0].displayName||m.owners[0].emailAddress):SY.owner;if(m.capabilities)SY.canEdit=m.capabilities.canEdit!==false;
     if(remote&&remote.label!=null&&remote.label!==SY.label){SY.label=remote.label;applyMode();addRecent();
       if(BETA&&SY.label==='REAL'){SY.fileId='';sySave();setSync('');toast('This file was marked REAL, so beta disconnected from it.',false,null,null,8000);return}}
@@ -1979,11 +2096,29 @@ async function doSync(manual,quiet){
     else setSync('error',e.message);
   }
 }
+function mergeLists(rem){let changed=false,push=false;const ls=rem.lists||{},rm=rem.lmeta;DM.ord=DM.ord||{};
+  for(const k of LK){const R=k==='pr'?rem.projects:ls[k];if(!Array.isArray(R))continue;const L=LOF(k);
+    const lm=new Map(L.map(o=>[o.id,o])),out=new Map();let ch=false;
+    for(const r of R){const l=lm.get(r.id);lm.delete(r.id);
+      if(!l){out.set(r.id,r);ch=true;continue}
+      if(ekey(l)===ekey(r)||(l.mt||0)===(r.mt||0)){out.set(r.id,l);if(ekey(l)!==ekey(r))push=true;continue}
+      if((r.mt||0)>(l.mt||0)){out.set(r.id,r);ch=true}else{out.set(r.id,l);push=true}}
+    for(const l of lm.values()){out.set(l.id,l);push=true}
+    const lo=DM.ord[k]||0,ro=(rm.ord||{})[k]||0,useR=ro>lo,base=useR?R:L;
+    const arr=[...base.map(o=>out.get(o.id)).filter(Boolean)];for(const o of out.values())if(!arr.includes(o))arr.push(o);
+    if(arr.map(o=>o.id).join('|')!==ordKey(k)){if(useR)ch=true;else push=true}
+    if(useR)DM.ord[k]=ro;else if(lo>ro)push=true;
+    if(ch||arr.some((o,j)=>L[j]!==o)){if(k==='pr')setPR(arr);else setList(L,arr);changed=changed||ch}}
+  if((rm.off||0)>(DM.offMt||0)){if(JSON.stringify(rem.chOff||[])!==JSON.stringify(S.chOff)){S.chOff=rem.chOff||[];changed=true}DM.offMt=rm.off}
+  else if((rm.off||0)<(DM.offMt||0))push=true;
+  DM.listsMt=Math.max(DM.listsMt||0,rem.listsMt||0);
+  return {changed,push}}
 function mergeRemote(rem){ // newest edit wins per item; a version that lost a real clash goes to the Bin
   if(!rem||!Array.isArray(rem.items))return {};
+  {const bad=planProblem(rem);if(bad)throw new Error('The Drive file is damaged: '+bad+'. The plan on this device is fine')}
   const rE=rem.epoch||{id:'',t:0},lE=DM.epoch||{id:'',t:0};
   if(rE.id!==lE.id){
-    if(rE.t>=lE.t){bkMake('pre-restore').catch(()=>{});adopt(rem);DM.epoch=rE;return {changed:true}}
+    if(rE.t>=lE.t){bkMake('pre-restore').catch(()=>{});adoptSafe(rem);DM.epoch=rE;return {changed:true}}
     return {push:true};
   }
   let push=false,changed=false,conflicts=0;const L=new Map(items.map(i=>[i.id,i])),out=[];
@@ -1999,10 +2134,54 @@ function mergeRemote(rem){ // newest edit wins per item; a version that lost a r
   }
   for(const l of L.values()){out.push(l);push=true}
   if(changed)items=out;
-  if((rem.listsMt||0)>(DM.listsMt||0)){const def=JSON.parse(DEFL),ls=rem.lists||{};for(const k in def)if(Array.isArray(ls[k]))setList(LISTS()[k],ls[k]);
+  if(rem.lmeta){const r=mergeLists(rem);if(r.changed)changed=true;if(r.push)push=true}
+  else if((rem.listsMt||0)>(DM.listsMt||0)){const def=JSON.parse(DEFL),ls=rem.lists||{};for(const k in def)if(Array.isArray(ls[k]))setList(LISTS()[k],ls[k]);
     if(Array.isArray(rem.projects))setPR(rem.projects);if(Array.isArray(rem.chOff))S.chOff=rem.chOff;DM.listsMt=rem.listsMt;changed=true}
   else if((rem.listsMt||0)<(DM.listsMt||0))push=true;
   return {push,changed,conflicts};
+}
+/* ---- the saved plan couldn't be read: get a good copy back before anything else can happen ---- */
+let brTry=0;
+async function planFromDrive(){
+  setSync('syncing');showBroken('Getting your plan from Google Drive…');
+  try{
+    const m=await (await gapi_('GET',`${DAPI}/${SY.fileId}?fields=${encodeURIComponent(META)}`)).json();
+    const rem=await (await gapi_('GET',`${DAPI}/${SY.fileId}?alt=media`)).json();
+    if(BETA&&rem&&rem.label==='REAL'){SY.fileId='';sySave();setSync('');return showBroken('That file is marked REAL, so beta disconnected from it.')}
+    adoptSafe(rem);if(rem.epoch)DM.epoch=rem.epoch;
+    const lost=SY.dirty;planFound();useMeta(m);if(rem.label!=null)SY.label=rem.label;SY.last=Date.now();SY.dirty=false;addRecent();sySave();
+    save(true);renderTop();render();applyMode();setSync('ok');
+    toast(`Your plan is back, from Google Drive.${lost?' Check your last few changes: any that hadn\'t synced from this device are missing.':''}`,false,null,null,lost?15000:7000);
+  }catch(e){
+    if(e.code===401){setSync('signin');showBroken('Sign in to Google to get your plan back from Drive.')}
+    else if(e.code===0){setSync('offline');showBroken('You\'re offline. Connect to the internet to get your plan back from Drive.')}
+    else{setSync('error',e.message);showBroken(e.code===404?'The Drive file wasn\'t found. It may have been deleted or unshared.':'The Drive copy couldn\'t be loaded. '+(e.message||''),true)}
+  }
+}
+function planFound(){ // a good copy is loaded: keep the unreadable text to one side, then let saving start again
+  if(!BROKEN)return;
+  try{if(BROKEN.raw)localStorage.setItem(LS+'.unreadable',BROKEN.raw)}catch(e){}
+  BROKEN=null;const o=document.getElementById('broken');if(o)o.remove()}
+async function showBroken(msg,driveFailed){
+  let o=document.getElementById('broken');
+  if(!o){o=document.createElement('div');o.id='broken';o.setAttribute('role','alertdialog');o.setAttribute('aria-labelledby','brh');document.body.appendChild(o);
+    for(const t of ['click','pointerdown','keydown'])o.addEventListener(t,e=>e.stopPropagation())}
+  const drive=!!SY.fileId,busy=SY.state==='syncing';
+  let L=[];if(!drive||driveFailed)try{L=(await bkList()).filter(r=>r.count&&(SY.label!=='REAL'||!r.src||r.src===SY.fileId)).slice(0,6)}catch(e){}
+  if(!BROKEN)return;
+  o.innerHTML=`<div class="brbox"><h2 id="brh">Your plan couldn't be opened on this device</h2>
+    <p>${drive?`This device's copy can't be read. Your plan is kept in Google Drive too${SY.name?` (“${esc(SY.name)}”)`:''}, and Cadence won't change it until a good copy is loaded.`:"The saved copy can't be read. Nothing has been deleted or replaced."}</p>
+    ${msg?`<p class="brmsg" role="status">${esc(msg)}</p>`:''}
+    <div class="pbtns">${drive?`<button class="pbtn acc" data-br="drive" ${busy?'disabled':''}>${tokenOk()?'Get it from Google Drive':'Sign in and get it from Drive'}</button>`:''}<button class="pbtn${drive?'':' acc'}" data-br="again">Try again</button>
+    ${!drive||driveFailed?'<button class="pbtn" data-br="file">Load a backup file</button>':''}${drive?'':'<button class="pbtn" data-br="new">Start again with sample data</button>'}</div>
+    ${L.length?`<h3>Backups on this device</h3>${driveFailed?'<p>Loading one of these also replaces the Drive file.</p>':''}${L.map(r=>`<button class="pbtn brb" data-br="snap" data-id="${esc(r.id)}">${bkWhen(r.ts)} · ${r.count} items</button>`).join('')}`:''}</div>`;
+  o.onclick=async e=>{const b=e.target.closest('[data-br]');if(!b)return;const k=b.dataset.br;
+    if(k==='again')location.reload();
+    else if(k==='drive')tokenOk()?syncNow(true):signIn('resume');
+    else if(k==='new'){if(confirm('Start again with sample data? Only do this if you have no backup to load.')){planFound();resetLists();items=sample();deriveProj();newEpoch();seedSeen();save(true);renderTop();render()}}
+    else if(k==='file'){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=async()=>{const f=inp.files[0];if(f)brLoad(await f.text(),'file '+f.name)};inp.click()}
+    else if(k==='snap'){try{const r=(await bkList()).find(x=>x.id===b.dataset.id);brLoad(await gunz(r),'backup from '+bkWhen(r.ts))}catch(e){showBroken('That backup couldn\'t be read. Try another one.',driveFailed)}}};
+  async function brLoad(json,label){try{await bkRestoreData(json,label)}catch(e){showBroken((e instanceof SyntaxError?'That isn\'t a Cadence backup.':e.message+'.')+' Try another one.',driveFailed)}}
 }
 function maybeSilent(){ // quietly renew the 1-hour pass, at most every 10 minutes, only when the app is in front
   if(document.hidden||!SY.fileId||Date.now()-SY.silentAt<10*60e3||P||popEl||document.getElementById('addbox'))return;
@@ -2039,7 +2218,7 @@ async function joinFile(id,quick){
     if(BETA&&rem.label==='REAL'){setSync(SY.fileId?'ok':'');return toast('Beta never opens REAL data. Use the main Cadence app for that file.',false,null,null,8000)}
     const go=async()=>{
       try{await bkMake('pre-restore')}catch(e){}
-      snap();adopt(rem);save(true);useMeta(m);SY.label=rem.label||'';SY.last=Date.now();SY.dirty=false;addRecent();sySave();
+      snap();adoptSafe(rem);planFound();save(true);useMeta(m);SY.label=rem.label||'';SY.last=Date.now();SY.dirty=false;addRecent();sySave();
       closePop();renderTop();render();setSync('ok');applyMode();nowOn()};
     SY.state='';if(quick)go();else openPreview(JSON.stringify(rem),`“${m.name}” from Drive`,go);
   }catch(e){setSync(e.code===401?'signin':'error',e.message);toast("Couldn't open that file: "+e.message)}
@@ -2191,7 +2370,7 @@ function lMoreHTML(o){
   if(LDM==='del'){const eff=pc?`Their series weeks keep the name “${esc(o.n)}” as a guest speaker.`:`${evItems} item${evItems>1?'s go':' goes'} to the Bin with it, as one bundle.${u.other?` ${LT==='cp'?'Its event dates are taken off the events':'Events and projects using it are switched to the default'}.`:''} Restoring puts it all back.`;
     h+=`<div class="bknote">${eff}</div><div class="pbtns"><button class="pbtn red" data-ldel="1">Move “${esc(o.n)}”${!pc&&evItems?` and ${evItems} item${evItems>1?'s':''}`:''} to the Bin</button><button class="pbtn" data-ldm="">Cancel</button></div>`}
   return h}
-function lRemove(o){const L=listOf(LT);L.splice(L.indexOf(o),1);for(const k in S.hide)S.hide[k]=S.hide[k].filter(x=>!(k===LT&&x===o.id));S.chOff=S.chOff.filter(x=>!(LT==='ch'&&x===o.id))}
+function lRemove(o){o.gone=true;o.hid=true;delete o.bin;for(const k in S.hide)S.hide[k]=S.hide[k].filter(x=>!(k===LT&&x===o.id));S.chOff=S.chOff.filter(x=>!(LT==='ch'&&x===o.id))}
 /* ---- Bin: deleted list entries stay in their list, hidden, with o.bin = {at, ids (items that went with it), refs (settings it was taken out of)} ---- */
 const BINK=['pr','ev','cp','ch','mi','cat','pc'];
 let LDM='',BCF='',BCL='';
@@ -2413,7 +2592,8 @@ const view=document.getElementById('view');
 let toastT;
 let toastFn=null;
 let toastAlt=null;
-function toast(msg,canUndo,label,fn,ms,alt){const t=document.getElementById('toast');t.firstChild.textContent=msg;
+let toastAt=0;
+function toast(msg,canUndo,label,fn,ms,alt){const t=document.getElementById('toast');toastAt=Date.now();t.firstChild.textContent=msg;
   const t2=t.querySelector('.t2');toastAlt=alt?alt.fn:null;t2.textContent=alt?alt.label:'';t2.style.display=alt?'':'none';
   toastFn=fn||(canUndo?undo:null);t.lastChild.textContent=label||'Undo';t.lastChild.style.display=toastFn?'':'none';
   /* phones: with a pop-up open, sit the toast just under the pop-up's header so it never covers Revert / Done / Back or the bottom buttons */
@@ -2421,11 +2601,12 @@ function toast(msg,canUndo,label,fn,ms,alt){const t=document.getElementById('toa
 document.getElementById('toast').lastChild.onclick=()=>{const f=toastFn;document.getElementById('toast').classList.remove('show');if(f)f()};
 document.querySelector('#toast .t2').onclick=()=>{const f=toastAlt;document.getElementById('toast').classList.remove('show');if(f)f()};
 /* phones: keep the toast clear of an open pop-up: above it, below it, or just under its header */
-function placeToast(){const t=document.getElementById('toast');let top='';
+function placeToast(){const t=document.getElementById('toast');let top='';t.style.bottom='';
   if(popEl&&matchMedia('(max-width:760px)').matches&&t.classList.contains('show')){const r=popEl.getBoundingClientRect(),h=t.offsetHeight||56,tm=popTop()+4;
     if(r.top-tm>=h+6)top=Math.round(r.top-h-6);else if(innerHeight-r.bottom>=h+20)top=Math.round(r.bottom+8);
     else{const hs=[...popEl.querySelectorAll('.lhead')].filter(x=>x.offsetParent);const hd=hs[hs.length-1];top=Math.round((hd?hd.getBoundingClientRect().bottom:r.top)+6)}}
   t.style.top=top===''?'':top+'px';
+  if(top===''&&t.classList.contains('show')){const bk=document.getElementById('bulk');if(bk&&bk.classList.contains('show')){const th=t.offsetHeight||44,ttop=matchMedia('(max-width:760px)').matches?t.getBoundingClientRect().top:innerHeight-20-th,br=bk.getBoundingClientRect();if(ttop+th>br.top-6&&ttop<br.bottom){top=Math.round(br.top-th-10);t.style.top=top+'px';t.style.bottom='auto'}}}
   if(top===''&&t.classList.contains('show')){ // never cover the box you type into (Inbox, add box)
     const tr=t.getBoundingClientRect();for(const el of document.querySelectorAll('#inq,#inbq,#addbox')){const r=el.getBoundingClientRect();if(r.height&&tr.top<r.bottom&&tr.bottom>r.top&&tr.left<r.right&&tr.right>r.left){t.style.top=Math.round(r.bottom+8)+'px';break}}}}
 /* ---- updates: compare running VERSION with version.json on the server; data in localStorage is untouched ---- */
@@ -2515,6 +2696,8 @@ function act(b,e){
     case 'gloss':openHelp(true);break;
     case 'hfiles':openHelp('files');break;
     case 'help':openHelp();break;
+    case 'undo':undo();break;
+    case 'redo':redo();break;
     case 'keys':pushNavIf(b);openKeys();break;
     case 'tipsreset':S.tips={};save(true);closePop();render();toast('Tips will show again on each view');break;
     case 'bkon':S.backups=true;save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();bkAuto().then(bkRefresh);toast('Automatic backups on');break;
@@ -2573,13 +2756,15 @@ function act(b,e){
       const its=items.filter(i=>i.pr===pr&&!i.del);render();rGantt(its.length?Math.min(...its.map(i=>i.s))+14:T0);toast(`Showing ${byId(PR,pr).n} only. Tap “Show all” to clear`);break}
     case 'coll':{const k=b.dataset.k,i=S.coll.indexOf(k);i<0?S.coll.push(k):S.coll.splice(i,1);save();flip(()=>rGantt());break}
     case 'drill':{const d=+b.dataset.day,r=b.closest('.cell').getBoundingClientRect();S.anchor=d;animateCW(1,r.top+r.height/2);break}
-    case 'bmove':{const n=+b.dataset.n;snap();sel.forEach(id=>{const i=get(id);i.s+=n;i.e+=n;if(sibs(i).some(x=>!sel.has(x.id)))mark(i,'date');
-      if(i.type==='event'&&i.ev){const ev=EV.find(e=>e.id===i.ev);if(ev&&ev.d[i.cp]!=null){ev.d[i.cp]+=n;for(const x of items)if(!x.del&&!sel.has(x.id)&&x.ev===i.ev&&x.cp===i.cp&&x.type!=='event'&&!(x.chg||[]).includes('date')){x.s+=n;x.e+=n;moveFor(x,n)}}}
-      if(!sel.has(i.for))moveFor(i,n)});save();render();toast(`Moved ${sel.size} item${sel.size>1?'s':''} ${n>0?'+':''}${n} day${Math.abs(n)>1?'s':''}`,true);break}
-    case 'bcopy':{snap();const ids=[...sel];sel.clear();ids.forEach(id=>{const i=get(id);const c={...i,id:nid()};c.s+=7;c.e+=7;items.push(c);sel.add(c.id)});save();render();toast(`Copied ${ids.length} one week later`,true);break}
+    case 'bmove':{const n=+b.dataset.n;snap();const k=shiftSel([...sel],n);save();render();toast(`Moved ${k} item${k>1?'s':''} ${n>0?'+':''}${n} day${Math.abs(n)>1?'s':''}`,true);break}
+    case 'bcopy':{snap();const ids=[...sel];sel.clear();const G={};ids.forEach(id=>{const i=get(id);if(!i)return;const c=JSON.parse(JSON.stringify(i));c.id=nid();c.chg=[];delete c.mt;delete c.for;if(i.grp)c.grp=G[i.grp]||(G[i.grp]='g'+nid());c.s+=7;c.e+=7;items.push(c);sel.add(c.id)});save();render();toast(`Copied ${ids.length} one week later`,true);break}
     case 'bcamp':{const ids=[...sel];const p=openPop(`<h5>Copy ${ids.length} items to</h5><div class="pbtns">${vl(CP).map(c=>`<button class="pbtn" data-c="${c.id}" style="--c:${c.c}"><i></i>${c.n}</button>`).join('')}</div>`,b,'menu');
       p.onclick=e=>{const x=e.target.closest('[data-c]');if(!x)return;snap();ids.forEach(id=>{const i=get(id);if(sibs(i).some(y=>y.cp===x.dataset.c)||i.cp===x.dataset.c)return;if(!i.grp)i.grp='g'+Date.now().toString(36)+id;const ev=i.ev&&EV.find(v=>v.id===i.ev);const dl=ev&&ev.d[x.dataset.c]&&ev.d[i.cp]?ev.d[x.dataset.c]-ev.d[i.cp]:0;items.push({...i,id:nid(),cp:x.dataset.c,s:i.s+dl,e:i.e+dl,chg:[]})});save();closePop();render();toast(`Copied to ${byId(CP,x.dataset.c).n}`,true)};break}
     case 'bdel':softDelete([...sel]);sel.clear();render();break;
+    case 'bnone':sel.clear();render();break;
+    case 'bcop':{const cop=[...sel].flatMap(id=>sibs(get(id)).map(x=>x.id));cop.forEach(id=>sel.add(id));render();toast(`Campus copies added: ${sel.size} selected`);break}
+    case 'bto':openBulkTo(b);break;
+    case 'bset':openBulkSet();break;
     case 'bclear':sel.clear();S.selMode=false;render();break;
   }
 }
@@ -2599,10 +2784,29 @@ function centrePop(){if(!popEl)return;const tm=popTop();popEl.style.maxHeight=(i
 function renderBulk(){
   const b=document.getElementById('bulk');b.classList.toggle('show',S.selMode);
   if(!S.selMode)return;
-  b.innerHTML=`<b>${sel.size} selected</b><button class="pbtn" data-act="bmove" data-n="-7">−1w</button><button class="pbtn" data-act="bmove" data-n="-1">−1d</button><button class="pbtn" data-act="bmove" data-n="1">+1d</button><button class="pbtn" data-act="bmove" data-n="7">+1w</button>
-   <button class="pbtn" data-act="bcopy">Copy +1w</button><button class="pbtn" data-act="bcamp">Copy to campus</button><button class="pbtn" data-act="bdel" style="color:#ff8f7a">Delete</button><button class="pbtn" data-act="bclear">Done</button>`;
-  b.querySelectorAll('[data-act^="b"]').forEach(x=>{if(x.dataset.act!=='bclear'&&!sel.size)x.disabled=true,x.style.opacity=.4});
+  for(const id of [...sel]){const i=get(id);if(!i||i.del)sel.delete(id)}
+  const cop=[...new Set([...sel].flatMap(id=>sibs(get(id)).map(x=>x.id)).filter(id=>!sel.has(id)))];
+  b.innerHTML=`<b>${sel.size?sel.size+' selected':'Tap items to select'}</b>${sel.size?'':'<span class="bh">or tap empty space in a day, row or column to select all of it</span>'}
+   ${cop.length?`<button class="pbtn" data-act="bcop">+ campus copies (${cop.length})</button>`:''}
+   <button class="pbtn" data-act="bmove" data-n="-7">−1w</button><button class="pbtn" data-act="bmove" data-n="-1">−1d</button><button class="pbtn" data-act="bmove" data-n="1">+1d</button><button class="pbtn" data-act="bmove" data-n="7">+1w</button>
+   <button class="pbtn" data-act="bto">Move to…</button><button class="pbtn" data-act="bset">Set…</button>
+   <button class="pbtn" data-act="bcopy">Copy +1w</button><button class="pbtn" data-act="bcamp">Copy to campus</button><button class="pbtn" data-act="bdel" style="color:#ff8f7a">Delete</button>
+   ${sel.size?'<button class="pbtn" data-act="bnone">Clear</button>':''}<button class="pbtn" data-act="bclear">Done</button>`;
+  b.querySelectorAll('[data-act^="b"]').forEach(x=>{if(!['bclear','bnone'].includes(x.dataset.act)&&!sel.size)x.disabled=true,x.style.opacity=.4});
 }
+function selZone(z){const ids=[...z.querySelectorAll('[data-id]')].map(e=>e.dataset.id).filter(id=>!isP(id)&&get(id)&&!get(id).del);if(!ids.length)return toast('Nothing to select there');
+  const all=ids.every(id=>sel.has(id));ids.forEach(id=>all?sel.delete(id):sel.add(id));render();toast(all?`${ids.length} unselected`:`${ids.length} selected`)}
+function openBulkTo(anchor){const ids=[...sel],s0=Math.min(...ids.map(id=>get(id).s));
+  const p=openPop(`<div style="width:min(320px,calc(100vw - 40px))"><div class="lhead"><h4>Move ${ids.length} item${ids.length>1?'s':''} to</h4><button class="x" data-act="close">Close</button></div>
+    <div class="bknote">The earliest one lands on this date. The rest keep their spacing.</div><input type="date" id="bto" value="${iso(s0)}" style="width:100%;height:42px;font-size:16px;margin:8px 0"><button class="pbtn acc" id="btogo">Move</button></div>`,null);centrePop();
+  p.querySelector('#btogo').onclick=()=>{const v=p.querySelector('#bto').value;if(!v)return;const n=fromIso(v)-s0;closePop();if(!n)return toast('Already there');snap();const k=shiftSel(ids,n);save();render();toast(`Moved ${k} item${k>1?'s':''} to start ${fmt(fromIso(v))}`,true)}}
+function openBulkSet(){const ids=[...sel];
+  const F=[['Status','st',ST],['Project','pr',PR.filter(p=>!p.hid)],['Ministry','mi',vl(MI)],['Channel','ch',CHV()]];
+  const p=openPop(`<div style="width:min(440px,calc(100vw - 40px))"><div class="lhead"><h4>Set for ${ids.length} item${ids.length>1?'s':''}</h4><button class="x" data-act="close">Close</button></div>
+    ${F.map(([t,k,L])=>`<h5>${t}</h5><div class="pbtns">${L.map(o=>`<button class="pbtn" data-bsk="${k}" data-bsv="${esc(o.id)}" style="--c:${o.c||'#888'}">${o.c?'<i></i>':''}${esc(o.g?o.g+' '+o.n:o.n)}</button>`).join('')}</div>`).join('')}</div>`,null);centrePop();
+  p.addEventListener('click',e=>{const b=e.target.closest('[data-bsk]');if(!b)return;const k=b.dataset.bsk,v=b.dataset.bsv,S_=new Set(ids);snap();let n=0;
+    for(const id of ids){const x=get(id);if(!x||x.del||x[k]===v)continue;if(k==='ch'&&(x.type==='event'||v==='event'))continue;x[k]=v;if(k==='ch'){x.type=v==='task'?'task':'tp';x.sc=''}if(sibs(x).some(y=>!S_.has(y.id)))mark(x,k);n++}
+    closePop();deriveProj();save();render();toast(n?`${b.textContent.trim()} set on ${n} item${n>1?'s':''}`:'Nothing changed',!!n)})}
 
 /* ================= add mode ================= */
 let addCtx=null;
@@ -2680,7 +2884,7 @@ document.addEventListener('pointermove',e=>{
 document.addEventListener('touchmove',e=>{if(P&&(P.lifted||P.mode==='rz'))e.preventDefault()},{passive:false});
 document.addEventListener('pointerup',e=>{
   if(!P)return;const p=P;P=null;clearTimeout(p.t1);clearTimeout(p.t2);
-  if(p.mode==='rz'){const it=get(p.id);if(p.days&&p.days!==it.e-it.s+1){const ids=[it.id,...(isP(p.id)?[]:sibs(it).map(x=>x.id))];if(isP(p.id))it.e=it.s+p.days-1;else edit(it,'date',i=>i.e=i.s+p.days-1,false);save();render();toast(`Now ${p.days} day${p.days>1?'s':''}`,true)}else{hist.pop();render()}return}
+  if(p.mode==='rz'){const it=get(p.id);if(p.days&&p.days!==it.e-it.s+1){const ids=[it.id,...(isP(p.id)?[]:sibs(it).map(x=>x.id))];if(isP(p.id))it.e=it.s+p.days-1;else edit(it,'date',i=>i.e=i.s+p.days-1,false);save();render();toast(`Now ${p.days} day${p.days>1?'s':''}`,true)}else{unsnap();render()}return}
   if(p.drag){endDrag(e,p);return}
   p.el.classList.remove('lift');
   tap(p.id,p.el,e.target);
@@ -2721,7 +2925,7 @@ function endDrag(e,p){
   if(!info){render();return}
   snap();
   const dz=info.el.dataset.drop,fromDrawer=!!p.el.closest('.inbd');
-  if(isP(p.id)){if(dz!=='row'&&dz!=='newproj'){hist.pop();render();return}const d=info.day-p.grabDay-it.s;it.s+=d;it.e+=d;if(it.ready!=null)it.ready+=d;save();render();toast(d?`Project moved ${d>0?'+':''}${d} days`:'Moved',true);return}
+  if(isP(p.id)){if(dz!=='row'&&dz!=='newproj'){unsnap();render();return}const d=info.day-p.grabDay-it.s;it.s+=d;it.e+=d;if(it.ready!=null)it.ready+=d;save();render();toast(d?`Project moved ${d>0?'+':''}${d} days`:'Moved',true);return}
   if(dz==='newproj'){const pj=createProject(it.t,info.day);it.pr=pj.id;const len=it.inbox?0:it.e-it.s;it.inbox=false;it.s=info.day;it.e=info.day+len;if(it.ch!=='event'){it.ch='task';it.type='task'}
     save();render();toast(`New project “${pj.n}”. The item is its first task`,true);return}
   let newS=it.s;if(dz==='row')newS=info.day-p.grabDay;else if(dz==='day'||dz==='slot')newS=info.day;else if(it.inbox)newS=info.day;
@@ -2737,13 +2941,14 @@ function endDrag(e,p){
   const evN=single&&it.type==='event'&&delta?shiftEvent(it,delta):0;
   const gids=new Set(group.map(x=>x.id)),gw=group.flatMap(x=>serWeeks(x)).filter(w=>!gids.has(w.id));
   for(const w of gw){w.s+=delta;w.e+=delta}
-  for(const x of group){x.s+=delta;x.e+=delta;if(!gids.has(x.for))moveFor(x,delta);if(info.key!=null&&info.field)x[info.field]=info.key;if(info.field==='ch')x.type=x.ch==='task'?'task':x.ch==='event'?'event':'tp';
+  if(!single)shiftSel([...gids],delta);
+  for(const x of group){if(single){x.s+=delta;x.e+=delta;if(!gids.has(x.for))moveFor(x,delta)}if(info.key!=null&&info.field)x[info.field]=info.key;if(info.field==='ch')x.type=x.ch==='task'?'task':x.ch==='event'?'event':'tp';
     if(info.set){Object.assign(x,info.set);x.slot=info.slot;x.type=x.type==='task'?'tp':x.type}
     if(x.inbox){x.inbox=false;delete x.at}}
   save();render();
   if(fromDrawer){toast(`Scheduled for ${fmt(it.s)}`,true);return}
   if(evN){toast(`Moved ${byId(CP,it.cp).n} ${it.t} and ${evN} of its touchpoints`,true);return}
-  if(nf){const id=it.id,cp=byId(CP,it.cp).n;toast(`Changed for ${nf+1} campuses`,true,null,null,7000,{label:`Only ${cp}`,fn:()=>{undo();const y=get(id);y.s+=delta;y.e+=delta;if(fld){y[fld]=info.key;mark(y,fld)}if(delta)mark(y,'date');if(info.field==='cp')y.cp=info.key;save();render();toast(`Changed for ${cp} only`,true)}});return}
+  if(nf){const id=it.id,cp=byId(CP,it.cp).n;toast(`Changed for ${nf+1} campuses`,true,null,null,7000,{label:`Only ${cp}`,fn:()=>{undo();snap();const y=get(id);y.s+=delta;y.e+=delta;if(fld){y[fld]=info.key;mark(y,fld)}if(delta)mark(y,'date');if(info.field==='cp')y.cp=info.key;save();render();toast(`Changed for ${cp} only`,true)}});return}
   toast(delta?`Moved ${delta>0?'+':''}${delta} day${Math.abs(delta)===1?'':'s'}`:'Moved',true);
 }
 
@@ -2755,6 +2960,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('.pop,.addbox,.tile,.card,.tools,.top,.rail,.bulk,.fab'))return;
   // add mode: tap empty space in a day / row / column
   const z=e.target.closest('.view [data-drop]');
+  if(z&&S.selMode&&z.dataset.drop!=='newproj'){selZone(z);return}
   if(z&&z.dataset.drop==='newproj'){const info=dropInfo(e.clientX,e.clientY,e.target);openAdd(info,e.clientX,e.clientY);return}
   if(z&&(S.add||e.detail===2)){const info=dropInfo(e.clientX,e.clientY,e.target);if(info)openAdd(info,e.clientX,e.clientY);return}
   // weekly board: tap day number to toggle day off
@@ -2762,7 +2968,7 @@ document.addEventListener('click',e=>{
   if(dn_){const d=+dn_.closest('[data-day]').dataset.day;const i=S.off.indexOf(d);i<0?S.off.push(d):S.off.splice(i,1);save();render();toast(i<0?'Marked as a day off':'Day off cleared');return}
   if(!e.target.closest('.addbox'))closeAdd();
 });
-addEventListener('storage',e=>{if(e.key!==LS||!e.newValue)return;try{const d=JSON.parse(e.newValue);if(!d||!d.items)return;adopt(d);renderTop();render();liveRefresh();toast('Updated with changes made in another tab or window',false,null,null,5000)}catch(_){}});
+addEventListener('storage',e=>{if(e.key!==LS||!e.newValue)return;try{const d=JSON.parse(e.newValue);if(!d||!d.items)return;PEND=null;adopt(d);renderTop();render();liveRefresh();toast('Updated with changes made in another tab or window',false,null,null,5000)}catch(_){}});
 let INQ=''; // a half-typed Inbox idea survives redraws until Enter
 document.addEventListener('input',e=>{
   if(e.target.id==='q'){S.q=e.target.value;render()}
@@ -2772,8 +2978,8 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-inqdone]')){con
 document.addEventListener('keydown',e=>{
   if((e.target.id==='inq'||e.target.id==='inbq')&&e.key==='Escape'){e.target.blur();return}
   if((e.target.id==='inq'||e.target.id==='inbq')&&e.key==='Enter'&&e.target.value.trim()){INQ='';createItem(e.target.value.trim(),{inbox:true,day:T0});return}
-  if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.target.closest('input,textarea')){e.preventDefault();undo()}
-  if(e.key==='Escape'){closePop();closeAdd();if(S.add){S.add=false;render()}}
+  if((e.metaKey||e.ctrlKey)&&(e.key==='z'||e.key==='Z'||e.key==='y')&&!e.target.closest('input,textarea')){e.preventDefault();(e.shiftKey||e.key==='y')?redo():undo()}
+  if(e.key==='Escape'){if(S.selMode&&sel.size&&!popEl){sel.clear();render();return}closePop();closeAdd();if(S.add){S.add=false;render()}}
   if(e.target.closest('input,textarea'))return;
   if(e.key==='n'||e.key==='a'){S.add=!S.add;render()}
   if(e.key==='t'){act({dataset:{act:'today'}})}
@@ -2845,7 +3051,7 @@ view.addEventListener('touchmove',e=>{if(!pz||e.touches.length!==2)return;e.prev
 view.addEventListener('touchend',e=>{if(e.touches.length<2&&pz){pz=null;if(S.view==='cal'){clearTimeout(setCW.t);setCW.t=setTimeout(()=>{const fy=view.clientHeight/2;rCal(calFocus(fy),fy);save()},120)}if(S.view==='gantt'){clearTimeout(setGW.t);setGW.t=setTimeout(()=>{flip(()=>rGantt());save()},120)}}});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
-initCalScroll();load();renderTop();render();initSync();applyMode();
+initCalScroll();load();renderTop();render();if(BROKEN)showBroken();initSync();applyMode();
 if(upgraded){save(true);setTimeout(()=>toast('Data updated for v0.16 (a backup was saved first). More → Reset sample data shows the new sample.',false,null,null,9000),700)}
 setTimeout(()=>checkUpdate(true),1500);
 setTimeout(bkAuto,2500);

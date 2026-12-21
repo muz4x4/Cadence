@@ -8,8 +8,8 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: 'http://127.0.0.1:8099', viewport: { width: 820, height: 1180 }, hasTouch: true,
     serviceWorkers: 'block' },   // so every test runs the files in this folder, not a saved copy
-  // Each version of the app is tested in both engines. `main` joins the list once it has the v0.28 safety fix.
-  projects: ['beta'].flatMap(app => [
+  // Each version of the app is tested in both engines.
+  projects: ['main', 'beta'].flatMap(app => [
     { name: `${app}-chrome`, use: { browserName: 'chromium', app } },
     { name: `${app}-safari`, use: { browserName: 'webkit', app } },
   ]),
