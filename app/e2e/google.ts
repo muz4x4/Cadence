@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Page, Route } from '@playwright/test';
 import type { Plan } from '../src/domain/types';
 import { DRIVE_SCOPE } from '../src/sync/googleProject';
@@ -8,7 +9,6 @@ interface PretendFile {
   readonly appProperties: Record<string, string>;
   readonly owner: string;
   content: string;
-  version: number;
   modifiedTime: string;
   trashed: boolean;
 }
@@ -54,7 +54,6 @@ export class PretendGoogle {
       ...details,
       id: `file${this.files.length + 1}`,
       owner,
-      version: 1,
       trashed: false,
       modifiedTime: '2027-02-10T00:00:00Z',
     };
@@ -121,7 +120,6 @@ export class PretendGoogle {
       if (file.owner !== user) return reply({ error: { message: 'You may only view this' } }, 403);
       if (url.pathname.startsWith('/upload/')) file.content = body;
       else file.trashed = true;
-      file.version++;
     }
     return reply(url.searchParams.get('alt') === 'media' ? file.content : this.details(file));
   }
@@ -134,9 +132,9 @@ export class PretendGoogle {
     return this.add({ ...JSON.parse(details), content: content.trim() });
   }
 
-  private details = ({ id, version, trashed, modifiedTime, appProperties, owner }: PretendFile) => ({
+  private details = ({ id, content, trashed, modifiedTime, appProperties, owner }: PretendFile) => ({
     id,
-    version: String(version),
+    md5Checksum: createHash('md5').update(content).digest('hex'),
     trashed,
     createdTime: '2027-02-10T00:00:00Z',
     modifiedTime,

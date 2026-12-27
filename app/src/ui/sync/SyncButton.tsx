@@ -40,7 +40,7 @@ export function SyncButton({ onOpenDetails }: { onOpenDetails: () => void }) {
     >
       <span className={styles.light} data-busy={state === 'syncing'} />
       <span>{text}</span> {state === 'not connected' && <span className={styles.detail}>Google Drive</span>}
-      {syncedAt && state !== 'syncing' && <time className={styles.detail}>{formatMoment(syncedAt)}</time>}
+      {syncedAt && <time className={styles.detail}>{formatMoment(syncedAt)}</time>}
     </button>
   );
 }

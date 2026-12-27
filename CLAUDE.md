@@ -4,7 +4,7 @@ Planning app for a multi-campus church's comms director (Kate). TypeScript and R
 
 ## Where things are
 - `app/` is the source. `app/README.md` explains the code.
-- `index.html`, `assets/`, `manifest.json` and the icons in the top folder are built from it. Never edit them by hand.
+- `index.html`, `assets/`, `manifest.json`, `sw.js`, `version.json` and the icons in the top folder are built from it. Never edit them by hand.
 - `privacy.html` is the policy that the Google sign-in set-up links to. Keep it at that address.
 - The first Cadence, a single HTML file, was removed after commit `631fd98`.
 

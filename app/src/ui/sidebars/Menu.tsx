@@ -6,16 +6,15 @@ import { byOrder } from '../../domain/order';
 import { activeRecords, newId, updateRecord } from '../../domain/records';
 import type { SavedView, ViewSettings } from '../../domain/types';
 import { useCanEdit, usePlan, useRun } from '../../state/PlanContext';
-import { useSyncServices } from '../../state/SyncContext';
 import { ColourDot } from '../common/ColourDot';
 import controls from '../common/controls.module.css';
 import { NameButton } from '../common/NameButton';
-import { PLAN_NAMES } from '../common/planNames';
 import { RemoveButton } from '../common/RemoveButton';
 import { SortableList, SortableRow } from '../common/SortableList';
 import { Fold } from './Fold';
 import styles from './Menu.module.css';
 import { Sidebar } from './Sidebar';
+import { VersionButton } from './VersionButton';
 
 interface MenuProps {
   settings: ViewSettings;
@@ -39,7 +38,6 @@ export function Menu(props: MenuProps) {
   const plan = usePlan();
   const run = useRun();
   const canEdit = useCanEdit();
-  const { kind } = useSyncServices();
 
   const views = activeRecords(plan, 'views').sort(byOrder);
   const starred = views.filter((view) => view.starred);
@@ -173,9 +171,7 @@ export function Menu(props: MenuProps) {
           <Settings size={16} />
           Settings
         </button>
-        <p>
-          v{__APP_VERSION__} · {PLAN_NAMES[kind]}
-        </p>
+        <VersionButton />
       </footer>
     </Sidebar>
   );

@@ -28,7 +28,7 @@ import { SettingsDialog } from './settings/SettingsDialog';
 import { FilterBar } from './sidebars/FilterBar';
 import { InboxPanel } from './sidebars/InboxPanel';
 import { Menu } from './sidebars/Menu';
-import { PlanStrip } from './sync/PlanStrip';
+import { PlanBanner } from './sync/PlanBanner';
 import { useToday } from './useToday';
 import { useUndoKeys } from './useUndoKeys';
 
@@ -192,113 +192,115 @@ export function App() {
     <CardContext value={cardSettings}>
       <DragContext value={drag.state}>
         <DndContext {...drag.contextProps}>
-          <div className={styles.app} data-dragging={isDragging}>
-            {openPanels.includes('menu') && (
-              <Menu
-                settings={settings}
-                viewId={viewId}
-                dashboardGroupId={dashboardGroup?.id ?? null}
-                openFolds={openFolds}
-                onToggleFold={toggleFold}
-                onOpenView={(saved) => showInGrid(() => view.openView(saved))}
-                onShowAll={() => showInGrid(() => view.showOnly([]))}
-                onShowProject={(id) => showInGrid(() => view.showOnly([id]))}
-                onOpenDashboard={(id) => {
-                  setDashboardId(id);
-                  view.uncoverGrid();
-                }}
-                onEditProject={(id) => setEditing({ kind: 'project', id })}
-                onOpenSettings={openSettings}
-                onClose={() => view.togglePanel('menu')}
-              />
-            )}
-            {openPanels.includes('filters') && (
-              <FilterBar
-                settings={settings}
-                facets={facets}
-                viewId={viewId}
-                openFolds={openFolds}
-                onToggleFold={toggleFold}
-                onChange={(changes) => {
-                  setDashboardId(null);
-                  view.changeSettings(changes);
-                }}
-                onSaveView={saveView}
-                onUpdateView={() =>
-                  viewId && run((current) => updateRecord(current, 'views', viewId, { settings }))
-                }
-                onClose={() => view.togglePanel('filters')}
-              />
-            )}
-
-            <main className={styles.main}>
-              <PlanStrip onSwitch={openPlanAndDrive} />
-              {saveFailed && (
-                <p className={styles.warning} role="alert">
-                  Your last change couldn’t be saved on this device. Keep this page open and tell Muz.
-                </p>
-              )}
-              <div className={styles.grid} inert={dashboardGroup !== undefined}>
-                <Toolbar
+          <div className={styles.screen}>
+            <PlanBanner onSwitch={openPlanAndDrive} />
+            <div className={styles.app} data-dragging={isDragging}>
+              {openPanels.includes('menu') && (
+                <Menu
                   settings={settings}
-                  facets={facets}
-                  firstDate={columns.firstDate}
-                  today={today}
-                  openPanels={openPanels}
-                  inboxCount={inboxItems(plan).length}
-                  onChange={view.changeSettings}
-                  onGoToDate={columns.scrollToDate}
-                  onOpenPanel={view.togglePanel}
-                  onOpenPlanAndDrive={openPlanAndDrive}
-                />
-                <Grid
-                  plan={plan}
-                  settings={settings}
-                  today={today}
-                  facets={facets}
-                  rowFacet={rowFacet}
-                  colourFacet={colourFacet}
-                  scroller={scroller}
-                  columns={columns}
-                  onChange={view.changeSettings}
-                  onAdd={addToRow}
-                  onOpenItem={openItem}
-                  onOpenYear={(date) => {
-                    columns.scrollToDate(date);
-                    view.changeSettings({ scale: 'month' });
+                  viewId={viewId}
+                  dashboardGroupId={dashboardGroup?.id ?? null}
+                  openFolds={openFolds}
+                  onToggleFold={toggleFold}
+                  onOpenView={(saved) => showInGrid(() => view.openView(saved))}
+                  onShowAll={() => showInGrid(() => view.showOnly([]))}
+                  onShowProject={(id) => showInGrid(() => view.showOnly([id]))}
+                  onOpenDashboard={(id) => {
+                    setDashboardId(id);
+                    view.uncoverGrid();
                   }}
+                  onEditProject={(id) => setEditing({ kind: 'project', id })}
+                  onOpenSettings={openSettings}
+                  onClose={() => view.togglePanel('menu')}
                 />
-              </div>
-              {canEdit && !isDragging && !dashboardGroup && <AddButton onAdd={startNew} />}
-              {dashboardGroup && (
-                <div className={styles.dashboard}>
-                  <Dashboard
-                    groupId={dashboardGroup.id}
+              )}
+              {openPanels.includes('filters') && (
+                <FilterBar
+                  settings={settings}
+                  facets={facets}
+                  viewId={viewId}
+                  openFolds={openFolds}
+                  onToggleFold={toggleFold}
+                  onChange={(changes) => {
+                    setDashboardId(null);
+                    view.changeSettings(changes);
+                  }}
+                  onSaveView={saveView}
+                  onUpdateView={() =>
+                    viewId && run((current) => updateRecord(current, 'views', viewId, { settings }))
+                  }
+                  onClose={() => view.togglePanel('filters')}
+                />
+              )}
+
+              <main className={styles.main}>
+                {saveFailed && (
+                  <p className={styles.warning} role="alert">
+                    Your last change couldn’t be saved on this device. Keep this page open and tell Muz.
+                  </p>
+                )}
+                <div className={styles.grid} inert={dashboardGroup !== undefined}>
+                  <Toolbar
+                    settings={settings}
+                    facets={facets}
+                    firstDate={columns.firstDate}
                     today={today}
                     openPanels={openPanels}
+                    inboxCount={inboxItems(plan).length}
+                    onChange={view.changeSettings}
+                    onGoToDate={columns.scrollToDate}
                     onOpenPanel={view.togglePanel}
-                    onPickLabel={(id) => showInGrid(() => view.showOnly([id]))}
-                    onOpenSettings={openSettings}
-                    onClose={() => setDashboardId(null)}
+                    onOpenPlanAndDrive={openPlanAndDrive}
+                  />
+                  <Grid
+                    plan={plan}
+                    settings={settings}
+                    today={today}
+                    facets={facets}
+                    rowFacet={rowFacet}
+                    colourFacet={colourFacet}
+                    scroller={scroller}
+                    columns={columns}
+                    onChange={view.changeSettings}
+                    onAdd={addToRow}
+                    onOpenItem={openItem}
+                    onOpenYear={(date) => {
+                      columns.scrollToDate(date);
+                      view.changeSettings({ scale: 'month' });
+                    }}
                   />
                 </div>
-              )}
-            </main>
+                {canEdit && !isDragging && !dashboardGroup && <AddButton onAdd={startNew} />}
+                {dashboardGroup && (
+                  <div className={styles.dashboard}>
+                    <Dashboard
+                      groupId={dashboardGroup.id}
+                      today={today}
+                      openPanels={openPanels}
+                      onOpenPanel={view.togglePanel}
+                      onPickLabel={(id) => showInGrid(() => view.showOnly([id]))}
+                      onOpenSettings={openSettings}
+                      onClose={() => setDashboardId(null)}
+                    />
+                  </div>
+                )}
+              </main>
 
-            {openPanels.length > 0 && (
-              <button
-                type="button"
-                className={styles.scrim}
-                aria-label="Back to the grid"
-                onClick={view.uncoverGrid}
-              />
-            )}
-            {openPanels.includes('inbox') && (
-              <InboxPanel
-                onAdd={(title) => run((current) => addItem(current, newId(), newItem({ title })))}
-                onClose={() => view.togglePanel('inbox')}
-              />
-            )}
+              {openPanels.length > 0 && (
+                <button
+                  type="button"
+                  className={styles.scrim}
+                  aria-label="Back to the grid"
+                  onClick={view.uncoverGrid}
+                />
+              )}
+              {openPanels.includes('inbox') && (
+                <InboxPanel
+                  onAdd={(title) => run((current) => addItem(current, newId(), newItem({ title })))}
+                  onClose={() => view.togglePanel('inbox')}
+                />
+              )}
+            </div>
           </div>
 
           <DragOverlay className={styles.overlay} dropAnimation={null} {...overlayProps}>

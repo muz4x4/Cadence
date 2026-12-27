@@ -11,7 +11,8 @@ import { type Account, PlanSync, WrongAccountError } from './planSync';
 /** One pretend file in Drive, shared by every device in a test. */
 class PretendFile {
   text: string | null = null;
-  version = 0;
+  reads = 0;
+  private looks = 0;
   writes = 0;
   problem: Error | null = null;
   /** Runs once, just before the next write lands. */
@@ -28,6 +29,7 @@ class PretendFile {
         return this.details();
       },
       read: async () => {
+        this.reads++;
         if (this.text === 'damaged') throw new UnreadableFileError();
         return JSON.parse(this.text ?? 'null');
       },
@@ -46,13 +48,14 @@ class PretendFile {
 
   put(plan: Plan) {
     this.text = JSON.stringify(plan);
-    this.version++;
   }
 
   private details(): DriveFile {
     if (this.problem) throw this.problem;
     if (this.text === null) throw new DriveError('missing');
-    return { id: 'file', version: String(this.version), trashed: false, createdTime: '', modifiedTime: '' };
+    // Drive's own work on a file changes its details, but not what it holds.
+    const modifiedTime = `look ${++this.looks}`;
+    return { id: 'file', md5Checksum: this.text, trashed: false, createdTime: '', modifiedTime };
   }
 }
 
@@ -108,6 +111,17 @@ describe('two devices', () => {
       await iphone.sync.sync();
     }
     expect(file.writes).toBe(1);
+  });
+
+  it('don’t fetch back what they have just sent', async () => {
+    const { ipad } = await both();
+    const { reads } = file;
+    ipad.add('Post');
+    const states: string[] = [];
+    ipad.sync.subscribe(() => states.push(ipad.sync.getStatus().state));
+    for (let round = 0; round < 3; round++) await ipad.sync.sync();
+    expect(file.reads).toBe(reads);
+    expect(states).toEqual(['syncing', 'synced']);
   });
 
   it('lose nothing when both write at the same moment', async () => {

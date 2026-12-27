@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  padding: calc(var(--top-inset) + 10px) 16px 10px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }

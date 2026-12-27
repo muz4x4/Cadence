@@ -3,7 +3,7 @@
 const FILES = 'https://www.googleapis.com/drive/v3/files';
 const UPLOADS = 'https://www.googleapis.com/upload/drive/v3/files';
 const FOLDER = 'application/vnd.google-apps.folder';
-const FIELDS = 'id,version,trashed,createdTime,modifiedTime,appProperties,owners(displayName)';
+const FIELDS = 'id,md5Checksum,trashed,createdTime,modifiedTime,appProperties,owners(displayName)';
 const GIVE_UP_AFTER_MS = 60_000;
 
 /** Labels that only this app can see. They say what a file is, whatever she renames it to. */
@@ -11,8 +11,11 @@ export type Marks = Readonly<Record<string, string>>;
 
 export interface DriveFile {
   readonly id: string;
-  /** Goes up whenever the file changes. */
-  readonly version: string;
+  /**
+   * A fingerprint of the contents. Folders have none. Drive's own version number is no use for spotting
+   * changes, as it also goes up for Drive's own work on a file, seconds after it was saved.
+   */
+  readonly md5Checksum?: string;
   readonly trashed: boolean;
   readonly createdTime: string;
   readonly modifiedTime: string;

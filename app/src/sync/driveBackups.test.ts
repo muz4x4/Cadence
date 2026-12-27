@@ -7,7 +7,6 @@ import { DriveBackups } from './driveBackups';
 const drive = new Drive({ getToken: () => 'pass', dropToken: () => {} });
 const file = (id: string, day: string): DriveFile => ({
   id,
-  version: '1',
   trashed: false,
   createdTime: '',
   modifiedTime: `${day}T09:00:00Z`,

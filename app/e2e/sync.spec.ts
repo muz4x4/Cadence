@@ -29,6 +29,8 @@ test.beforeEach(async ({ page }) => {
 
 /** The traffic light. Its words change, so it is found by its colour. */
 const syncButton = (page: Page) => page.locator('button[data-light]');
+/** Says that this is the demo, or someone else's plan. Her real plan has none. */
+const banner = (page: Page) => page.getByRole('complementary', { name: 'Which plan this is' });
 const synced = (page: Page) => expect(syncButton(page)).toHaveText(/^Synced/);
 
 async function openPlanAndDrive(page: Page) {
@@ -61,6 +63,30 @@ test('connects to Google Drive once, and sends each change there', async ({ page
   await page.reload();
   await synced(page);
   expect(google.signIns).toBe(1);
+});
+
+test('keeps the top line still while it syncs', async ({ page }) => {
+  await openWith(page, POST);
+  // On an iPad this leaves the least room that must still fit on one line.
+  if ((page.viewportSize()?.width ?? 0) > 1000) {
+    await openPanel(page, 'Menu');
+    await openPanel(page, 'Filters');
+    await closePanel(page, 'Inbox');
+  }
+  const places = async () => [
+    await page.getByRole('button', { name: 'Today', exact: true }).boundingBox(),
+    await syncButton(page).boundingBox(),
+    await page.getByRole('button', { name: 'Undo', exact: true }).boundingBox(),
+    await page.getByRole('button', { name: 'Redo', exact: true }).boundingBox(),
+  ];
+  const before = await places();
+  const tops = before.map((box) => box && Math.round(box.y + box.height / 2));
+  expect(new Set(tops).size).toBe(1);
+  await connectDrive(page);
+  expect(await places()).toEqual(before);
+  google.isReachable = false;
+  await expect(syncButton(page)).toHaveText(/^Offline/);
+  expect(await places()).toEqual(before);
 });
 
 test('shows a change from another device by itself', async ({ page, context }) => {
@@ -154,7 +180,7 @@ test('keeps the demo and real plans apart', async ({ page }) => {
   await connectDrive(page);
   await openPlanAndDrive(page);
   await page.getByRole('button', { name: 'Real plan', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^Demo plan: for practice/ })).toHaveCount(0);
+  await expect(banner(page)).toHaveCount(0);
   await expect(row(page, 'Redlands')).toBeVisible();
   await expect(card(page, 'Post')).toHaveCount(0);
   await closePanel(page, 'Menu');
@@ -179,10 +205,10 @@ test('a tab keeps to its own plan when another tab changes plans', async ({ page
   await other.goto('/');
   await openPlanAndDrive(other);
   await other.getByRole('button', { name: 'Real plan', exact: true }).click();
-  await expect(other.getByRole('button', { name: /^Demo plan: for practice/ })).toHaveCount(0);
+  await expect(banner(other)).toHaveCount(0);
   await page.reload();
   await expect(card(page, 'Post')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Demo plan: for practice/ })).toBeVisible();
+  await expect(banner(page)).toHaveText(/^Demo plan for practice only/);
 });
 
 test.describe('backups', () => {
@@ -271,7 +297,7 @@ test('shows someone else’s plan without letting it be changed', async ({ page 
   await openPlanAndDrive(page);
   await page.getByRole('button', { name: 'Kate’s plan (view only)' }).click();
 
-  await expect(page.getByRole('button', { name: /^View only: Kate’s plan/ })).toBeVisible();
+  await expect(banner(page)).toHaveText(/^View only Kate’s plan/);
   await expect(card(page, 'Easter post')).toBeVisible();
   await expect(card(page, 'Post').filter({ hasText: /^Post/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
@@ -287,7 +313,6 @@ test('shows someone else’s plan without letting it be changed', async ({ page 
     'real',
     addItem(plan, 'new', { ...BLANK_ITEM, title: 'Fresh from Kate', date: THURSDAY }),
   );
-  file.version++;
   const fresh = file.content;
   await expect(card(page, 'Fresh from Kate')).toBeVisible();
   expect(file.content).toBe(fresh);

@@ -1,7 +1,14 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
 .app {
   position: relative;
   display: flex;
-  height: 100dvh;
+  flex: 1;
+  min-height: 0;
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
@@ -13,7 +20,9 @@
   min-width: 0;
 }
 
+/* The toolbar fits itself to this width, which the sidebars take from. */
 .grid {
+  container-type: inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;

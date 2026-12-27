@@ -50,7 +50,7 @@ The iPad and iPhone browser tests use WebKit. Without it, run `TOUCH_BROWSER=chr
 
 ## Releasing
 
-GitHub Pages serves the top folder of `main` at <https://muz4x4.github.io/Cadence/>. `npm run build` puts the built app there: `index.html`, `assets/`, `manifest.json` and the icons. Never edit those by hand. Raise `version` in `package.json`, build, and commit the lot. The Tests check fails if the built files don't match their source.
+GitHub Pages serves the top folder of `main` at <https://muz4x4.github.io/Cadence/>. `npm run build` puts the built app there: `index.html`, `assets/`, `manifest.json`, `sw.js`, `version.json` and the icons. Copies of the app that are already open read `version.json` to see that there is a newer one. Never edit those by hand. Raise `version` in `package.json`, build, and commit the lot. The Tests check fails if the built files don't match their source.
 
 ## Not built yet
 

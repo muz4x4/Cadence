@@ -58,33 +58,38 @@ export function Toolbar(props: ToolbarProps) {
           </button>
         ))}
       </fieldset>
-      <button type="button" className={controls.button} onClick={() => onGoToDate(today)}>
+      <button
+        type="button"
+        className={`${controls.button} ${styles.today}`}
+        onClick={() => onGoToDate(today)}
+      >
         Today
       </button>
       <DateJump date={firstDate} today={today} onPick={onGoToDate} />
 
-      <div className={styles.space} />
-      <SyncButton onOpenDetails={onOpenPlanAndDrive} />
-      <button
-        type="button"
-        className={controls.iconButton}
-        aria-label="Undo"
-        title="Undo"
-        disabled={!canUndo}
-        onClick={undo}
-      >
-        <Undo2 size={18} />
-      </button>
-      <button
-        type="button"
-        className={controls.iconButton}
-        aria-label="Redo"
-        title="Redo"
-        disabled={!canRedo}
-        onClick={redo}
-      >
-        <Redo2 size={18} />
-      </button>
+      <div className={styles.changes}>
+        <SyncButton onOpenDetails={onOpenPlanAndDrive} />
+        <button
+          type="button"
+          className={`${controls.iconButton} ${styles.step}`}
+          aria-label="Undo"
+          title="Undo"
+          disabled={!canUndo}
+          onClick={undo}
+        >
+          <Undo2 size={18} />
+        </button>
+        <button
+          type="button"
+          className={`${controls.iconButton} ${styles.step}`}
+          aria-label="Redo"
+          title="Redo"
+          disabled={!canRedo}
+          onClick={redo}
+        >
+          <Redo2 size={18} />
+        </button>
+      </div>
       <PanelButton
         panel="inbox"
         label="Inbox"
