@@ -1,0 +1,76 @@
+.jump {
+  position: relative;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding-inline: 6px;
+  font-size: 16px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.calendar {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 6px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+
+/* On a phone it is centred on the screen, where all of it fits. */
+@media (max-width: 599px) {
+  .jump {
+    position: static;
+  }
+
+  .calendar {
+    top: 100%;
+  }
+}
+
+.name {
+  margin-bottom: 8px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 34px);
+}
+
+.days > * {
+  height: 34px;
+  border-radius: 50%;
+  line-height: 34px;
+  text-align: center;
+}
+
+.days span {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.days button:hover {
+  background: var(--surface-press);
+}
+
+.days button[data-outside='true'] {
+  color: #a5abb5;
+}
+
+.days button[aria-current='date'] {
+  background: var(--ink);
+  color: #fff;
+}

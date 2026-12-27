@@ -1,0 +1,48 @@
+.app {
+  position: relative;
+  display: flex;
+  height: 100dvh;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+.main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Tapping the grid beside an open sidebar closes it, on screens where they overlap. */
+.scrim {
+  display: none;
+}
+
+@media (max-width: 999px) {
+  .scrim {
+    position: absolute;
+    z-index: 7;
+    inset: 0;
+    display: block;
+    background: rgb(29 33 41 / 0.2);
+  }
+
+  .app[data-dragging='true'] .scrim {
+    display: none;
+  }
+}
+
+.warning {
+  padding: 8px 14px;
+  background: #fde3e1;
+  color: #8f1d1d;
+  font-weight: 600;
+}
+
+.overlay {
+  /* So that the drop target can be found beneath it. */
+  pointer-events: none;
+  cursor: grabbing;
+  rotate: 1.5deg;
+  filter: drop-shadow(0 8px 16px rgb(29 33 41 / 0.25));
+}

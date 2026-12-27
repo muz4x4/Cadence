@@ -7,6 +7,15 @@ Planning app for a multi-campus church's comms director (Kate). One static page,
 - The code is the same file in both. It detects beta from the address (`BETA`), which switches storage keys, backups and labels.
 - Build every change in `beta/` first. Never edit the root `index.html` directly.
 
+## New app (`app/` and `next/`)
+The replacement for both copies above, in TypeScript and React. `app/README.md` explains the code.
+- `app/` is the source. `next/` is the built app, served at `/Cadence/next/`. Never edit `next/` by hand.
+- It is separate from `/` and `beta/`: it shares no code with them, and its storage keys start with `cadence.next.`.
+- Sample data only until its sync and backups are built and tested.
+- For a new version, raise `version` in `app/package.json` and commit `app/` and `next/` together, by pull request.
+- Before pushing, in `app/`: `npm run lint`, `npm test`, `npm run build`, `npm run e2e`.
+- Keep the layers apart: rules and actions in `src/domain`, saving in `src/storage`, screens in `src/ui`. No unused code.
+
 ## Beta release
 1. Change `beta/index.html`. Set the new version in `const VERSION` there and in `beta/version.json`; they must match or the update check misleads people.
 2. Update the in-app help and `beta/guide/` if anything the user sees has changed.

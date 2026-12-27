@@ -1,0 +1,71 @@
+/* Buttons and boxes shared by every screen. */
+
+.button,
+.primary,
+.danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.button:hover {
+  background: var(--surface-soft);
+}
+
+.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.iconButton {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+}
+
+.iconButton:hover,
+.iconButton[aria-pressed='true'],
+.iconButton[aria-expanded='true'] {
+  background: var(--surface-press);
+  color: var(--ink);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+@media (pointer: coarse) {
+  .button,
+  .primary,
+  .danger,
+  .input {
+    min-height: 40px;
+  }
+
+  .iconButton {
+    width: 40px;
+    height: 40px;
+  }
+}

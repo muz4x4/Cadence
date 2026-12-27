@@ -1,0 +1,44 @@
+name: Grid app
+
+on:
+  pull_request:
+    paths: ['app/**', 'next/**', '.github/workflows/grid-app.yml']
+  push:
+    branches: [main]
+    paths: ['app/**', 'next/**', '.github/workflows/grid-app.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Type check and build
+        run: npm run build
+      - name: The built app in next/ matches its source
+        run: |
+          if [ -n "$(git status --porcelain -- ../next)" ]; then
+            git status --short -- ../next
+            echo "::error::next/ is out of date. Run 'npm run build' in app/ and commit next/."
+            exit 1
+          fi
+      - name: Install the test browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Browser tests
+        run: npm run e2e

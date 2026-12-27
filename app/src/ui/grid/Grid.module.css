@@ -1,0 +1,175 @@
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  -webkit-overflow-scrolling: touch;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.headings,
+.row {
+  display: flex;
+}
+
+/* Room for the columns that aren't drawn. The first heading stays put, outside it. */
+.headings > :nth-child(2),
+.row > :nth-child(2) {
+  margin-left: var(--before);
+}
+
+.headings {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.corner,
+.rowHeading {
+  position: sticky;
+  z-index: 3;
+  left: 0;
+  flex: none;
+  width: var(--row-heading-width);
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.corner {
+  padding: 6px;
+}
+
+/* The word sits above the box, as in Kate's sketch. */
+.corner label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.corner select {
+  width: 100%;
+}
+
+.heading,
+.cell {
+  flex: none;
+  width: var(--column-width);
+  border-right: 1px solid var(--line);
+}
+
+.heading {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  padding-block: 8px;
+}
+
+.heading h3 {
+  padding-inline: 10px;
+  font-size: 14px;
+}
+
+.heading small {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.heading[data-today='true'] h3 {
+  color: var(--focus);
+}
+
+.flag {
+  width: max-content;
+  max-width: 60%;
+  padding: 2px 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--milestone);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flag small {
+  color: inherit;
+}
+
+.rows {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.row {
+  flex: 1 0 auto;
+  min-height: 84px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rowHeading {
+  padding: 12px 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.rowHeading[data-unassigned='true'] {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+}
+
+.cell[data-today='true'] {
+  background: #f5f8ff;
+}
+
+.cell[data-over='true'] {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.add {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 30px;
+  border-radius: 8px;
+  color: transparent;
+}
+
+.add:hover,
+.add:focus-visible {
+  background: var(--surface-press);
+  color: var(--ink-soft);
+}
+
+.count {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-press);
+  font-weight: 600;
+}
+
+.milestoneLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--milestone);
+  opacity: 0.75;
+  pointer-events: none;
+}

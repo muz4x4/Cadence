@@ -8,6 +8,8 @@ export const test = base.extend({
   page: async ({ page, drive }, use) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    // Always a Wednesday: some tests put a tile on today and one on tomorrow, which on a Sunday is next week.
+    await page.clock.setFixedTime(new Date('2026-12-16T10:00:00'));
     await page.route(u => u.hostname !== '127.0.0.1', r => r.abort());
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
     await page.route('https://www.googleapis.com/**', r => {
