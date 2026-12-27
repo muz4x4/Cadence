@@ -34,7 +34,7 @@ const TIME_STEP_MS = 30_000;
 /**
  * Keeps the plan on this device and the file in Drive the same. It never decides which copy wins:
  * each record's newer version does. So nothing is lost if a sync stops halfway, or if two devices
- * write at once. Whichever finds its changes missing from the file puts them back.
+ * write at once: whichever writes last puts back what it wrote over.
  */
 export class PlanSync {
   private readonly listeners = new Set<() => void>();
@@ -44,8 +44,8 @@ export class PlanSync {
   /** What to tell her if she signed in to a different account. It stands until she signs in again. */
   private wrongAccount: string | null = null;
   private fileId: string | null = null;
-  /** What the file held when it was last read or written, and the fingerprint of that. */
-  private remote: { readonly plan: Plan; readonly fingerprint: string } | null = null;
+  /** What the file held when it was last read or written, and its details then. */
+  private remote: { readonly plan: Plan; readonly file: DriveFile } | null = null;
   private retryAt = 0;
 
   constructor(
@@ -114,19 +114,35 @@ export class PlanSync {
       ? await this.file.check(this.fileId)
       : await this.file.open(this.store.getPlan());
     this.fileId = file.id;
-    if (this.remote?.fingerprint === fingerprintOf(file)) return;
+    if (this.remote && fingerprintOf(this.remote.file) === fingerprintOf(file)) return;
     this.show('syncing');
     const plan = await this.file.read(file.id);
     this.store.join(plan);
-    this.remote = { plan, fingerprint: fingerprintOf(file) };
+    this.remote = { plan, file };
   }
 
   private async upload(): Promise<void> {
     if (!this.fileId || !this.file.write || this.isUploaded()) return;
     this.show('syncing');
     const plan = this.store.getPlan();
+    const seen = this.remote?.file;
     const file = await this.file.write(this.fileId, plan);
-    this.remote = { plan, fingerprint: fingerprintOf(file) };
+    this.remote = { plan, file };
+    if (seen) await this.recover(seen, file);
+  }
+
+  /**
+   * Another device may have saved in the moment between looking at the file and writing it. Its changes
+   * are joined in here, and go back with the next upload, so they don't wait until it is next opened.
+   */
+  private async recover(seen: DriveFile, written: DriveFile): Promise<void> {
+    try {
+      const plans = (await this.file.readOverwritten?.(seen, written)) ?? [];
+      for (const plan of plans) this.store.join(plan);
+    } catch (error) {
+      // The upload itself worked, and the other device still has its changes to put back.
+      console.warn(error);
+    }
   }
 
   /** Whether Drive has everything that is here. */
