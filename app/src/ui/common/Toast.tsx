@@ -1,9 +1,15 @@
 import { useEffect } from 'react';
+import type { Plan } from '../../domain/types';
 import styles from './Toast.module.css';
 
 export interface ToastMessage {
   readonly text: string;
-  readonly action?: { readonly label: string; readonly run: () => void };
+  readonly action?: {
+    readonly label: string;
+    readonly run: () => void;
+    /** The plan it applies to. The message goes once the plan has changed again. */
+    readonly lastsUntilAfter: Plan;
+  };
 }
 
 const SHOWN_FOR_MS = 8000;

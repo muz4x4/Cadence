@@ -46,6 +46,13 @@
   color: var(--ink);
 }
 
+.iconButton:disabled {
+  background: none;
+  color: var(--ink-soft);
+  opacity: 0.35;
+  cursor: default;
+}
+
 .input {
   width: 100%;
   min-width: 0;
@@ -68,4 +75,17 @@
     width: 40px;
     height: 40px;
   }
+}
+
+/* The buttons at the foot of a pop-up. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* A button that sits at the start of its line instead of filling it. */
+.start {
+  justify-self: start;
 }

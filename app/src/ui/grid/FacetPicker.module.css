@@ -1,23 +1,106 @@
 .picker {
+  position: relative;
+  min-width: 0;
+}
+
+.current {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 4px 0 6px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.current:hover,
+.current[aria-expanded='true'] {
+  background: var(--surface-press);
+}
+
+.current strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.current svg {
+  flex: none;
   color: var(--ink-soft);
 }
 
-.picker select {
-  min-height: 34px;
-  max-width: 140px;
-  padding: 0 6px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+.label {
+  width: 40px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+/* There is room for the word or the icon, not both. */
+.current > svg:first-child {
+  display: none;
+}
+
+.choices {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  min-width: 190px;
+  max-width: 260px;
+  padding: 5px;
+  border-radius: var(--radius);
   background: var(--surface);
-  color: var(--ink);
-  font-weight: 550;
+  box-shadow: var(--shadow);
+}
+
+.choices button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px 0 6px;
+  border-radius: 7px;
+}
+
+.choices button:hover {
+  background: var(--surface-press);
+}
+
+.choices button[aria-pressed='true'] {
+  font-weight: 650;
+}
+
+.choices button[aria-pressed='false'] svg {
+  visibility: hidden;
+}
+
+.name {
+  flex: 1;
+  padding-inline: 4px 10px;
 }
 
 @media (pointer: coarse) {
-  .picker select {
-    min-height: 40px;
+  .current {
+    min-height: 36px;
+  }
+
+  .choices button {
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 599px) {
+  .label {
+    display: none;
+  }
+
+  .current > svg:first-child {
+    display: block;
   }
 }

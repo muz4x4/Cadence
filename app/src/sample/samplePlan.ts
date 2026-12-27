@@ -1,7 +1,15 @@
 import type { ColourId } from '../domain/colours';
 import { addDays, daysBetween, startOfWeek } from '../domain/dates';
 import { addItem, BLANK_ITEM, type ItemFields } from '../domain/itemActions';
-import { createRecord, EMPTY_PLAN } from '../domain/records';
+import {
+  addGroup,
+  addLabel,
+  addProject,
+  addView,
+  chooseDoneLabel,
+  choosePriorityGroup,
+} from '../domain/listActions';
+import { EMPTY_PLAN, updateRecord } from '../domain/records';
 import type { IsoDate, Plan, ViewSettings } from '../domain/types';
 
 /** Made-up data for trying the app. This repo is public, so nothing here may come from a real plan. */
@@ -43,6 +51,17 @@ const GROUPS: Record<string, Record<string, ColourId>> = {
     Missions: 'brown',
   },
   Status: { Idea: 'grey', 'To write': 'orange', 'In review': 'yellow', Ready: 'green', Done: 'blue' },
+  Priority: { High: 'red', Medium: 'yellow', Low: 'grey' },
+};
+
+/** How each campus is keeping up, so that the dashboards have something to say. */
+const PACES: Record<Campus, 'ahead' | 'on time' | 'slow' | 'behind'> = {
+  Mackenzie: 'ahead',
+  Ormeau: 'on time',
+  Redlands: 'slow',
+  Logan: 'behind',
+  City: 'on time',
+  Online: 'ahead',
 };
 
 /** A date by week (0 is this week) and weekday (0 is Monday). */
@@ -74,13 +93,20 @@ interface PlanStep {
   readonly channel: string;
   readonly title: string;
   readonly caption?: string;
+  readonly priority?: 'High' | 'Medium';
 }
 
 const FULL_PLAN: readonly PlanStep[] = [
   { days: -14, channel: 'Facebook', title: 'Save the date', caption: 'Who are you bringing? Tag them here.' },
   { days: -10, channel: 'Instagram', title: 'Behind the scenes' },
-  { days: -7, channel: 'Announcement', title: 'Invite a friend' },
-  { days: -2, channel: 'SMS', title: 'Reminder', caption: 'See you soon! Parking opens 45 minutes early.' },
+  { days: -7, channel: 'Announcement', title: 'Invite a friend', priority: 'Medium' },
+  {
+    days: -2,
+    channel: 'SMS',
+    title: 'Reminder',
+    caption: 'See you soon! Parking opens 45 minutes early.',
+    priority: 'High',
+  },
   { days: 2, channel: 'Instagram', title: 'Thank-you photos' },
 ];
 
@@ -96,6 +122,8 @@ interface Campaign {
   readonly project?: string;
   readonly ministry?: string;
   readonly plan: readonly PlanStep[];
+  /** How long it runs, up to its last day's end. */
+  readonly hours: number;
   /** Days after the first, for an event that runs longer than one. */
   readonly extraDays?: number;
   readonly dates: Partial<Record<Campus, readonly [...Slot, time: string]>>;
@@ -106,6 +134,7 @@ const CAMPAIGNS: readonly Campaign[] = [
     name: 'Carols',
     project: 'Carols',
     plan: FULL_PLAN,
+    hours: 2,
     dates: {
       Ormeau: [1, 5, '17:30'],
       Mackenzie: [1, 6, '18:00'],
@@ -120,6 +149,7 @@ const CAMPAIGNS: readonly Campaign[] = [
     project: 'Kids holiday club',
     ministry: 'Kids',
     plan: SHORT_PLAN,
+    hours: 3,
     extraDays: 2,
     dates: { Mackenzie: [4, 1, '09:00'], Redlands: [5, 1, '09:00'] },
   },
@@ -128,6 +158,7 @@ const CAMPAIGNS: readonly Campaign[] = [
     project: 'Alpha',
     ministry: 'Alpha',
     plan: SHORT_PLAN,
+    hours: 2,
     dates: {
       Mackenzie: [7, 1, '18:30'],
       City: [7, 1, '18:00'],
@@ -141,18 +172,21 @@ const CAMPAIGNS: readonly Campaign[] = [
     name: 'Baptism Sunday',
     ministry: 'Baptism',
     plan: SHORT_PLAN,
+    hours: 1,
     dates: { Mackenzie: [10, 6, '10:00'], Ormeau: [11, 6, '09:30'], Logan: [12, 6, '10:00'] },
   },
   {
     name: 'Annual meeting',
     project: 'Annual meeting',
     plan: SHORT_PLAN,
+    hours: 2,
     dates: { Mackenzie: [13, 6, '12:00'], Online: [13, 6, '12:00'] },
   },
   {
     name: 'Easter services',
     project: 'Easter',
     plan: SHORT_PLAN,
+    hours: 1,
     extraDays: 2,
     dates: {
       Mackenzie: [18, 4, '08:00'],
@@ -168,6 +202,7 @@ const CAMPAIGNS: readonly Campaign[] = [
     project: 'Youth camp',
     ministry: 'Youth',
     plan: FULL_PLAN,
+    hours: 2,
     extraDays: 2,
     dates: { Logan: [24, 4, '17:00'] },
   },
@@ -175,12 +210,14 @@ const CAMPAIGNS: readonly Campaign[] = [
     name: 'Prayer night',
     ministry: 'Prayer',
     plan: SHORT_PLAN,
+    hours: 1,
     dates: { City: [-5, 2, '19:00'], Redlands: [-3, 3, '19:00'] },
   },
   {
     name: 'Op shop sale',
     project: 'Op shop sale',
     plan: SHORT_PLAN,
+    hours: 5,
     dates: { Redlands: [-9, 5, '08:00'], Logan: [-8, 5, '08:00'] },
   },
 ];
@@ -265,16 +302,50 @@ const ONE_OFFS: readonly OneOff[] = [
     projects: ['Website refresh'],
   },
 
+  // A few days each. Some run over a weekend, so they join up by week as well as by day.
+  {
+    title: 'Print run for the invites',
+    at: [0, 1],
+    until: [0, 3],
+    labels: ['City', 'Print and signs', 'In review', 'High'],
+    projects: ['Carols'],
+  },
+  {
+    title: 'Volunteer drive',
+    at: [0, 4],
+    until: [1, 1],
+    labels: ['Ormeau', 'Facebook', 'To write', 'High'],
+  },
+  {
+    title: 'Stage set-up',
+    at: [2, 3],
+    until: [2, 6],
+    labels: ['City'],
+    projects: ['Carols'],
+  },
+  {
+    title: 'Holiday club sign-up push',
+    at: [2, 5],
+    until: [3, 2],
+    labels: ['Mackenzie', 'Instagram', 'Kids', 'To write'],
+    projects: ['Kids holiday club'],
+  },
+
   // Regular events and posts.
-  { title: 'Youth night', at: [0, 4], labels: ['Logan', 'Youth'], fields: { type: 'event', time: '19:00' } },
+  {
+    title: 'Youth night',
+    at: [0, 4],
+    labels: ['Logan', 'Youth'],
+    fields: { type: 'event', time: '19:00', endTime: '21:00' },
+  },
   { title: 'Youth night recap', at: [1, 0], labels: ['Logan', 'Instagram', 'Youth'] },
   {
     title: 'Morning tea',
     at: [0, 2],
     labels: ['Redlands', 'Adults'],
-    fields: { type: 'event', time: '10:00' },
+    fields: { type: 'event', time: '10:00', endTime: '11:30' },
   },
-  { title: 'Missions update', at: [-1, 6], labels: ['Ormeau', 'Screens', 'Missions'] },
+  { title: 'Missions update', at: [-1, 6], labels: ['Logan', 'Screens', 'Missions', 'In review'] },
   { title: 'Livestream trailer', at: [0, 3], labels: ['Online', 'YouTube'] },
   { title: 'Why we sing carols', at: [0, 1], labels: ['City', 'Blog'], projects: ['Carols'] },
   { title: 'Summer reading list', at: [2, 1], labels: ['City', 'Blog'] },
@@ -392,16 +463,23 @@ export function samplePlan(today: IsoDate): Plan {
     return id;
   };
 
-  for (const { name, project, ministry, plan: steps, extraDays, dates } of CAMPAIGNS) {
+  for (const { name, project, ministry, plan: steps, hours, extraDays, dates } of CAMPAIGNS) {
     const projects = project ? [project] : [];
-    for (const [campus, [week, weekday, time]] of Object.entries(dates)) {
+    for (const [campus, [week, weekday, time]] of entriesOf(dates)) {
       const labels = ministry ? [campus, ministry] : [campus];
       const day = on([week, weekday]);
       const endDate = extraDays ? addDays(day, extraDays) : null;
-      add(`${name} at ${campus}`, labels, projects, { type: 'event', date: day, endDate, time });
-      for (const { days, channel, title, caption = '' } of steps) {
+      add(`${name} at ${campus}`, labels, projects, {
+        type: 'event',
+        date: day,
+        endDate,
+        time,
+        endTime: hoursAfter(time, hours),
+      });
+      for (const { days, channel, title, caption = '', priority } of steps) {
         const date = addDays(day, days);
-        add(`${name}: ${title}`, [...labels, channel, statusFor(date, today)], projects, {
+        const marks = [channel, statusFor(date, today, campus), ...(priority ? [priority] : [])];
+        add(`${name}: ${title}`, [...labels, ...marks], projects, {
           date,
           description: caption,
         });
@@ -413,9 +491,14 @@ export function samplePlan(today: IsoDate): Plan {
   for (let week = EMAIL_WEEKS.first; week <= EMAIL_WEEKS.last; week++) {
     const date = on([week, 3]);
     CAMPUSES.forEach((campus, index) => {
-      const parentId = add(`${campus} weekly email`, [campus, 'Campus email', statusFor(date, today)], [], {
-        date,
-      });
+      const parentId = add(
+        `${campus} weekly email`,
+        [campus, 'Campus email', statusFor(date, today, campus)],
+        [],
+        {
+          date,
+        },
+      );
       if (index > 1 || week < 0) return;
       for (const turn of [0, 1]) {
         const section = EMAIL_SECTIONS[(week + index * 2 + turn) % EMAIL_SECTIONS.length];
@@ -435,30 +518,45 @@ function addLists(empty: Plan, on: (slot: Slot) => IsoDate): Plan {
   let plan = empty;
   for (const [group, labels] of Object.entries(GROUPS)) {
     const groupId = idFor('group', group);
-    plan = createRecord(plan, 'groups', groupId, { name: group });
-    Object.entries(labels).forEach(([name, colour], order) => {
-      plan = createRecord(plan, 'labels', idFor('label', name), {
-        groupId,
-        name,
-        colour,
-        order,
-        description: '',
-      });
-    });
+    plan = addGroup(plan, groupId, group);
+    for (const [name, colour] of Object.entries(labels)) {
+      const id = idFor('label', name);
+      plan = updateRecord(addLabel(plan, id, groupId, name), 'labels', id, { colour });
+    }
   }
+  plan = chooseDoneLabel(plan, idFor('label', 'Done'));
+  plan = choosePriorityGroup(plan, idFor('group', 'Priority'));
+
   for (const { name, colour, start, end, archived = false } of PROJECTS) {
-    const fields = { name, colour, start: on(start), end: on(end), archived };
-    plan = createRecord(plan, 'projects', idFor('project', name), fields);
+    const id = idFor('project', name);
+    const details = { colour, start: on(start), end: on(end), archived };
+    plan = updateRecord(addProject(plan, id, name), 'projects', id, details);
   }
-  for (const view of VIEWS) plan = createRecord(plan, 'views', idFor('view', view.name), view);
+  for (const { name, starred, settings } of VIEWS) {
+    const id = idFor('view', name);
+    plan = updateRecord(addView(plan, id, name, settings), 'views', id, { starred });
+  }
   return plan;
 }
 
-/** The nearer the date, the further along the work. */
-function statusFor(date: IsoDate, today: IsoDate): string {
+const entriesOf = (dates: Campaign['dates']) =>
+  Object.entries(dates) as [Campus, NonNullable<Campaign['dates'][Campus]>][];
+
+/** '18:30' and 2 make '20:30'. */
+function hoursAfter(time: string, hours: number): string {
+  const [hour, minutes] = time.split(':');
+  return `${String(Number(hour) + hours).padStart(2, '0')}:${minutes}`;
+}
+
+/** The nearer the date, the further along the work, at the campus's own pace. */
+function statusFor(date: IsoDate, today: IsoDate, campus: Campus): string {
+  const pace = PACES[campus];
   const daysAway = daysBetween(today, date);
-  if (daysAway < 0) return 'Done';
-  if (daysAway < 7) return 'Ready';
+  if (daysAway < 0) return pace === 'behind' && daysAway >= -8 ? 'In review' : 'Done';
+  if (daysAway <= 7) {
+    if (pace === 'ahead') return 'Done';
+    return pace === 'on time' ? 'Ready' : 'To write';
+  }
   if (daysAway < 14) return 'In review';
   return daysAway < 42 ? 'To write' : 'Idea';
 }

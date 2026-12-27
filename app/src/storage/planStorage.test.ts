@@ -18,6 +18,21 @@ describe('parsePlan', () => {
     ['a newer version', JSON.stringify({ ...plan, schemaVersion: 2 })],
     ['a missing collection', JSON.stringify({ ...plan, items: undefined })],
     [
+      'an item without the newer fields',
+      JSON.stringify({ ...plan, items: { post: { ...plan.items.post, endTime: undefined } } }),
+    ],
+    [
+      'an item placed by something other than a number',
+      JSON.stringify({ ...plan, items: { post: { ...plan.items.post, order: 'first' } } }),
+    ],
+    [
+      'a label that doesn’t say whether it means done',
+      JSON.stringify({
+        ...plan,
+        labels: { ...plan.labels, logan: { ...plan.labels.logan, meansDone: undefined } },
+      }),
+    ],
+    [
       'an item on a day that doesn’t exist',
       JSON.stringify({ ...plan, items: { post: { ...plan.items.post, date: '2027-02-30' } } }),
     ],

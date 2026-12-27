@@ -15,7 +15,7 @@ export const EMPTY_PLAN: Plan = {
   views: {},
 };
 
-const COLLECTIONS: readonly Collection[] = ['groups', 'labels', 'projects', 'items', 'views'];
+export const COLLECTIONS: readonly Collection[] = ['groups', 'labels', 'projects', 'items', 'views'];
 
 export const newId = (): string => crypto.randomUUID();
 
@@ -23,6 +23,11 @@ const isLive = (record: SyncedRecord | undefined): boolean => record?.deletedAt 
 
 export function liveRecords<C extends Collection>(plan: Tables, collection: C): Collections[C][] {
   return Object.values<Collections[C]>(plan[collection]).filter(isLive);
+}
+
+/** Records that are neither deleted nor archived. */
+export function activeRecords<C extends Collection>(plan: Tables, collection: C): Collections[C][] {
+  return liveRecords(plan, collection).filter((record) => !record.archived);
 }
 
 export function findLive<C extends Collection>(
@@ -59,7 +64,17 @@ export function deleteRecord(plan: Plan, collection: Collection, id: string): Pl
 function amend(plan: Plan, collection: Collection, id: string, changes: object): Plan {
   const record = findLive(plan, collection, id);
   if (!record || !hasChanges(record, changes)) return plan;
-  // Always later than the last change, even if this device's clock runs behind.
+  return rewriteRecord(plan, collection, record, changes);
+}
+
+/** Changes a record even if it has been deleted. Only undo needs that. */
+export function rewriteRecord(
+  plan: Plan,
+  collection: Collection,
+  record: SyncedRecord,
+  changes: object,
+): Plan {
+  // Always after the last change, even if this device's clock runs behind.
   const updatedAt = Math.max(Date.now(), record.updatedAt + 1);
   return put(plan, collection, { ...record, ...changes, updatedAt });
 }

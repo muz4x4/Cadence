@@ -15,7 +15,14 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["react", "react-dom", "../ui/**", "../state/**", "../storage/**"],
+                    "group": [
+                      "react",
+                      "react-dom",
+                      "../ui/**",
+                      "../state/**",
+                      "../storage/**",
+                      "../sample/**"
+                    ],
                     "message": "The domain layer must not depend on the screens, the store or the browser."
                   }
                 ]

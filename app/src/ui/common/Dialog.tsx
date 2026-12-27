@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import controls from './controls.module.css';
 import styles from './Dialog.module.css';
+import { leaveBox } from './leaveBox';
 
 interface DialogProps {
   title: string;
@@ -72,11 +73,6 @@ export function Dialog({ title, onClose, onTapOutside = onClose, children }: Dia
       </div>
     </dialog>
   );
-}
-
-/** Boxes that save when she leaves them do so now. iPhones don't always leave a box on a tap elsewhere. */
-function leaveBox() {
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
 function isOutside(dialog: HTMLElement, { target, clientX, clientY }: MouseEvent): boolean {

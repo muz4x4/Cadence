@@ -1,0 +1,49 @@
+.row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.row[data-dragging='true'] {
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.grip {
+  width: 18px;
+  cursor: grab;
+}
+
+.actions {
+  display: flex;
+}
+
+.details {
+  width: 100%;
+}
+
+/* With a mouse, the extras wait until she points at the row or has chosen it. */
+@media (hover: hover) {
+  .row:not(:hover, :focus-within, [data-current='true'], [data-dragging='true']) > .grip,
+  .row:not(:hover, :focus-within, [data-current='true'], [data-dragging='true']) > .actions {
+    opacity: 0;
+  }
+}
+
+/* A finger holds the row itself, so the grip only takes up room. */
+@media (pointer: coarse) {
+  .grip {
+    display: none;
+  }
+}

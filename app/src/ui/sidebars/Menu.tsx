@@ -1,163 +1,175 @@
-import { LayoutGrid, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { LayoutGrid, Pencil, Settings, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { listFacets, PROJECTS, pickFacet } from '../../domain/facets';
-import { nextColour } from '../../domain/labelActions';
-import { createRecord, deleteRecord, liveRecords, newId, updateRecord } from '../../domain/records';
+import { addProject, type ListName, moveInList } from '../../domain/listActions';
+import { byOrder } from '../../domain/order';
+import { activeRecords, newId, updateRecord } from '../../domain/records';
 import type { SavedView, ViewSettings } from '../../domain/types';
 import { usePlan, useRun } from '../../state/PlanContext';
 import { ColourDot } from '../common/ColourDot';
-import { ConfirmButton } from '../common/ConfirmButton';
 import controls from '../common/controls.module.css';
+import { NameButton } from '../common/NameButton';
+import { RemoveButton } from '../common/RemoveButton';
+import { SortableList, SortableRow } from '../common/SortableList';
 import { Fold } from './Fold';
 import styles from './Menu.module.css';
-import { NameButton } from './NameButton';
 import { Sidebar } from './Sidebar';
 
 interface MenuProps {
   settings: ViewSettings;
   viewId: string | null;
+  /** The group whose dashboard is showing, if any. */
+  dashboardGroupId: string | null;
+  openFolds: ReadonlySet<string>;
+  onToggleFold: (id: string) => void;
   onOpenView: (view: SavedView) => void;
   onShowAll: () => void;
   onShowProject: (projectId: string) => void;
-  onEditGroup: (groupId: string) => void;
+  onOpenDashboard: (groupId: string) => void;
   onEditProject: (projectId: string) => void;
-  onReset: () => void;
+  onOpenSettings: () => void;
   onClose: () => void;
 }
 
 export function Menu(props: MenuProps) {
-  const { settings, viewId, onOpenView, onShowAll, onShowProject, onEditGroup, onEditProject } = props;
+  const { settings, viewId, dashboardGroupId, openFolds, onToggleFold } = props;
+  const { onOpenView, onShowAll, onShowProject, onOpenDashboard, onEditProject, onOpenSettings } = props;
   const plan = usePlan();
   const run = useRun();
 
-  const views = liveRecords(plan, 'views').sort((a, b) => a.name.localeCompare(b.name));
+  const views = activeRecords(plan, 'views').sort(byOrder);
+  const starred = views.filter((view) => view.starred);
+  const unstarred = views.filter((view) => !view.starred);
+  const groups = activeRecords(plan, 'groups').sort(byOrder);
   const projects = pickFacet(listFacets(plan), PROJECTS).options;
-  const archived = liveRecords(plan, 'projects').filter((project) => project.archived);
 
-  const addGroup = (name: string) => {
-    const id = newId();
-    run((current) => createRecord(current, 'groups', id, { name }));
-    onEditGroup(id);
-  };
+  const isGrid = dashboardGroupId === null;
+  const { filterIds } = settings;
+  const isShownProject = (id: string) =>
+    isGrid && viewId === null && filterIds.length === 1 && filterIds[0] === id;
 
-  const addProject = (name: string) => {
-    const id = newId();
-    const fields = { name, colour: nextColour(projects), start: null, end: null, archived: false };
-    run((current) => createRecord(current, 'projects', id, fields));
-    onEditProject(id);
-  };
-
-  const viewList = (starred: boolean) => {
-    const shown = views.filter((view) => view.starred === starred);
-    if (!shown.length) return null;
+  const fold = (title: string, content: ReactNode) => {
+    const id = `menu ${title}`;
     return (
-      <Section title={starred ? 'Starred' : 'Saved views'}>
+      <Fold title={title} isOpen={openFolds.has(id)} onToggle={() => onToggleFold(id)}>
+        {content}
+      </Fold>
+    );
+  };
+
+  const move = (list: ListName, ids: readonly string[]) => (id: string, beforeId: string | null) =>
+    run((current) => moveInList(current, list, ids, id, beforeId));
+
+  const viewList = (shown: readonly SavedView[]) => {
+    const ids = shown.map((view) => view.id);
+    return (
+      <SortableList ids={ids} onMove={move('views', ids)}>
         {shown.map((view) => (
           <ViewRow
             key={view.id}
             view={view}
-            isCurrent={view.id === viewId}
+            isCurrent={isGrid && view.id === viewId}
             onOpen={() => onOpenView(view)}
-            onToggleStar={() =>
-              run((current) => updateRecord(current, 'views', view.id, { starred: !starred }))
-            }
-            onDelete={() => run((current) => deleteRecord(current, 'views', view.id))}
           />
         ))}
-      </Section>
+      </SortableList>
     );
   };
+
+  const addAndEditProject = (name: string) => {
+    const id = newId();
+    run((current) => addProject(current, id, name));
+    onEditProject(id);
+  };
+
+  const groupIds = groups.map((group) => group.id);
+  const projectIds = projects.map((project) => project.id);
 
   return (
     <Sidebar title="Cadence" side="left" onClose={props.onClose}>
       <button
         type="button"
         className={styles.link}
-        aria-current={viewId === null && !settings.filterIds.length}
+        aria-current={isGrid && viewId === null && !filterIds.length}
         onClick={onShowAll}
       >
         <LayoutGrid size={16} />
         Workspace
       </button>
 
-      {viewList(true)}
-      {viewList(false)}
+      <div>
+        {starred.length > 0 && fold('Starred', viewList(starred))}
+        {unstarred.length > 0 && fold('Saved views', viewList(unstarred))}
 
-      <Section title="Groups">
-        {liveRecords(plan, 'groups').map((group) => (
-          <li key={group.id}>
-            <button type="button" className={styles.link} onClick={() => onEditGroup(group.id)}>
-              {group.name}
-            </button>
-          </li>
-        ))}
-        <li>
-          <NameButton className={styles.add} prompt="Name the group" onAdd={addGroup}>
-            <Plus size={16} />
-            New group
-          </NameButton>
-        </li>
-      </Section>
-
-      <Section title="Projects">
-        {projects.map((project) => (
-          <li key={project.id} className={styles.row}>
-            <button type="button" className={styles.link} onClick={() => onShowProject(project.id)}>
-              <ColourDot colour={project.colour} />
-              {project.name}
-            </button>
-            <button
-              type="button"
-              className={controls.iconButton}
-              aria-label={`Edit ${project.name}`}
-              onClick={() => onEditProject(project.id)}
-            >
-              <Pencil size={15} />
-            </button>
-          </li>
-        ))}
-        <li>
-          <NameButton className={styles.add} prompt="Name the project" onAdd={addProject}>
-            <Plus size={16} />
-            New project
-          </NameButton>
-        </li>
-        {archived.length > 0 && (
-          <li>
-            <Fold title="Archived">
-              {archived.map((project) => (
+        {fold(
+          'Groups',
+          <SortableList ids={groupIds} onMove={move('groups', groupIds)}>
+            {groups.map(({ id, name }) => (
+              <SortableRow key={id} id={id} name={name} isCurrent={id === dashboardGroupId}>
                 <button
-                  key={project.id}
                   type="button"
                   className={styles.link}
-                  onClick={() => onEditProject(project.id)}
+                  aria-current={id === dashboardGroupId}
+                  onClick={() => onOpenDashboard(id)}
                 >
-                  {project.name}
+                  {name}
                 </button>
-              ))}
-            </Fold>
-          </li>
+              </SortableRow>
+            ))}
+          </SortableList>,
         )}
-      </Section>
+
+        {fold(
+          'Projects',
+          <>
+            <SortableList ids={projectIds} onMove={move('projects', projectIds)}>
+              {projects.map(({ id, name, colour }) => (
+                <SortableRow
+                  key={id}
+                  id={id}
+                  name={name}
+                  isCurrent={isShownProject(id)}
+                  actions={
+                    <span className={styles.actions}>
+                      <button
+                        type="button"
+                        className={controls.iconButton}
+                        aria-label={`Edit ${name}`}
+                        onClick={() => onEditProject(id)}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <RemoveButton target={{ collection: 'projects', id }} name={name} />
+                    </span>
+                  }
+                >
+                  <button
+                    type="button"
+                    className={styles.link}
+                    aria-current={isShownProject(id)}
+                    onClick={() => onShowProject(id)}
+                  >
+                    <ColourDot colour={colour} />
+                    {name}
+                  </button>
+                </SortableRow>
+              ))}
+            </SortableList>
+            <NameButton className={styles.add} prompt="Name the project" onAdd={addAndEditProject}>
+              New project…
+            </NameButton>
+          </>,
+        )}
+      </div>
 
       <footer className={styles.footer}>
-        <Fold title="Settings">
-          <ConfirmButton className={controls.danger} question="Replace everything?" onConfirm={props.onReset}>
-            Reset sample data
-          </ConfirmButton>
-        </Fold>
+        <button type="button" className={styles.link} onClick={onOpenSettings}>
+          <Settings size={16} />
+          Settings
+        </button>
         <p>v{__APP_VERSION__} · Sample data only for now</p>
       </footer>
     </Sidebar>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h3 className={styles.heading}>{title}</h3>
-      <ul>{children}</ul>
-    </section>
   );
 }
 
@@ -165,33 +177,34 @@ interface ViewRowProps {
   view: SavedView;
   isCurrent: boolean;
   onOpen: () => void;
-  onToggleStar: () => void;
-  onDelete: () => void;
 }
 
-function ViewRow({ view, isCurrent, onOpen, onToggleStar, onDelete }: ViewRowProps) {
+function ViewRow({ view, isCurrent, onOpen }: ViewRowProps) {
+  const run = useRun();
+  const { id, name, starred } = view;
   return (
-    <li className={styles.row}>
+    <SortableRow
+      id={id}
+      name={name}
+      isCurrent={isCurrent}
+      actions={
+        <span className={styles.actions}>
+          <button
+            type="button"
+            className={controls.iconButton}
+            aria-label={`Star ${name}`}
+            aria-pressed={starred}
+            onClick={() => run((plan) => updateRecord(plan, 'views', id, { starred: !starred }))}
+          >
+            <Star size={15} fill={starred ? 'currentColor' : 'none'} />
+          </button>
+          <RemoveButton target={{ collection: 'views', id }} name={name} />
+        </span>
+      }
+    >
       <button type="button" className={styles.link} aria-current={isCurrent} onClick={onOpen}>
-        {view.name}
+        {name}
       </button>
-      <button
-        type="button"
-        className={controls.iconButton}
-        aria-label={`Star ${view.name}`}
-        aria-pressed={view.starred}
-        onClick={onToggleStar}
-      >
-        <Star size={15} fill={view.starred ? 'currentColor' : 'none'} />
-      </button>
-      <ConfirmButton
-        className={controls.iconButton}
-        question="Delete?"
-        label={`Delete ${view.name}`}
-        onConfirm={onDelete}
-      >
-        <Trash2 size={15} />
-      </ConfirmButton>
-    </li>
+    </SortableRow>
   );
 }

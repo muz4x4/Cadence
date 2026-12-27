@@ -1,15 +1,21 @@
+import { useDroppable } from '@dnd-kit/core';
 import { type CSSProperties, type RefObject, useMemo, useState } from 'react';
-import { columnHeading, columnOf, columnStart, positionInColumn } from '../../domain/columns';
+import { columnHeading, columnOf, positionInColumn } from '../../domain/columns';
 import { formatDayMonth } from '../../domain/dates';
 import type { Facet, RowId } from '../../domain/facets';
 import { buildRows, type ColumnRange, visibleMilestones } from '../../domain/grid';
+import { findLive } from '../../domain/records';
 import type { IsoDate, Item, Plan, ViewSettings } from '../../domain/types';
-import { Cell } from './Cell';
+import { useDragState } from '../cards/DragContext';
+import type { CellRef } from '../cards/dragTypes';
+import { GRID_AREA } from '../cards/dropZones';
 import { FacetPicker } from './FacetPicker';
 import styles from './Grid.module.css';
+import { GridRow } from './GridRow';
+import { landingOf } from './landing';
 import type { Columns } from './useColumns';
 
-const ROW_HEADING_WIDTH = 128;
+const ROW_HEADING_WIDTH = 152;
 
 interface GridProps {
   plan: Plan;
@@ -17,25 +23,31 @@ interface GridProps {
   today: IsoDate;
   facets: readonly Facet[];
   rowFacet: Facet;
+  colourFacet: Facet;
   scroller: RefObject<HTMLDivElement | null>;
   columns: Columns;
-  /** Where the card being dragged came from. */
-  draggedColumn: number | undefined;
-  onPickRows: (facetId: string) => void;
+  onChange: (changes: Partial<ViewSettings>) => void;
   onAdd: (title: string, rowId: RowId, date: IsoDate) => void;
   onOpenItem: (itemId: string) => void;
   onOpenYear: (date: IsoDate) => void;
 }
 
 export function Grid(props: GridProps) {
-  const { plan, settings, today, facets, rowFacet, scroller, columns } = props;
-  const { onPickRows, onAdd, onOpenItem, onOpenYear } = props;
+  const { plan, settings, today, facets, rowFacet, colourFacet, scroller, columns } = props;
+  const { onChange, onAdd, onOpenItem, onOpenYear } = props;
   const { scale } = settings;
   const { width, offsetOf } = columns;
-  const [adding, setAdding] = useState<{ rowId: RowId; column: number } | null>(null);
-  const range = useStretchedRange(columns.range, props.draggedColumn, adding?.column);
+  const [adding, setAdding] = useState<CellRef | null>(null);
+  const drag = useDragState();
+  const heldColumn = drag.source?.kind === 'sub-item' ? undefined : drag.source?.cell?.column;
+  const range = useStretchedRange(columns.range, heldColumn, adding?.column);
   const rows = useMemo(() => buildRows(plan, settings, range), [plan, settings, range]);
   const milestones = useMemo(() => milestonesByColumn(plan, settings), [plan, settings]);
+
+  const { setNodeRef } = useDroppable({ id: GRID_AREA });
+
+  const dragged = drag.source && findLive(plan, 'items', drag.source.itemId);
+  const landing = dragged ? landingOf(drag, dragged, scale) : null;
 
   const drawn = Array.from({ length: range.last - range.first + 1 }, (_, index) => range.first + index);
   const todayColumn = columnOf(today, scale);
@@ -48,10 +60,22 @@ export function Grid(props: GridProps) {
 
   return (
     <div ref={scroller} className={styles.scroller} onScroll={columns.onScroll}>
-      <div className={styles.sheet} style={sizes}>
+      <div ref={setNodeRef} className={styles.sheet} style={sizes}>
         <div className={styles.headings}>
           <div className={styles.corner}>
-            <FacetPicker label="Rows" facets={facets} value={rowFacet} onPick={onPickRows} />
+            <FacetPicker
+              label="Rows"
+              facets={facets}
+              value={rowFacet}
+              onPick={(rowsBy) => onChange({ rowsBy })}
+            />
+            <FacetPicker
+              label="Colour"
+              showColours
+              facets={facets}
+              value={colourFacet}
+              onPick={(colourBy) => onChange({ colourBy })}
+            />
           </div>
           {drawn.map((column) => {
             const { title, subtitle } = columnHeading(column, scale);
@@ -69,51 +93,26 @@ export function Grid(props: GridProps) {
         </div>
 
         <div className={styles.rows}>
-          {rows.map(({ option, cells }) => {
-            const rowId = option?.id ?? null;
-            const rowName = option?.name ?? 'Unassigned';
+          {rows.map((row) => {
+            const rowId = row.option?.id ?? null;
             return (
-              <section key={rowId} className={styles.row} aria-label={rowName}>
-                <h3
-                  className={styles.rowHeading}
-                  data-unassigned={!option}
-                  title={option?.description || undefined}
-                >
-                  {rowName}
-                </h3>
-                {drawn.map((column) => {
-                  const items = cells.get(column) ?? [];
-                  const start = columnStart(column, scale);
-                  if (scale === 'year') {
-                    return (
-                      <div key={column} className={styles.cell} data-today={column === todayColumn}>
-                        {items.length > 0 && (
-                          <button type="button" className={styles.count} onClick={() => onOpenYear(start)}>
-                            {items.length} {items.length === 1 ? 'item' : 'items'}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  }
-                  return (
-                    <Cell
-                      key={column}
-                      rowId={rowId}
-                      column={column}
-                      items={items}
-                      isToday={column === todayColumn}
-                      addLabel={`Add to ${rowName}, ${formatDayMonth(start)}`}
-                      isAdding={adding?.rowId === rowId && adding.column === column}
-                      onStartAdding={() => setAdding({ rowId, column })}
-                      onStopAdding={() =>
-                        // She may already have opened another cell.
-                        setAdding((now) => (now?.rowId === rowId && now.column === column ? null : now))
-                      }
-                      onAdd={(title) => onAdd(title, rowId, start)}
-                    />
-                  );
-                })}
-              </section>
+              <GridRow
+                key={rowId}
+                row={row}
+                scale={scale}
+                drawn={drawn}
+                inView={columns.inView}
+                todayColumn={todayColumn}
+                landing={landing}
+                addingColumn={adding?.rowId === rowId ? adding.column : undefined}
+                onStartAdding={(column) => setAdding({ rowId, column })}
+                onStopAdding={(column) =>
+                  // She may already have opened another cell.
+                  setAdding((now) => (now?.rowId === rowId && now.column === column ? null : now))
+                }
+                onAdd={(title, date) => onAdd(title, rowId, date)}
+                onOpenYear={onOpenYear}
+              />
             );
           })}
           {drawn.flatMap((column) =>

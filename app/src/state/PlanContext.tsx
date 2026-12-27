@@ -26,3 +26,11 @@ export function useSaveFailed(): boolean {
   const store = useStore();
   return useSyncExternalStore(store.subscribe, store.getSaveFailed);
 }
+
+/** Undo and redo, and whether there is anything for them to do. */
+export function useHistory() {
+  const { subscribe, getCanUndo, getCanRedo, undo, redo } = useStore();
+  const canUndo = useSyncExternalStore(subscribe, getCanUndo);
+  const canRedo = useSyncExternalStore(subscribe, getCanRedo);
+  return { canUndo, canRedo, undo, redo };
+}

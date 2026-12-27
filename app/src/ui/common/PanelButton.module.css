@@ -1,0 +1,25 @@
+.panelButton {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+}
+
+/* On a phone, all three sidebar buttons share the top line. */
+@media (max-width: 599px) {
+  .panelButton {
+    order: -1;
+  }
+}

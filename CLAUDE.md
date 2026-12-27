@@ -10,7 +10,7 @@ Planning app for a multi-campus church's comms director (Kate). One static page,
 ## New app (`app/` and `next/`)
 The replacement for both copies above, in TypeScript and React. `app/README.md` explains the code.
 - `app/` is the source. `next/` is the built app, served at `/Cadence/next/`. Never edit `next/` by hand.
-- It is separate from `/` and `beta/`: it shares no code with them, and its storage keys start with `cadence.next.`.
+- It is separate from `/` and `beta/`: it shares no code with them, and its storage keys start with `cadence.grid.`.
 - Sample data only until its sync and backups are built and tested.
 - For a new version, raise `version` in `app/package.json` and commit `app/` and `next/` together, by pull request.
 - Before pushing, in `app/`: `npm run lint`, `npm test`, `npm run build`, `npm run e2e`.

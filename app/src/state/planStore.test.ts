@@ -1,6 +1,7 @@
-import { expect, it, vi } from 'vitest';
-import { deleteItem, updateItem } from '../domain/itemActions';
-import { findLive } from '../domain/records';
+import { describe, expect, it, vi } from 'vitest';
+import { addItem, BLANK_ITEM, deleteItem, updateItem } from '../domain/itemActions';
+import { findLive, liveRecords } from '../domain/records';
+import { remove } from '../domain/removal';
 import { testPlan } from '../domain/testPlan';
 import { PlanStore } from './planStore';
 
@@ -53,4 +54,104 @@ it('joins unsaved changes with a plan saved by another tab', () => {
   expect(findLive(store.getPlan(), 'items', 'theirs')?.title).toBe('Their change');
   expect(store.getSaveFailed()).toBe(false);
   expect(save).toHaveBeenLastCalledWith(store.getPlan());
+});
+
+describe('undo and redo', () => {
+  const titleOf = (store: PlanStore, id = 'post') => findLive(store.getPlan(), 'items', id)?.title;
+  const rename = (title: string) => (current: typeof plan) => updateItem(current, 'post', { title });
+
+  it('steps back and forward, saving each time', () => {
+    const save = vi.fn();
+    const store = new PlanStore(plan, save);
+    store.run(rename('One'));
+    store.run(rename('Two'));
+    store.undo();
+    expect(titleOf(store)).toBe('One');
+    store.undo();
+    expect(titleOf(store)).toBe('post');
+    expect([store.getCanUndo(), store.getCanRedo()]).toEqual([false, true]);
+    store.redo();
+    store.redo();
+    expect(titleOf(store)).toBe('Two');
+    expect([store.getCanUndo(), store.getCanRedo()]).toEqual([true, false]);
+    expect(save).toHaveBeenCalledTimes(6);
+    expect(save).toHaveBeenLastCalledWith(store.getPlan());
+  });
+
+  it('forgets what was undone once something new is done', () => {
+    const store = new PlanStore(plan, vi.fn());
+    store.run(rename('One'));
+    store.undo();
+    store.run(rename('Two'));
+    store.redo();
+    expect(titleOf(store)).toBe('Two');
+    expect(store.getCanRedo()).toBe(false);
+  });
+
+  it('remembers 50 steps', () => {
+    const store = new PlanStore(plan, vi.fn());
+    for (let count = 1; count <= 60; count++) store.run(rename(`Title ${count}`));
+    for (let count = 0; count < 60; count++) store.undo();
+    expect(titleOf(store)).toBe('Title 10');
+  });
+
+  it('does nothing when there is nothing to undo', () => {
+    const save = vi.fn();
+    const store = new PlanStore(plan, save);
+    store.run((current) => current);
+    store.undo();
+    store.redo();
+    expect(store.getPlan()).toBe(plan);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('keeps what another tab has changed since, even on the same item', () => {
+    const store = new PlanStore(plan, vi.fn());
+    store.run(rename('Mine'));
+    const theirs = addItem(updateItem(store.getPlan(), 'post', { description: 'Theirs' }), 'new', {
+      ...BLANK_ITEM,
+      title: 'New',
+    });
+    store.receive(theirs);
+    store.undo();
+    expect(findLive(store.getPlan(), 'items', 'post')).toMatchObject({
+      title: 'post',
+      description: 'Theirs',
+    });
+    expect(titleOf(store, 'new')).toBe('New');
+  });
+
+  it('works on a change that couldn’t be saved', () => {
+    const save = vi.fn().mockImplementationOnce(() => {
+      throw new Error('full');
+    });
+    const store = new PlanStore(plan, save);
+    store.run(rename('Unsaved'));
+    store.undo();
+    expect(titleOf(store)).toBe('post');
+    expect(store.getSaveFailed()).toBe(false);
+  });
+
+  it('brings back everything after the whole plan is replaced', () => {
+    const mine = addItem(plan, 'mine', { ...BLANK_ITEM, title: 'Mine' });
+    const store = new PlanStore(mine, vi.fn());
+    store.run(() => testPlan({ fresh: {} }));
+    expect(titleOf(store, 'mine')).toBeUndefined();
+    store.undo();
+    expect(
+      liveRecords(store.getPlan(), 'items')
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual(['mine', 'post']);
+    store.redo();
+    expect(liveRecords(store.getPlan(), 'items').map(({ id }) => id)).toEqual(['fresh']);
+  });
+
+  it('brings a deleted group back with its labels', () => {
+    const store = new PlanStore(plan, vi.fn());
+    store.run((current) => remove(current, { collection: 'groups', id: 'campuses' }));
+    store.undo();
+    expect(liveRecords(store.getPlan(), 'labels')).toHaveLength(5);
+    expect(findLive(store.getPlan(), 'groups', 'campuses')).toBeDefined();
+  });
 });

@@ -3,7 +3,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { listFacets, pickFacet, type RowId, withOptions } from '../domain/facets';
 import { defaultsFor, inboxItems, isShown } from '../domain/grid';
 import { addItem, BLANK_ITEM, type ItemFields } from '../domain/itemActions';
-import { createRecord, findLive, newId, updateRecord } from '../domain/records';
+import { addView } from '../domain/listActions';
+import { activeRecords, findLive, newId, updateRecord } from '../domain/records';
 import type { ItemType, Plan } from '../domain/types';
 import { samplePlan } from '../sample/samplePlan';
 import { usePlan, useRun, useSaveFailed } from '../state/PlanContext';
@@ -12,22 +13,26 @@ import { AddButton } from './AddButton';
 import styles from './App.module.css';
 import { CardFace } from './cards/Card';
 import { CardContext, type CardSettings } from './cards/CardContext';
+import { DragContext } from './cards/DragContext';
+import { useCardDrag, useOverlayProps } from './cards/useCardDrag';
 import { Toast, type ToastMessage } from './common/Toast';
-import { GroupEditor } from './editors/GroupEditor';
+import { Dashboard } from './dashboard/Dashboard';
 import { type ItemDraft, ItemEditor } from './editors/ItemEditor';
 import { ProjectEditor } from './editors/ProjectEditor';
 import { Grid } from './grid/Grid';
 import { Toolbar } from './grid/Toolbar';
 import { useColumns } from './grid/useColumns';
+import { SettingsDialog } from './settings/SettingsDialog';
 import { FilterBar } from './sidebars/FilterBar';
 import { InboxPanel } from './sidebars/InboxPanel';
 import { Menu } from './sidebars/Menu';
-import { useCardDrag } from './useCardDrag';
 import { useToday } from './useToday';
+import { useUndoKeys } from './useUndoKeys';
 
 type Editing =
   | { readonly kind: 'new item'; readonly draft: ItemDraft }
-  | { readonly kind: 'item' | 'group' | 'project'; readonly id: string };
+  | { readonly kind: 'item' | 'project'; readonly id: string }
+  | { readonly kind: 'settings' };
 
 export function App() {
   const plan = usePlan();
@@ -36,12 +41,16 @@ export function App() {
   const today = useToday();
   const view = useViewState(plan);
   const { settings, openPanels } = view;
-  // The view that was opened may have been deleted since.
-  const viewId = findLive(plan, 'views', view.viewId ?? '')?.id ?? null;
+  // The view that was opened may have been removed since.
+  const viewId = activeRecords(plan, 'views').find(({ id }) => id === view.viewId)?.id ?? null;
 
   const [editing, setEditing] = useState<Editing | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  /** The group whose dashboard covers the grid, if any. */
+  const [dashboardId, setDashboardId] = useState<string | null>(null);
   const [unfoldedIds, setUnfoldedIds] = useState<ReadonlySet<string>>(new Set());
+  /** The sidebars' open sections. All are closed when the app opens. */
+  const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(new Set());
   const closeEditor = useCallback(() => setEditing(null), []);
   const closeToast = useCallback(() => setToast(null), []);
 
@@ -49,6 +58,10 @@ export function App() {
   const rowFacet = pickFacet(facets, settings.rowsBy);
   const colourFacet = pickFacet(facets, settings.colourBy);
 
+  const dashboardGroup = dashboardId ? facets.find((facet) => facet.id === dashboardId) : undefined;
+
+  const openSettings = () => setEditing({ kind: 'settings' });
+  const toggleFold = (id: string) => setOpenFolds((ids) => toggled(ids, id));
   const openItem = useCallback((id: string) => setEditing({ kind: 'item', id }), []);
 
   const editedItem = editing?.kind === 'item' && findLive(plan, 'items', editing.id);
@@ -66,11 +79,34 @@ export function App() {
     }
   };
 
-  const drag = useCardDrag({ plan, settings, run, showToast: setToast, onPlaced: explainIfHidden });
-  const dragged = drag.source && findLive(plan, 'items', drag.source.itemId);
+  const drag = useCardDrag({
+    plan,
+    settings,
+    run,
+    showToast: setToast,
+    onPlaced: explainIfHidden,
+    // So that she sees where her sub-item went.
+    onFilled: (id) => setUnfoldedIds((ids) => new Set(ids).add(id)),
+  });
+  const { source } = drag.state;
+  const isDragging = source !== null;
+  // Stretching an item doesn't move it, so nothing follows the pointer.
+  const carried = source && source.kind !== 'edge' && findLive(plan, 'items', source.itemId);
 
   const scroller = useRef<HTMLDivElement | null>(null);
   const columns = useColumns(scroller, settings.scale, today);
+  const overlayProps = useOverlayProps(drag.state, columns.width);
+
+  // While an item is open, its own form holds changes that undo can't see.
+  const isEditingItem = editing?.kind === 'item' || editing?.kind === 'new item';
+  useUndoKeys(!isEditingItem && !isDragging);
+
+  /** Goes to the grid, showing whatever `choose` picks. */
+  const showInGrid = (choose: () => void) => {
+    choose();
+    setDashboardId(null);
+    view.uncoverGrid();
+  };
 
   const newItem = (fields: Partial<ItemFields>): ItemFields => ({
     ...BLANK_ITEM,
@@ -91,7 +127,7 @@ export function App() {
 
   const saveView = (name: string) => {
     const id = newId();
-    run((current) => createRecord(current, 'views', id, { name, starred: false, settings }));
+    run((current) => addView(current, id, name, settings));
     view.openView({ id, settings });
   };
 
@@ -101,115 +137,130 @@ export function App() {
       facets,
       colourFacet,
       cardFields: settings.cardFields,
+      showDays: settings.scale !== 'day',
       unfoldedIds,
-      onToggleFold: (id) =>
-        setUnfoldedIds((ids) => {
-          const next = new Set(ids);
-          if (!next.delete(id)) next.add(id);
-          return next;
-        }),
+      onToggleFold: (id) => setUnfoldedIds((ids) => toggled(ids, id)),
       onOpen: openItem,
     }),
-    [plan, facets, colourFacet, settings.cardFields, unfoldedIds, openItem],
+    [plan, facets, colourFacet, settings.cardFields, settings.scale, unfoldedIds, openItem],
   );
 
   return (
     <CardContext value={cardSettings}>
-      <DndContext {...drag.contextProps}>
-        <div className={styles.app} data-dragging={Boolean(drag.source)}>
-          {openPanels.includes('menu') && (
-            <Menu
-              settings={settings}
-              viewId={viewId}
-              onOpenView={(saved) => {
-                view.openView(saved);
-                view.uncoverGrid();
-              }}
-              onShowAll={() => {
-                view.showOnly([]);
-                view.uncoverGrid();
-              }}
-              onShowProject={(id) => {
-                view.showOnly([id]);
-                view.uncoverGrid();
-              }}
-              onEditGroup={(id) => setEditing({ kind: 'group', id })}
-              onEditProject={(id) => setEditing({ kind: 'project', id })}
-              onReset={() => run(() => samplePlan(today))}
-              onClose={() => view.togglePanel('menu')}
-            />
-          )}
-          {openPanels.includes('filters') && (
-            <FilterBar
-              settings={settings}
-              viewId={viewId}
-              onChange={view.changeSettings}
-              onSaveView={saveView}
-              onUpdateView={() =>
-                viewId && run((current) => updateRecord(current, 'views', viewId, { settings }))
-              }
-              onClose={() => view.togglePanel('filters')}
-            />
-          )}
-
-          <main className={styles.main}>
-            {saveFailed && (
-              <p className={styles.warning} role="alert">
-                Your last change couldn’t be saved on this device. Keep this page open and tell Muz.
-              </p>
+      <DragContext value={drag.state}>
+        <DndContext {...drag.contextProps}>
+          <div className={styles.app} data-dragging={isDragging}>
+            {openPanels.includes('menu') && (
+              <Menu
+                settings={settings}
+                viewId={viewId}
+                dashboardGroupId={dashboardGroup?.id ?? null}
+                openFolds={openFolds}
+                onToggleFold={toggleFold}
+                onOpenView={(saved) => showInGrid(() => view.openView(saved))}
+                onShowAll={() => showInGrid(() => view.showOnly([]))}
+                onShowProject={(id) => showInGrid(() => view.showOnly([id]))}
+                onOpenDashboard={(id) => {
+                  setDashboardId(id);
+                  view.uncoverGrid();
+                }}
+                onEditProject={(id) => setEditing({ kind: 'project', id })}
+                onOpenSettings={openSettings}
+                onClose={() => view.togglePanel('menu')}
+              />
             )}
-            <Toolbar
-              settings={settings}
-              facets={facets}
-              colourFacet={colourFacet}
-              firstDate={columns.firstDate}
-              today={today}
-              openPanels={openPanels}
-              inboxCount={inboxItems(plan).length}
-              onChange={view.changeSettings}
-              onGoToDate={columns.scrollToDate}
-              onOpenPanel={view.togglePanel}
-            />
-            <Grid
-              plan={plan}
-              settings={settings}
-              today={today}
-              facets={facets}
-              rowFacet={rowFacet}
-              scroller={scroller}
-              columns={columns}
-              draggedColumn={drag.source?.cell?.column}
-              onPickRows={(rowsBy) => view.changeSettings({ rowsBy })}
-              onAdd={addToRow}
-              onOpenItem={openItem}
-              onOpenYear={(date) => {
-                columns.scrollToDate(date);
-                view.changeSettings({ scale: 'month' });
-              }}
-            />
-            {!drag.source && <AddButton onAdd={startNew} />}
-          </main>
+            {openPanels.includes('filters') && (
+              <FilterBar
+                settings={settings}
+                facets={facets}
+                viewId={viewId}
+                openFolds={openFolds}
+                onToggleFold={toggleFold}
+                onChange={(changes) => {
+                  setDashboardId(null);
+                  view.changeSettings(changes);
+                }}
+                onSaveView={saveView}
+                onUpdateView={() =>
+                  viewId && run((current) => updateRecord(current, 'views', viewId, { settings }))
+                }
+                onClose={() => view.togglePanel('filters')}
+              />
+            )}
 
-          {openPanels.length > 0 && (
-            <button
-              type="button"
-              className={styles.scrim}
-              aria-label="Back to the grid"
-              onClick={view.uncoverGrid}
-            />
-          )}
-          {openPanels.includes('inbox') && (
-            <InboxPanel
-              onAdd={(title) => run((current) => addItem(current, newId(), newItem({ title })))}
-              onClose={() => view.togglePanel('inbox')}
-            />
-          )}
-        </div>
+            <main className={styles.main}>
+              {saveFailed && (
+                <p className={styles.warning} role="alert">
+                  Your last change couldn’t be saved on this device. Keep this page open and tell Muz.
+                </p>
+              )}
+              <div className={styles.grid} inert={dashboardGroup !== undefined}>
+                <Toolbar
+                  settings={settings}
+                  facets={facets}
+                  firstDate={columns.firstDate}
+                  today={today}
+                  openPanels={openPanels}
+                  inboxCount={inboxItems(plan).length}
+                  onChange={view.changeSettings}
+                  onGoToDate={columns.scrollToDate}
+                  onOpenPanel={view.togglePanel}
+                />
+                <Grid
+                  plan={plan}
+                  settings={settings}
+                  today={today}
+                  facets={facets}
+                  rowFacet={rowFacet}
+                  colourFacet={colourFacet}
+                  scroller={scroller}
+                  columns={columns}
+                  onChange={view.changeSettings}
+                  onAdd={addToRow}
+                  onOpenItem={openItem}
+                  onOpenYear={(date) => {
+                    columns.scrollToDate(date);
+                    view.changeSettings({ scale: 'month' });
+                  }}
+                />
+              </div>
+              {!isDragging && !dashboardGroup && <AddButton onAdd={startNew} />}
+              {dashboardGroup && (
+                <div className={styles.dashboard}>
+                  <Dashboard
+                    groupId={dashboardGroup.id}
+                    today={today}
+                    openPanels={openPanels}
+                    onOpenPanel={view.togglePanel}
+                    onPickLabel={(id) => showInGrid(() => view.showOnly([id]))}
+                    onOpenSettings={openSettings}
+                    onClose={() => setDashboardId(null)}
+                  />
+                </div>
+              )}
+            </main>
 
-        <DragOverlay className={styles.overlay} dropAnimation={null}>
-          {dragged && <CardFace item={dragged} idPrefix="overlay" />}
-        </DragOverlay>
-      </DndContext>
+            {openPanels.length > 0 && (
+              <button
+                type="button"
+                className={styles.scrim}
+                aria-label="Back to the grid"
+                onClick={view.uncoverGrid}
+              />
+            )}
+            {openPanels.includes('inbox') && (
+              <InboxPanel
+                onAdd={(title) => run((current) => addItem(current, newId(), newItem({ title })))}
+                onClose={() => view.togglePanel('inbox')}
+              />
+            )}
+          </div>
+
+          <DragOverlay className={styles.overlay} dropAnimation={null} {...overlayProps}>
+            {carried && <CardFace item={carried} idPrefix="overlay" />}
+          </DragOverlay>
+        </DndContext>
+      </DragContext>
 
       {itemDraft && (
         <ItemEditor
@@ -223,9 +274,19 @@ export function App() {
           }}
         />
       )}
-      {editing?.kind === 'group' && <GroupEditor groupId={editing.id} onClose={closeEditor} />}
       {editing?.kind === 'project' && <ProjectEditor projectId={editing.id} onClose={closeEditor} />}
-      {toast && <Toast message={toast} onClose={closeToast} />}
+      {editing?.kind === 'settings' && (
+        <SettingsDialog onReset={() => run(() => samplePlan(today))} onClose={closeEditor} />
+      )}
+      {toast && (toast.action?.lastsUntilAfter ?? plan) === plan && (
+        <Toast message={toast} onClose={closeToast} />
+      )}
     </CardContext>
   );
+}
+
+function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ids);
+  if (!next.delete(id)) next.add(id);
+  return next;
 }

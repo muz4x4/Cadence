@@ -5,7 +5,9 @@ import {
   cell,
   closePanel,
   drag,
+  openItem,
   openPanel,
+  openSettings,
   openWith,
   openWithSaved,
   PLAN_KEY,
@@ -13,6 +15,7 @@ import {
   savedItems,
   THURSDAY,
   tick,
+  unfold,
 } from './cadence';
 
 // Tests marked @mouse drag cards, so they run at laptop size only.
@@ -71,10 +74,11 @@ test.describe('Kate’s five pass tests', () => {
       'Appeal email': { date: THURSDAY, labelIds: ['logan', 'email'] },
       Unlabelled: { date: THURSDAY, labelIds: ['logan'] },
     });
-    await page.getByRole('combobox', { name: 'Colour' }).selectOption('Channels');
+    await page.getByRole('button', { name: /^Colour:/ }).click();
+    await page.getByRole('list', { name: 'Colour' }).getByRole('button', { name: 'Channels' }).click();
 
     for (const title of ['Weekly email', 'Appeal email']) {
-      await expect(card(page, title)).toHaveAttribute('data-colour', 'blue');
+      await expect(card(page, title)).toHaveAttribute('data-colour', 'orange');
       await expect(card(page, title)).toHaveAttribute('title', 'Email');
     }
     await expect(card(page, 'Unlabelled')).not.toHaveAttribute('data-colour');
@@ -99,6 +103,7 @@ test.describe('Kate’s five pass tests', () => {
     await expect(card(page, 'Ormeau post')).toHaveCount(1);
 
     await openPanel(page, 'Menu');
+    await unfold(page, 'Menu', 'Saved views');
     await page.getByRole('button', { name: 'Mackenzie Facebook', exact: true }).click();
     await expect(card(page, 'Mackenzie post')).toHaveCount(1);
     await expect(card(page, 'Ormeau post')).toHaveCount(0);
@@ -151,7 +156,7 @@ test('stops when another tab saves a plan this version can’t read', async ({ p
 });
 
 test('starts afresh when what it remembers of the last view is damaged', async ({ page }) => {
-  await openWithSaved(page, { 'cadence.next.device': '{"settings":{}}' });
+  await openWithSaved(page, { 'cadence.grid.device': '{"settings":{}}' });
   await expect(page.getByRole('button', { name: 'Today' })).toBeVisible();
 });
 
@@ -166,22 +171,17 @@ test('leaves the first Cadence’s saved data alone', async ({ page }) => {
   expect(kept).toEqual(old);
 });
 
-test('pulls a sub-item out onto the grid, and puts it back inside @mouse', async ({ page }) => {
+test('pulls a sub-item out onto the grid @mouse', async ({ page }) => {
   await openWith(page, {
     Email: { date: THURSDAY, labelIds: ['mackenzie'] },
     Section: { parentId: 'Email', labelIds: ['mackenzie'] },
   });
-  await page.getByRole('button', { name: '1 inside' }).click();
+  await page.getByRole('button', { name: '1 sub-item' }).click();
   await drag(page, page.getByRole('button', { name: 'Section' }), cell(page, 'Ormeau', '15 Feb'));
   await expect(card(cell(page, 'Ormeau', '15 Feb'), 'Section')).toBeVisible();
   expect(await savedItems(page, 'Section')).toMatchObject([
     { parentId: null, date: '2027-02-18', labelIds: ['ormeau'] },
   ]);
-
-  await page.getByRole('button', { name: 'Section' }).click();
-  await page.getByRole('combobox', { name: 'Inside' }).selectOption('Email');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('button', { name: '1 inside' })).toBeVisible();
 });
 
 test('won’t save an event without a time', async ({ page }) => {
@@ -199,7 +199,7 @@ test('won’t save an event without a time', async ({ page }) => {
 
 test('duplicates an item and opens the copy', async ({ page }) => {
   await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
-  await card(page, 'Post').getByRole('button').click();
+  await openItem(page, 'Post');
   await page.getByRole('button', { name: 'Duplicate' }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill('Second post');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -222,27 +222,36 @@ test('keeps the date in view when the scale changes, and comes back to today', a
 
 test('keeps what was typed when she taps outside a pop-up', async ({ page }) => {
   await openWith(page);
-  await openPanel(page, 'Menu');
-  await page.getByRole('button', { name: 'Campuses', exact: true }).click();
+  await openSettings(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Campuses', exact: true }).click();
   await page.getByRole('textbox', { name: 'Group name' }).fill('Locations');
   await page.mouse.click(5, 5);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await openPanel(page, 'Menu');
-  await page.getByRole('button', { name: 'Locations', exact: true }).click();
+  await openSettings(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Locations', exact: true }).click();
 
   await page.getByRole('textbox', { name: 'Add a label' }).fill('City');
   await page.mouse.click(5, 5);
   await expect(row(page, 'City')).toBeVisible();
 });
 
-test('a double tap doesn’t confirm a delete', async ({ page }) => {
+test('a double tap doesn’t confirm a delete or a reset', async ({ page }) => {
   await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
-  await card(page, 'Post').getByRole('button').click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).dblclick();
+  await openItem(page, 'Post');
+  await page.getByRole('button', { name: 'Remove Post' }).dblclick();
   expect(await savedItems(page, 'Post')).toHaveLength(1);
-  await page.waitForTimeout(600);
-  await page.getByRole('button', { name: 'Delete it?' }).click();
+  await page.reload();
+  await openItem(page, 'Post');
+  await page.getByRole('button', { name: 'Remove Post' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(card(page, 'Post')).toHaveCount(0);
+
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Reset sample data' }).dblclick();
+  await expect(row(page, 'Redlands')).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Replace everything?' }).click();
+  await expect(row(page, 'Redlands')).toHaveCount(1);
 });
 
 test('keeps a half-typed name when the grid scrolls away and back', async ({ page }) => {
@@ -270,9 +279,11 @@ test('drags from the inbox on a phone-sized screen @mouse', async ({ page }) => 
   await page.setViewportSize({ width: 390, height: 844 });
   await openWith(page, { Idea: {} });
   await openPanel(page, 'Inbox');
-  await drag(page, card(page, 'Idea'), cell(page, 'Mackenzie', '8 Feb'), async () => {
-    // The card being dragged is the last one on the page. It has to be on the screen to be seen.
-    await expect(card(page, 'Idea').last()).toBeInViewport({ ratio: 0.5 });
+  await drag(page, card(page, 'Idea'), cell(page, 'Mackenzie', '8 Feb'), {
+    beforeDrop: async () => {
+      // The card being dragged is the last one on the page. It has to be on the screen to be seen.
+      await expect(card(page, 'Idea').last()).toBeInViewport({ ratio: 0.5 });
+    },
   });
   expect(await savedItems(page, 'Idea')).toMatchObject([{ date: '2027-02-08', labelIds: ['mackenzie'] }]);
 });

@@ -23,12 +23,12 @@ export default defineConfig({
     { name: 'laptop', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } },
     {
       name: 'ipad',
-      grepInvert: /@mouse/,
+      grepInvert: /@mouse|@laptop/,
       use: { browserName: touchBrowser, viewport: { width: 1180, height: 820 }, hasTouch: true },
     },
     {
       name: 'iphone',
-      grepInvert: /@mouse/,
+      grepInvert: /@mouse|@laptop/,
       use: {
         browserName: touchBrowser,
         viewport: { width: 390, height: 844 },
