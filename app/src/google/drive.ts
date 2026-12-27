@@ -120,7 +120,8 @@ export class Drive {
       cache: 'no-store',
       signal: AbortSignal.timeout(GIVE_UP_AFTER_MS),
       headers: { Authorization: `Bearer ${token}`, ...(type && { 'Content-Type': type }) },
-      ...(body !== undefined && { body }),
+      // As plain bytes: Safari's engine doesn't show the tests what is in a Blob.
+      ...(body !== undefined && { body: body instanceof Blob ? await body.arrayBuffer() : body }),
     });
     if (status >= 200 && status < 300) return answer;
     if (status === 401) {

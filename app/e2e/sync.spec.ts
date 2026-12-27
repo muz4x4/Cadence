@@ -255,7 +255,7 @@ test.describe('backups', () => {
   test('bring back a plan that can’t be read', async ({ page }) => {
     await openWith(page, POST);
     await openPlanAndDrive(page);
-    await expect(page.getByRole('button', { name: /^Restore/ })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^Restore \d/ })).toHaveCount(1);
     await page.evaluate((key) => localStorage.setItem(key, '{"schemaVersion":1,'), PLAN_KEY);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Your plan couldn’t be opened' })).toBeVisible();
