@@ -14,15 +14,15 @@ import type { IsoDate, Plan, ViewSettings } from '../domain/types';
 
 /** Made-up data for trying the app. This repo is public, so nothing here may come from a real plan. */
 
-const CAMPUSES = ['Mackenzie', 'Ormeau', 'Redlands', 'Logan', 'City', 'Online'] as const;
+const CAMPUSES = ['North', 'South', 'East', 'West', 'City', 'Online'] as const;
 type Campus = (typeof CAMPUSES)[number];
 
 const GROUPS: Record<string, Record<string, ColourId>> = {
   Campuses: {
-    Mackenzie: 'blue',
-    Ormeau: 'green',
-    Redlands: 'red',
-    Logan: 'purple',
+    North: 'blue',
+    South: 'green',
+    East: 'red',
+    West: 'purple',
     City: 'orange',
     Online: 'sky',
   },
@@ -56,10 +56,10 @@ const GROUPS: Record<string, Record<string, ColourId>> = {
 
 /** How each campus is keeping up, so that the dashboards have something to say. */
 const PACES: Record<Campus, 'ahead' | 'on time' | 'slow' | 'behind'> = {
-  Mackenzie: 'ahead',
-  Ormeau: 'on time',
-  Redlands: 'slow',
-  Logan: 'behind',
+  North: 'ahead',
+  South: 'on time',
+  East: 'slow',
+  West: 'behind',
   City: 'on time',
   Online: 'ahead',
 };
@@ -136,10 +136,10 @@ const CAMPAIGNS: readonly Campaign[] = [
     plan: FULL_PLAN,
     hours: 2,
     dates: {
-      Ormeau: [1, 5, '17:30'],
-      Mackenzie: [1, 6, '18:00'],
-      Redlands: [2, 4, '18:30'],
-      Logan: [2, 5, '17:00'],
+      South: [1, 5, '17:30'],
+      North: [1, 6, '18:00'],
+      East: [2, 4, '18:30'],
+      West: [2, 5, '17:00'],
       City: [2, 6, '19:00'],
       Online: [3, 6, '19:30'],
     },
@@ -151,7 +151,7 @@ const CAMPAIGNS: readonly Campaign[] = [
     plan: SHORT_PLAN,
     hours: 3,
     extraDays: 2,
-    dates: { Mackenzie: [4, 1, '09:00'], Redlands: [5, 1, '09:00'] },
+    dates: { North: [4, 1, '09:00'], East: [5, 1, '09:00'] },
   },
   {
     name: 'Alpha launch night',
@@ -160,11 +160,11 @@ const CAMPAIGNS: readonly Campaign[] = [
     plan: SHORT_PLAN,
     hours: 2,
     dates: {
-      Mackenzie: [7, 1, '18:30'],
+      North: [7, 1, '18:30'],
       City: [7, 1, '18:00'],
-      Ormeau: [7, 2, '18:30'],
-      Logan: [7, 2, '19:00'],
-      Redlands: [7, 3, '18:30'],
+      South: [7, 2, '18:30'],
+      West: [7, 2, '19:00'],
+      East: [7, 3, '18:30'],
       Online: [7, 3, '19:30'],
     },
   },
@@ -173,14 +173,14 @@ const CAMPAIGNS: readonly Campaign[] = [
     ministry: 'Baptism',
     plan: SHORT_PLAN,
     hours: 1,
-    dates: { Mackenzie: [10, 6, '10:00'], Ormeau: [11, 6, '09:30'], Logan: [12, 6, '10:00'] },
+    dates: { North: [10, 6, '10:00'], South: [11, 6, '09:30'], West: [12, 6, '10:00'] },
   },
   {
     name: 'Annual meeting',
     project: 'Annual meeting',
     plan: SHORT_PLAN,
     hours: 2,
-    dates: { Mackenzie: [13, 6, '12:00'], Online: [13, 6, '12:00'] },
+    dates: { North: [13, 6, '12:00'], Online: [13, 6, '12:00'] },
   },
   {
     name: 'Easter services',
@@ -189,10 +189,10 @@ const CAMPAIGNS: readonly Campaign[] = [
     hours: 1,
     extraDays: 2,
     dates: {
-      Mackenzie: [18, 4, '08:00'],
-      Ormeau: [18, 4, '09:00'],
-      Redlands: [18, 4, '09:00'],
-      Logan: [18, 4, '10:00'],
+      North: [18, 4, '08:00'],
+      South: [18, 4, '09:00'],
+      East: [18, 4, '09:00'],
+      West: [18, 4, '10:00'],
       City: [18, 4, '18:00'],
       Online: [18, 4, '10:00'],
     },
@@ -204,21 +204,21 @@ const CAMPAIGNS: readonly Campaign[] = [
     plan: FULL_PLAN,
     hours: 2,
     extraDays: 2,
-    dates: { Logan: [24, 4, '17:00'] },
+    dates: { West: [24, 4, '17:00'] },
   },
   {
     name: 'Prayer night',
     ministry: 'Prayer',
     plan: SHORT_PLAN,
     hours: 1,
-    dates: { City: [-5, 2, '19:00'], Redlands: [-3, 3, '19:00'] },
+    dates: { City: [-5, 2, '19:00'], East: [-3, 3, '19:00'] },
   },
   {
     name: 'Op shop sale',
     project: 'Op shop sale',
     plan: SHORT_PLAN,
     hours: 5,
-    dates: { Redlands: [-9, 5, '08:00'], Logan: [-8, 5, '08:00'] },
+    dates: { East: [-9, 5, '08:00'], West: [-8, 5, '08:00'] },
   },
 ];
 
@@ -248,19 +248,19 @@ const ONE_OFFS: readonly OneOff[] = [
   {
     title: 'Appeal launch',
     at: [1, 1],
-    labels: ['Mackenzie', 'Ormeau', 'Redlands', 'Logan', 'City', 'Facebook'],
+    labels: ['North', 'South', 'East', 'West', 'City', 'Facebook'],
     projects: ['Community appeal'],
     fields: { description: 'Every hamper feeds a local family for a week.' },
   },
-  { title: 'Life groups sign-up', at: [5, 2], labels: ['Mackenzie', 'Ormeau', 'Instagram', 'Life groups'] },
-  { title: 'Volunteer thank-you', at: [-2, 1], labels: ['Mackenzie', 'Logan', 'Facebook'] },
-  { title: 'New service times', at: [9, 0], labels: ['Redlands', 'City', 'Church app'] },
+  { title: 'Life groups sign-up', at: [5, 2], labels: ['North', 'South', 'Instagram', 'Life groups'] },
+  { title: 'Volunteer thank-you', at: [-2, 1], labels: ['North', 'West', 'Facebook'] },
+  { title: 'New service times', at: [9, 0], labels: ['East', 'City', 'Church app'] },
 
   // Things in two projects.
   {
     title: 'Carols offering for the appeal',
     at: [1, 3],
-    labels: ['Mackenzie', 'Church e-news'],
+    labels: ['North', 'Church e-news'],
     projects: ['Carols', 'Community appeal'],
     fields: { description: 'Explain where the money goes. Link to the appeal page.' },
   },
@@ -277,7 +277,7 @@ const ONE_OFFS: readonly OneOff[] = [
     title: 'Hamper drop-off signs',
     at: [1, 0],
     until: [5, 6],
-    labels: ['Logan', 'Print and signs'],
+    labels: ['West', 'Print and signs'],
     projects: ['Community appeal'],
   },
   {
@@ -314,7 +314,7 @@ const ONE_OFFS: readonly OneOff[] = [
     title: 'Volunteer drive',
     at: [0, 4],
     until: [1, 1],
-    labels: ['Ormeau', 'Facebook', 'To write', 'High'],
+    labels: ['South', 'Facebook', 'To write', 'High'],
   },
   {
     title: 'Stage set-up',
@@ -327,7 +327,7 @@ const ONE_OFFS: readonly OneOff[] = [
     title: 'Holiday club sign-up push',
     at: [2, 5],
     until: [3, 2],
-    labels: ['Mackenzie', 'Instagram', 'Kids', 'To write'],
+    labels: ['North', 'Instagram', 'Kids', 'To write'],
     projects: ['Kids holiday club'],
   },
 
@@ -335,24 +335,24 @@ const ONE_OFFS: readonly OneOff[] = [
   {
     title: 'Youth night',
     at: [0, 4],
-    labels: ['Logan', 'Youth'],
+    labels: ['West', 'Youth'],
     fields: { type: 'event', time: '19:00', endTime: '21:00' },
   },
-  { title: 'Youth night recap', at: [1, 0], labels: ['Logan', 'Instagram', 'Youth'] },
+  { title: 'Youth night recap', at: [1, 0], labels: ['West', 'Instagram', 'Youth'] },
   {
     title: 'Morning tea',
     at: [0, 2],
-    labels: ['Redlands', 'Adults'],
+    labels: ['East', 'Adults'],
     fields: { type: 'event', time: '10:00', endTime: '11:30' },
   },
-  { title: 'Missions update', at: [-1, 6], labels: ['Logan', 'Screens', 'Missions', 'In review'] },
+  { title: 'Missions update', at: [-1, 6], labels: ['West', 'Screens', 'Missions', 'In review'] },
   { title: 'Livestream trailer', at: [0, 3], labels: ['Online', 'YouTube'] },
   { title: 'Why we sing carols', at: [0, 1], labels: ['City', 'Blog'], projects: ['Carols'] },
   { title: 'Summer reading list', at: [2, 1], labels: ['City', 'Blog'] },
   { title: 'Stories from Alpha', at: [6, 1], labels: ['Online', 'Blog', 'Alpha'], projects: ['Alpha'] },
-  { title: 'Monthly e-news', at: [-4, 3], labels: ['Mackenzie', 'Church e-news'] },
-  { title: 'Monthly e-news', at: [4, 3], labels: ['Mackenzie', 'Church e-news'] },
-  { title: 'Monthly e-news', at: [8, 3], labels: ['Mackenzie', 'Church e-news'] },
+  { title: 'Monthly e-news', at: [-4, 3], labels: ['North', 'Church e-news'] },
+  { title: 'Monthly e-news', at: [4, 3], labels: ['North', 'Church e-news'] },
+  { title: 'Monthly e-news', at: [8, 3], labels: ['North', 'Church e-news'] },
   {
     title: 'Annual report layout',
     at: [9, 0],
@@ -416,13 +416,13 @@ const VIEWS: readonly {
     },
   },
   {
-    name: 'Mackenzie socials',
+    name: 'North socials',
     starred: false,
     settings: {
       scale: 'week',
       rowsBy: idFor('group', 'Channels'),
       colourBy: idFor('group', 'Status'),
-      filterIds: ['Mackenzie', 'Facebook', 'Instagram'].map((name) => idFor('label', name)),
+      filterIds: ['North', 'Facebook', 'Instagram'].map((name) => idFor('label', name)),
       cardFields: ['date', 'description'],
     },
   },

@@ -23,15 +23,15 @@ import {
 
 // Tests marked @mouse drag cards, so they run at laptop size only.
 
-test.describe('Kate’s five pass tests', () => {
+test.describe('The five pass tests', () => {
   test('adds items one after another, each in the right row and date', async ({ page }) => {
     await openWith(page);
     const titles = ['Carols invite', 'Kids program', 'Youth night'];
-    await addToCell(page, 'Mackenzie', '8 Feb', titles);
+    await addToCell(page, 'North', '8 Feb', titles);
 
     for (const title of titles) {
-      await expect(card(cell(page, 'Mackenzie', '8 Feb'), title)).toBeVisible();
-      expect(await savedItems(page, title)).toMatchObject([{ date: '2027-02-08', labelIds: ['mackenzie'] }]);
+      await expect(card(cell(page, 'North', '8 Feb'), title)).toBeVisible();
+      expect(await savedItems(page, title)).toMatchObject([{ date: '2027-02-08', labelIds: ['north'] }]);
     }
   });
 
@@ -42,40 +42,40 @@ test.describe('Kate’s five pass tests', () => {
     await closePanel(page, 'Filters');
 
     const titles = ['Invite', 'Reminder', 'This weekend'];
-    await addToCell(page, 'Mackenzie', '8 Feb', titles);
-    await addToCell(page, 'Ormeau', '15 Feb', titles);
+    await addToCell(page, 'North', '8 Feb', titles);
+    await addToCell(page, 'South', '15 Feb', titles);
 
     for (const title of titles) {
       const saved = await savedItems(page, title);
       expect(saved).toHaveLength(2);
       expect(saved).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ date: '2027-02-08', labelIds: ['mackenzie'], projectIds: ['carols'] }),
-          expect.objectContaining({ date: '2027-02-15', labelIds: ['ormeau'], projectIds: ['carols'] }),
+          expect.objectContaining({ date: '2027-02-08', labelIds: ['north'], projectIds: ['carols'] }),
+          expect.objectContaining({ date: '2027-02-15', labelIds: ['south'], projectIds: ['carols'] }),
         ]),
       );
     }
   });
 
   test('keeps a Thursday post on a Thursday when dragged @mouse', async ({ page }) => {
-    await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+    await openWith(page, { Post: { date: THURSDAY, labelIds: ['north'] } });
 
-    await drag(page, card(row(page, 'Mackenzie'), 'Post'), cell(page, 'Mackenzie', '15 Feb'));
-    await expect(card(cell(page, 'Mackenzie', '15 Feb'), 'Post')).toBeVisible();
+    await drag(page, card(row(page, 'North'), 'Post'), cell(page, 'North', '15 Feb'));
+    await expect(card(cell(page, 'North', '15 Feb'), 'Post')).toBeVisible();
     expect(await savedItems(page, 'Post')).toMatchObject([{ date: '2027-02-18' }]);
 
     await page.getByRole('button', { name: 'month', exact: true }).click();
-    await drag(page, card(row(page, 'Mackenzie'), 'Post'), cell(page, 'Mackenzie', '1 Mar'));
-    await expect(card(cell(page, 'Mackenzie', '1 Mar'), 'Post')).toBeVisible();
+    await drag(page, card(row(page, 'North'), 'Post'), cell(page, 'North', '1 Mar'));
+    await expect(card(cell(page, 'North', '1 Mar'), 'Post')).toBeVisible();
     // The third Thursday in February becomes the third Thursday in March.
     expect(await savedItems(page, 'Post')).toMatchObject([{ date: '2027-03-18' }]);
   });
 
   test('colours every email the same, by its channel', async ({ page }) => {
     await openWith(page, {
-      'Weekly email': { date: THURSDAY, labelIds: ['mackenzie', 'email'] },
-      'Appeal email': { date: THURSDAY, labelIds: ['logan', 'email'] },
-      Unlabelled: { date: THURSDAY, labelIds: ['logan'] },
+      'Weekly email': { date: THURSDAY, labelIds: ['north', 'email'] },
+      'Appeal email': { date: THURSDAY, labelIds: ['west', 'email'] },
+      Unlabelled: { date: THURSDAY, labelIds: ['west'] },
     });
     await page.getByRole('button', { name: /^Colour:/ }).click();
     await page.getByRole('list', { name: 'Colour' }).getByRole('button', { name: 'Channels' }).click();
@@ -89,56 +89,56 @@ test.describe('Kate’s five pass tests', () => {
 
   test('saves a view and reopens it in one tap', async ({ page }) => {
     await openWith(page, {
-      'Mackenzie post': { date: THURSDAY, labelIds: ['mackenzie', 'facebook'] },
-      'Ormeau post': { date: THURSDAY, labelIds: ['ormeau', 'facebook'] },
-      'Mackenzie email': { date: THURSDAY, labelIds: ['mackenzie', 'email'] },
+      'North post': { date: THURSDAY, labelIds: ['north', 'facebook'] },
+      'South post': { date: THURSDAY, labelIds: ['south', 'facebook'] },
+      'North email': { date: THURSDAY, labelIds: ['north', 'email'] },
     });
     await openPanel(page, 'Filters');
-    await tick(page, 'Campuses', 'Mackenzie');
+    await tick(page, 'Campuses', 'North');
     await tick(page, 'Channels', 'Facebook');
     await page.getByRole('button', { name: 'Save view', exact: true }).click();
     // The box for its name is ready to type in.
-    await page.keyboard.type('Mackenzie Facebook');
+    await page.keyboard.type('North Facebook');
     await page.keyboard.press('Enter');
 
     await openPanel(page, 'Menu');
     await page.getByRole('button', { name: 'Workspace', exact: true }).click();
-    await expect(card(page, 'Ormeau post')).toHaveCount(1);
+    await expect(card(page, 'South post')).toHaveCount(1);
 
     await openPanel(page, 'Menu');
     await unfold(page, 'Menu', 'Saved views');
-    await page.getByRole('button', { name: 'Mackenzie Facebook', exact: true }).click();
-    await expect(card(page, 'Mackenzie post')).toHaveCount(1);
-    await expect(card(page, 'Ormeau post')).toHaveCount(0);
-    await expect(card(page, 'Mackenzie email')).toHaveCount(0);
+    await page.getByRole('button', { name: 'North Facebook', exact: true }).click();
+    await expect(card(page, 'North post')).toHaveCount(1);
+    await expect(card(page, 'South post')).toHaveCount(0);
+    await expect(card(page, 'North email')).toHaveCount(0);
   });
 });
 
 test('moves a shared post for one campus only when asked @mouse', async ({ page }) => {
-  await openWith(page, { Shared: { date: THURSDAY, labelIds: ['mackenzie', 'ormeau'] } });
-  await drag(page, card(row(page, 'Mackenzie'), 'Shared'), cell(page, 'Mackenzie', '15 Feb'));
-  await expect(card(cell(page, 'Ormeau', '15 Feb'), 'Shared')).toBeVisible();
+  await openWith(page, { Shared: { date: THURSDAY, labelIds: ['north', 'south'] } });
+  await drag(page, card(row(page, 'North'), 'Shared'), cell(page, 'North', '15 Feb'));
+  await expect(card(cell(page, 'South', '15 Feb'), 'Shared')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Just Mackenzie?' }).click();
-  await expect(card(cell(page, 'Ormeau', '8 Feb'), 'Shared')).toBeVisible();
-  await expect(card(cell(page, 'Mackenzie', '15 Feb'), 'Shared')).toBeVisible();
+  await page.getByRole('button', { name: 'Just North?' }).click();
+  await expect(card(cell(page, 'South', '8 Feb'), 'Shared')).toBeVisible();
+  await expect(card(cell(page, 'North', '15 Feb'), 'Shared')).toBeVisible();
   await expect(card(page, 'Shared')).toHaveCount(2);
 });
 
 test('gives an inbox item a date and a campus when dragged to the grid @mouse', async ({ page }) => {
   await openWith(page, { Idea: {} });
   await openPanel(page, 'Inbox');
-  await drag(page, card(page, 'Idea'), cell(page, 'Logan', '8 Feb'));
+  await drag(page, card(page, 'Idea'), cell(page, 'West', '8 Feb'));
 
-  await expect(card(cell(page, 'Logan', '8 Feb'), 'Idea')).toBeVisible();
-  expect(await savedItems(page, 'Idea')).toMatchObject([{ date: '2027-02-08', labelIds: ['logan'] }]);
+  await expect(card(cell(page, 'West', '8 Feb'), 'Idea')).toBeVisible();
+  expect(await savedItems(page, 'Idea')).toMatchObject([{ date: '2027-02-08', labelIds: ['west'] }]);
 });
 
 test('keeps changes after a reload', async ({ page }) => {
   await openWith(page);
-  await addToCell(page, 'Logan', '8 Feb', ['Youth night']);
+  await addToCell(page, 'West', '8 Feb', ['Youth night']);
   await page.reload();
-  await expect(card(cell(page, 'Logan', '8 Feb'), 'Youth night')).toBeVisible();
+  await expect(card(cell(page, 'West', '8 Feb'), 'Youth night')).toBeVisible();
 });
 
 test('stops, and changes nothing, when the saved plan can’t be read', async ({ page }) => {
@@ -163,13 +163,13 @@ test('shows a change made in another tab', async ({ page, context }) => {
   await openWith(page);
   const other = await context.newPage();
   await other.goto('/');
-  await addToCell(other, 'Logan', '8 Feb', ['From the other tab']);
+  await addToCell(other, 'West', '8 Feb', ['From the other tab']);
   await expect(card(page, 'From the other tab')).toBeVisible();
 });
 
 test('keeps a change even if the page is loaded again straight after it', async ({ page }) => {
   await openWith(page);
-  await page.getByRole('button', { name: 'Add to Logan, 8 Feb', exact: true }).click();
+  await page.getByRole('button', { name: 'Add to West, 8 Feb', exact: true }).click();
   await page.getByRole('textbox', { name: 'Name, then Enter' }).fill('Last moment');
   await page.evaluate(() => {
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -182,7 +182,7 @@ test.describe('a plan from before version 0.6.0', () => {
   const oldText = (page: Page) => page.evaluate((key) => localStorage.getItem(key), OLD_PLAN_KEY);
 
   test('is moved to the new storage', async ({ page }) => {
-    await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+    await openWith(page, { Post: { date: THURSDAY, labelIds: ['north'] } });
     await expect(card(page, 'Post')).toBeVisible();
     expect(await savedItems(page, 'Post')).toHaveLength(1);
     expect(await oldText(page)).toBeNull();
@@ -191,9 +191,9 @@ test.describe('a plan from before version 0.6.0', () => {
   });
 
   test('is joined in if an old page went on saving it', async ({ page }) => {
-    await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
-    await addToCell(page, 'Logan', '8 Feb', ['Added since']);
-    const old = JSON.stringify(testPlan({ 'On the old page': { date: THURSDAY, labelIds: ['mackenzie'] } }));
+    await openWith(page, { Post: { date: THURSDAY, labelIds: ['north'] } });
+    await addToCell(page, 'West', '8 Feb', ['Added since']);
+    const old = JSON.stringify(testPlan({ 'On the old page': { date: THURSDAY, labelIds: ['north'] } }));
     await page.evaluate(([key, text]) => localStorage.setItem(key, text), [OLD_PLAN_KEY, old] as const);
     await page.reload();
     for (const title of ['Post', 'Added since', 'On the old page']) {
@@ -215,9 +215,9 @@ test('opens the plan, and keeps the old copy, when there is no room to move it',
       throw new DOMException('Full', 'QuotaExceededError');
     };
   });
-  await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+  await openWith(page, { Post: { date: THURSDAY, labelIds: ['north'] } });
   await expect(card(page, 'Post')).toBeVisible();
-  await addToCell(page, 'Logan', '8 Feb', ['Added while full']);
+  await addToCell(page, 'West', '8 Feb', ['Added while full']);
   await page.reload();
   await expect(card(page, 'Post')).toBeVisible();
   await expect(card(page, 'Added while full')).toBeVisible();
@@ -229,7 +229,7 @@ test('shows no other plan when the browser won’t open its storage', async ({ p
       throw new Error('Not now');
     };
   });
-  await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+  await openWith(page, { Post: { date: THURSDAY, labelIds: ['north'] } });
   await expect(page.getByRole('heading', { name: 'Your plan can’t be reached' })).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), OLD_PLAN_KEY)).toContain('Post');
 });
@@ -242,7 +242,7 @@ test('starts afresh when what it remembers of the last view is damaged', async (
 test('leaves the first Cadence’s saved data alone', async ({ page }) => {
   const old = { 'cadence.v02': 'main plan', 'cadence.beta.v02': 'beta plan' };
   await openWithSaved(page, old);
-  await addToCell(page, 'Logan', '8 Feb', ['Youth night']);
+  await addToCell(page, 'West', '8 Feb', ['Youth night']);
   const kept = await page.evaluate(
     (keys) => Object.fromEntries(keys.map((key) => [key, localStorage.getItem(key)])),
     Object.keys(old),
@@ -252,14 +252,14 @@ test('leaves the first Cadence’s saved data alone', async ({ page }) => {
 
 test('pulls a sub-item out onto the grid @mouse', async ({ page }) => {
   await openWith(page, {
-    Email: { date: THURSDAY, labelIds: ['mackenzie'] },
-    Section: { parentId: 'Email', labelIds: ['mackenzie'] },
+    Email: { date: THURSDAY, labelIds: ['north'] },
+    Section: { parentId: 'Email', labelIds: ['north'] },
   });
   await page.getByRole('button', { name: '1 sub-item' }).click();
-  await drag(page, page.getByRole('button', { name: 'Section' }), cell(page, 'Ormeau', '15 Feb'));
-  await expect(card(cell(page, 'Ormeau', '15 Feb'), 'Section')).toBeVisible();
+  await drag(page, page.getByRole('button', { name: 'Section' }), cell(page, 'South', '15 Feb'));
+  await expect(card(cell(page, 'South', '15 Feb'), 'Section')).toBeVisible();
   expect(await savedItems(page, 'Section')).toMatchObject([
-    { parentId: null, date: '2027-02-18', labelIds: ['ormeau'] },
+    { parentId: null, date: '2027-02-18', labelIds: ['south'] },
   ]);
 });
 
@@ -277,12 +277,12 @@ test('won’t save an event without a time', async ({ page }) => {
 });
 
 test('duplicates an item and opens the copy', async ({ page }) => {
-  await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+  await openWith(page, { Post: { date: THURSDAY, labelIds: ['north'] } });
   await openItem(page, 'Post');
   await page.getByRole('button', { name: 'Duplicate' }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill('Second post');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card(row(page, 'Mackenzie'), 'Post')).toHaveCount(2);
+  await expect(card(row(page, 'North'), 'Post')).toHaveCount(2);
 });
 
 test('keeps the date in view when the scale changes, and comes back to today', async ({ page }) => {
@@ -290,13 +290,13 @@ test('keeps the date in view when the scale changes, and comes back to today', a
   await page.getByRole('button', { name: 'Feb 2027' }).click();
   await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('button', { name: '17', exact: true }).click();
-  await expect(cell(page, 'Mackenzie', '15 Mar')).toBeInViewport();
+  await expect(cell(page, 'North', '15 Mar')).toBeInViewport();
   for (const scale of ['month', 'year', 'week']) {
     await page.getByRole('button', { name: scale, exact: true }).click();
   }
-  await expect(cell(page, 'Mackenzie', '15 Mar')).toBeInViewport();
+  await expect(cell(page, 'North', '15 Mar')).toBeInViewport();
   await page.getByRole('button', { name: 'Today' }).click();
-  await expect(cell(page, 'Mackenzie', '8 Feb')).toBeInViewport();
+  await expect(cell(page, 'North', '8 Feb')).toBeInViewport();
 });
 
 test('keeps what was typed when she taps outside a pop-up', async ({ page }) => {
@@ -315,7 +315,7 @@ test('keeps what was typed when she taps outside a pop-up', async ({ page }) => 
 });
 
 test('a double tap doesn’t confirm a delete or a reset', async ({ page }) => {
-  await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+  await openWith(page, { Post: { date: THURSDAY, labelIds: ['north'] } });
   await openItem(page, 'Post');
   await page.getByRole('button', { name: 'Remove Post' }).dblclick();
   expect(await savedItems(page, 'Post')).toHaveLength(1);
@@ -327,15 +327,15 @@ test('a double tap doesn’t confirm a delete or a reset', async ({ page }) => {
 
   await openSettings(page);
   await page.getByRole('button', { name: 'Reset sample data' }).dblclick();
-  await expect(row(page, 'Redlands')).toHaveCount(0);
+  await expect(row(page, 'East')).toHaveCount(0);
   await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'Replace everything?' }).click();
-  await expect(row(page, 'Redlands')).toHaveCount(1);
+  await expect(row(page, 'East')).toHaveCount(1);
 });
 
 test('keeps a half-typed name when the grid scrolls away and back', async ({ page }) => {
   await openWith(page);
-  await page.getByRole('button', { name: 'Add to Mackenzie, 8 Feb', exact: true }).click();
+  await page.getByRole('button', { name: 'Add to North, 8 Feb', exact: true }).click();
   const box = page.getByRole('textbox', { name: 'Name, then Enter' });
   await box.fill('Half typed');
   const scroller = box.locator('xpath=ancestor::*[contains(@class, "scroller")]');
@@ -347,22 +347,22 @@ test('keeps a half-typed name when the grid scrolls away and back', async ({ pag
 
 test('ignores a card dropped on the headings @mouse', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 400 });
-  await openWith(page, { Post: { date: THURSDAY, labelIds: ['logan'] } });
+  await openWith(page, { Post: { date: THURSDAY, labelIds: ['west'] } });
   const post = card(page, 'Post');
   await post.scrollIntoViewIfNeeded();
   await drag(page, post, page.getByRole('heading', { name: /^15 Feb/ }));
-  expect(await savedItems(page, 'Post')).toMatchObject([{ date: THURSDAY, labelIds: ['logan'] }]);
+  expect(await savedItems(page, 'Post')).toMatchObject([{ date: THURSDAY, labelIds: ['west'] }]);
 });
 
 test('drags from the inbox on a phone-sized screen @mouse', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openWith(page, { Idea: {} });
   await openPanel(page, 'Inbox');
-  await drag(page, card(page, 'Idea'), cell(page, 'Mackenzie', '8 Feb'), {
+  await drag(page, card(page, 'Idea'), cell(page, 'North', '8 Feb'), {
     beforeDrop: async () => {
       // The card being dragged is the last one on the page. It has to be on the screen to be seen.
       await expect(card(page, 'Idea').last()).toBeInViewport({ ratio: 0.5 });
     },
   });
-  expect(await savedItems(page, 'Idea')).toMatchObject([{ date: '2027-02-08', labelIds: ['mackenzie'] }]);
+  expect(await savedItems(page, 'Idea')).toMatchObject([{ date: '2027-02-08', labelIds: ['north'] }]);
 });

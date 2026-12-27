@@ -43,7 +43,7 @@ function comeBackWith(answer: Record<string, string>) {
 async function connect() {
   await signIn.begin();
   comeBackWith({ access_token: 'pass', expires_in: '3600', scope: SCOPE });
-  signIn.setEmail('kate@example.com');
+  signIn.setEmail('planner@example.com');
   left.mockClear();
 }
 
@@ -72,7 +72,7 @@ it('renews quietly once, and never goes round in circles', async () => {
   vi.advanceTimersByTime(HOUR);
   await signIn.renewQuietly(() => true);
   expect(lastRequest().get('prompt')).toBe('none');
-  expect(lastRequest().get('login_hint')).toBe('kate@example.com');
+  expect(lastRequest().get('login_hint')).toBe('planner@example.com');
   // The answer is lost, and the page loads again and again.
   for (let load = 0; load < 5; load++) await signIn.renewQuietly(() => true);
   expect(left).toHaveBeenCalledTimes(1);

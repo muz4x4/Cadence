@@ -294,8 +294,8 @@ it('waits a while after a failure, unless asked', async () => {
 });
 
 it('only looks at a plan shared by someone else', async () => {
-  const kate = device(file, testPlan({ real: {} }));
-  await kate.sync.sync();
+  const owner = device(file, testPlan({ real: {} }));
+  await owner.sync.sync();
   const store = new PlanStore(testPlan({ old: {} }), async () => {}, false);
   const sync = new PlanSync(store, file.asPlanFile(false), connected, memory(null));
   await sync.sync();
@@ -307,8 +307,8 @@ it('only looks at a plan shared by someone else', async () => {
   expect(file.text).not.toContain('Changed');
   expect(store.getPlan().items.real?.title).toBe('real');
 
-  kate.add('Something new');
-  await kate.sync.sync();
+  owner.add('Something new');
+  await owner.sync.sync();
   await sync.sync();
   expect(store.getPlan().items['Something new']).toBeDefined();
 });

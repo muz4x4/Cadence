@@ -39,7 +39,7 @@ function move(
   id: string,
   to: { fromRow?: string | null; toRow?: string | null; columns?: number; scale?: 'day' | 'week' | 'month' },
 ) {
-  const { fromRow = 'mackenzie', toRow = fromRow, columns = 0, scale = 'week' } = to;
+  const { fromRow = 'north', toRow = fromRow, columns = 0, scale = 'week' } = to;
   const fromColumn = columnOf(THURSDAY, scale);
   const toColumn = fromColumn + columns;
   return moveOnGrid(plan, { itemId: id, rowsBy: 'campuses', scale, fromRow, toRow, fromColumn, toColumn });
@@ -47,8 +47,8 @@ function move(
 
 describe('moveOnGrid', () => {
   const plan = testPlan({
-    post: { date: THURSDAY, endDate: '2027-02-13', labelIds: ['facebook', 'mackenzie'] },
-    shared: { date: THURSDAY, labelIds: ['mackenzie', 'ormeau'] },
+    post: { date: THURSDAY, endDate: '2027-02-13', labelIds: ['facebook', 'north'] },
+    shared: { date: THURSDAY, labelIds: ['north', 'south'] },
   });
 
   it('keeps the weekday and the length', () => {
@@ -63,19 +63,19 @@ describe('moveOnGrid', () => {
   });
 
   it('swaps the row label and leaves the others', () => {
-    expect(item(move(plan, 'post', { toRow: 'logan' }), 'post').labelIds).toEqual(['facebook', 'logan']);
+    expect(item(move(plan, 'post', { toRow: 'west' }), 'post').labelIds).toEqual(['facebook', 'west']);
   });
 
   it('removes the label in Unassigned, and adds one on the way out', () => {
     const unassigned = move(plan, 'post', { toRow: null });
     expect(item(unassigned, 'post').labelIds).toEqual(['facebook']);
-    const back = move(unassigned, 'post', { fromRow: null, toRow: 'ormeau' });
-    expect(item(back, 'post').labelIds).toEqual(['facebook', 'ormeau']);
+    const back = move(unassigned, 'post', { fromRow: null, toRow: 'south' });
+    expect(item(back, 'post').labelIds).toEqual(['facebook', 'south']);
   });
 
   it('keeps the other campuses of a shared item', () => {
-    expect(item(move(plan, 'shared', { toRow: 'logan' }), 'shared').labelIds).toEqual(['ormeau', 'logan']);
-    expect(item(move(plan, 'shared', { toRow: 'ormeau' }), 'shared').labelIds).toEqual(['ormeau']);
+    expect(item(move(plan, 'shared', { toRow: 'west' }), 'shared').labelIds).toEqual(['south', 'west']);
+    expect(item(move(plan, 'shared', { toRow: 'south' }), 'shared').labelIds).toEqual(['south']);
   });
 });
 
@@ -94,24 +94,24 @@ describe('placeOnGrid', () => {
 
   it('gives an inbox item the first day of the column and the row label', () => {
     const plan = testPlan({ idea: { labelIds: ['facebook'] } });
-    expect(place(plan, 'idea', 'logan')).toMatchObject({
+    expect(place(plan, 'idea', 'west')).toMatchObject({
       date: '2027-02-01',
-      labelIds: ['facebook', 'logan'],
+      labelIds: ['facebook', 'west'],
     });
   });
 
   it('keeps both campuses when dropped on one of them', () => {
-    const plan = testPlan({ idea: { labelIds: ['mackenzie', 'ormeau'] } });
-    expect(place(plan, 'idea', 'ormeau').labelIds).toEqual(['mackenzie', 'ormeau']);
+    const plan = testPlan({ idea: { labelIds: ['north', 'south'] } });
+    expect(place(plan, 'idea', 'south').labelIds).toEqual(['north', 'south']);
   });
 
   it('adds the row to a shared item, and swaps a single label', () => {
     const plan = testPlan({
-      shared: { labelIds: ['mackenzie', 'ormeau'] },
-      single: { labelIds: ['mackenzie'] },
+      shared: { labelIds: ['north', 'south'] },
+      single: { labelIds: ['north'] },
     });
-    expect(place(plan, 'shared', 'logan').labelIds).toEqual(['mackenzie', 'ormeau', 'logan']);
-    expect(place(plan, 'single', 'logan').labelIds).toEqual(['logan']);
+    expect(place(plan, 'shared', 'west').labelIds).toEqual(['north', 'south', 'west']);
+    expect(place(plan, 'single', 'west').labelIds).toEqual(['west']);
   });
 
   it('pulls a sub-item out on its parent’s weekday', () => {
@@ -122,16 +122,16 @@ describe('placeOnGrid', () => {
 
 describe('sub-items', () => {
   const plan = testPlan({
-    email: { date: THURSDAY, labelIds: ['mackenzie', 'email'] },
-    section: { parentId: 'email', date: '2027-02-09', labelIds: ['mackenzie', 'email'] },
+    email: { date: THURSDAY, labelIds: ['north', 'email'] },
+    section: { parentId: 'email', date: '2027-02-09', labelIds: ['north', 'email'] },
     undated: { parentId: 'email', labelIds: ['facebook'] },
     other: { date: THURSDAY },
   });
 
   it('move and change campus with their parent', () => {
-    const moved = move(plan, 'email', { toRow: 'logan', columns: 1 });
-    expect(item(moved, 'section')).toMatchObject({ date: '2027-02-16', labelIds: ['email', 'logan'] });
-    expect(item(moved, 'undated')).toMatchObject({ date: null, labelIds: ['facebook', 'logan'] });
+    const moved = move(plan, 'email', { toRow: 'west', columns: 1 });
+    expect(item(moved, 'section')).toMatchObject({ date: '2027-02-16', labelIds: ['email', 'west'] });
+    expect(item(moved, 'undated')).toMatchObject({ date: null, labelIds: ['facebook', 'west'] });
   });
 
   it('are untouched when only the parent’s title changes', () => {
@@ -162,7 +162,7 @@ describe('sub-items', () => {
   it('start with their parent’s labels', () => {
     expect(item(addSubItem(plan, 'new', 'email', 'New'), 'new')).toMatchObject({
       parentId: 'email',
-      labelIds: ['mackenzie', 'email'],
+      labelIds: ['north', 'email'],
       date: null,
     });
     expect(addSubItem(plan, 'new', 'section', 'Too deep')).toBe(plan);
@@ -174,13 +174,13 @@ describe('sub-items', () => {
 
   it('take the labels and dates of the item they move into, and go last in it', () => {
     const two = testPlan({
-      from: { date: THURSDAY, labelIds: ['mackenzie', 'email'], projectIds: ['carols'] },
-      to: { date: '2027-02-18', labelIds: ['ormeau', 'email'], projectIds: ['appeal'] },
+      from: { date: THURSDAY, labelIds: ['north', 'email'], projectIds: ['carols'] },
+      to: { date: '2027-02-18', labelIds: ['south', 'email'], projectIds: ['appeal'] },
       first: { parentId: 'to' },
       section: {
         parentId: 'from',
         date: '2027-02-09',
-        labelIds: ['mackenzie', 'email', 'facebook'],
+        labelIds: ['north', 'email', 'facebook'],
         projectIds: ['carols'],
       },
     });
@@ -188,7 +188,7 @@ describe('sub-items', () => {
     expect(item(moved, 'section')).toMatchObject({
       parentId: 'to',
       date: '2027-02-16',
-      labelIds: ['email', 'facebook', 'ormeau'],
+      labelIds: ['email', 'facebook', 'south'],
       projectIds: ['appeal'],
     });
     expect(subItemsOf(moved, 'to').map(({ id }) => id)).toEqual(['first', 'section']);
@@ -211,7 +211,7 @@ describe('sub-items', () => {
 describe('stretchItem', () => {
   const plan = testPlan({
     post: { date: THURSDAY },
-    span: { date: '2027-02-12', endDate: '2027-02-16', labelIds: ['logan'] },
+    span: { date: '2027-02-12', endDate: '2027-02-16', labelIds: ['west'] },
     evening: { type: 'event', date: THURSDAY, endDate: '2027-02-12', time: '18:00', endTime: '14:00' },
     part: { parentId: 'span', date: '2027-02-13' },
   });
@@ -247,8 +247,8 @@ describe('stretchItem', () => {
 
 describe('an order set by hand', () => {
   const plan = testPlan({
-    a: { date: '2027-02-08', labelIds: ['mackenzie'] },
-    b: { date: THURSDAY, labelIds: ['mackenzie'] },
+    a: { date: '2027-02-08', labelIds: ['north'] },
+    b: { date: THURSDAY, labelIds: ['north'] },
   });
   const listed = (from: Plan) => [item(from, 'a'), item(from, 'b')].sort(byPosition).map(({ id }) => id);
   const reordered = reorderItem(plan, [item(plan, 'a'), item(plan, 'b')], 'b', 'a');
@@ -260,7 +260,7 @@ describe('an order set by hand', () => {
   });
 
   it('is kept in another row, and dropped on another date', () => {
-    expect(item(move(reordered, 'b', { toRow: 'logan' }), 'b').order).not.toBeNull();
+    expect(item(move(reordered, 'b', { toRow: 'west' }), 'b').order).not.toBeNull();
     expect(item(updateItem(reordered, 'b', { title: 'New' }), 'b').order).not.toBeNull();
     expect(item(move(reordered, 'b', { columns: 1 }), 'b').order).toBeNull();
     expect(item(updateItem(reordered, 'b', { time: '09:00' }), 'b').order).toBeNull();
@@ -277,39 +277,37 @@ it('puts the newest idea at the top of the inbox', () => {
 
 it('separates one campus of a shared item that was dragged', () => {
   const plan = testPlan({
-    post: { date: THURSDAY, labelIds: ['facebook', 'mackenzie', 'ormeau'] },
-    part: { parentId: 'post', date: THURSDAY, labelIds: ['mackenzie', 'ormeau'] },
+    post: { date: THURSDAY, labelIds: ['facebook', 'north', 'south'] },
+    part: { parentId: 'post', date: THURSDAY, labelIds: ['north', 'south'] },
   });
   const separated = separateRow(move(plan, 'post', { columns: 1 }), plan, {
     itemId: 'post',
     rowsBy: 'campuses',
-    rowId: 'mackenzie',
+    rowId: 'north',
   });
-  expect(item(separated, 'post')).toMatchObject({ date: THURSDAY, labelIds: ['facebook', 'ormeau'] });
-  expect(item(separated, 'part')).toMatchObject({ date: THURSDAY, labelIds: ['ormeau'] });
+  expect(item(separated, 'post')).toMatchObject({ date: THURSDAY, labelIds: ['facebook', 'south'] });
+  expect(item(separated, 'part')).toMatchObject({ date: THURSDAY, labelIds: ['south'] });
 
   const copy = liveRecords(separated, 'items').find(({ id, title }) => title === 'post' && id !== 'post');
-  expect(copy).toMatchObject({ date: '2027-02-18', labelIds: ['facebook', 'mackenzie'] });
-  expect(subItemsOf(separated, copy?.id ?? '')).toMatchObject([
-    { date: '2027-02-18', labelIds: ['mackenzie'] },
-  ]);
+  expect(copy).toMatchObject({ date: '2027-02-18', labelIds: ['facebook', 'north'] });
+  expect(subItemsOf(separated, copy?.id ?? '')).toMatchObject([{ date: '2027-02-18', labelIds: ['north'] }]);
 });
 
 it('puts back what a stretch did to the other rows when it is separated', () => {
   const plan = testPlan({
-    post: { date: THURSDAY, labelIds: ['mackenzie', 'ormeau'] },
+    post: { date: THURSDAY, labelIds: ['north', 'south'] },
     part: { parentId: 'post', date: THURSDAY },
   });
   const stretch: Stretch = { itemId: 'post', edge: 'start', columns: -1, scale: 'week' };
   const separated = separateRow(stretchItem(plan, stretch), plan, {
     itemId: 'post',
     rowsBy: 'campuses',
-    rowId: 'mackenzie',
+    rowId: 'north',
   });
-  expect(item(separated, 'post')).toMatchObject({ date: THURSDAY, endDate: null, labelIds: ['ormeau'] });
+  expect(item(separated, 'post')).toMatchObject({ date: THURSDAY, endDate: null, labelIds: ['south'] });
   expect(item(separated, 'part').date).toBe(THURSDAY);
   const copy = liveRecords(separated, 'items').find(({ id, title }) => title === 'post' && id !== 'post');
-  expect(copy).toMatchObject({ date: '2027-02-04', endDate: THURSDAY, labelIds: ['mackenzie'] });
+  expect(copy).toMatchObject({ date: '2027-02-04', endDate: THURSDAY, labelIds: ['north'] });
 });
 
 it('keeps an idea’s place in the inbox when only its time changes', () => {
@@ -354,13 +352,13 @@ it('keeps events and milestones out of the inbox', () => {
 });
 
 describe('editItem', () => {
-  const plan = testPlan({ post: { date: THURSDAY, endDate: '2027-02-12', labelIds: ['mackenzie'] } });
+  const plan = testPlan({ post: { date: THURSDAY, endDate: '2027-02-12', labelIds: ['north'] } });
   const before = item(plan, 'post');
 
   it('changes only what was edited, so changes made meanwhile are kept', () => {
-    const meanwhile = updateItem(plan, 'post', { labelIds: ['logan'] });
+    const meanwhile = updateItem(plan, 'post', { labelIds: ['west'] });
     const edited = editItem(meanwhile, 'post', before, { ...before, title: ' New title ' });
-    expect(item(edited, 'post')).toMatchObject({ title: 'New title', labelIds: ['logan'] });
+    expect(item(edited, 'post')).toMatchObject({ title: 'New title', labelIds: ['west'] });
   });
 
   it('drops the end date with the date', () => {

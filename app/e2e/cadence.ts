@@ -4,7 +4,7 @@ import { liveRecords } from '../src/domain/records';
 import { testPlan } from '../src/domain/testPlan';
 import type { Item, Plan } from '../src/domain/types';
 
-/** What the tests do to the app, in the words Kate would use. */
+/** What the tests do to the app, in the words the user would use. */
 
 /** Where versions before 0.6.0 kept the plan. Every test starts from there, as her devices will. */
 export const OLD_PLAN_KEY = 'cadence.grid.plan';

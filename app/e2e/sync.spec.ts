@@ -19,7 +19,7 @@ import {
 } from './cadence';
 import { PretendGoogle } from './google';
 
-const POST = { Post: { date: THURSDAY, labelIds: ['mackenzie'] } };
+const POST = { Post: { date: THURSDAY, labelIds: ['north'] } };
 
 let google: PretendGoogle;
 test.beforeEach(async ({ page }) => {
@@ -61,7 +61,7 @@ test('connects to Google Drive once, and sends each change there', async ({ page
   expect(new URL(page.url()).hash).toBe('');
   expect(titlesInDrive('demo')).toEqual(['Post']);
 
-  await addToCell(page, 'Logan', '8 Feb', ['Added later']);
+  await addToCell(page, 'West', '8 Feb', ['Added later']);
   await expect.poll(() => titlesInDrive('demo')).toContain('Added later');
   await page.reload();
   await synced(page);
@@ -103,13 +103,13 @@ test('shows a change from another device by itself', async ({ page, context }) =
   await google.connect(phone);
   // A device that has never been used, so it starts with the sample plan.
   await openWithSaved(phone, {});
-  await expect(row(phone, 'Redlands')).toBeVisible();
+  await expect(row(phone, 'East')).toBeVisible();
   await connectDrive(phone);
-  await expect(card(row(phone, 'Mackenzie'), 'Post')).toBeVisible();
-  await expect(row(phone, 'Redlands')).toHaveCount(0);
+  await expect(card(row(phone, 'North'), 'Post')).toBeVisible();
+  await expect(row(phone, 'East')).toHaveCount(0);
 
-  await addToCell(phone, 'Logan', '8 Feb', ['From the phone']);
-  await expect(card(row(page, 'Logan'), 'From the phone')).toBeVisible();
+  await addToCell(phone, 'West', '8 Feb', ['From the phone']);
+  await expect(card(row(page, 'West'), 'From the phone')).toBeVisible();
   await phoneContext.close();
 });
 
@@ -117,7 +117,7 @@ test('keeps working offline, then catches up', async ({ page }) => {
   await openWith(page, POST);
   await connectDrive(page);
   google.isReachable = false;
-  await addToCell(page, 'Logan', '8 Feb', ['On the train']);
+  await addToCell(page, 'West', '8 Feb', ['On the train']);
   await expect(syncButton(page)).toHaveText(/^Offline/);
   await page.reload();
   await expect(card(page, 'On the train')).toBeVisible();
@@ -184,10 +184,10 @@ test('keeps the demo and real plans apart', async ({ page }) => {
   await openPlanAndDrive(page);
   await page.getByRole('button', { name: 'Real plan', exact: true }).click();
   await expect(banner(page)).toHaveCount(0);
-  await expect(row(page, 'Redlands')).toBeVisible();
+  await expect(row(page, 'East')).toBeVisible();
   await expect(card(page, 'Post')).toHaveCount(0);
   await closePanel(page, 'Menu');
-  await addToCell(page, 'Mackenzie', '8 Feb', ['For real']);
+  await addToCell(page, 'North', '8 Feb', ['For real']);
   await synced(page);
   await expect
     .poll(() => (google.find('cadencePlan', 'real').length ? titlesInDrive('real') : []))
@@ -222,7 +222,7 @@ test.describe('backups', () => {
     await expect(list.getByRole('button', { name: /^Restore/ })).toHaveCount(1);
     await closeSettings(page);
 
-    await addToCell(page, 'Logan', '8 Feb', ['A mistake']);
+    await addToCell(page, 'West', '8 Feb', ['A mistake']);
     await openPlanAndDrive(page);
     await list.getByRole('button', { name: /^Restore/ }).click();
     await expect(page.getByText('It holds 1 item and 2 projects.')).toBeVisible();
@@ -242,7 +242,7 @@ test.describe('backups', () => {
     await openWith(page, POST);
     await connectDrive(page);
     await expect.poll(() => google.find('cadenceBackup', 'demo').length).toBe(1);
-    await addToCell(page, 'Logan', '8 Feb', ['A mistake']);
+    await addToCell(page, 'West', '8 Feb', ['A mistake']);
     await expect.poll(() => titlesInDrive('demo')).toContain('A mistake');
 
     await openPlanAndDrive(page);
@@ -280,7 +280,7 @@ test.describe('backups', () => {
     await closeSettings(page);
 
     // Opening the app again takes an automatic one of the changed plan, which leaves hers alone.
-    await addToCell(page, 'Logan', '8 Feb', ['A mistake']);
+    await addToCell(page, 'West', '8 Feb', ['A mistake']);
     const [automatic] = google.find('cadenceBackup', 'demo');
     const before = automatic?.content;
     await page.reload();
@@ -329,7 +329,7 @@ test('gets a plan that can’t be read back from Google Drive', async ({ page })
   expect(google.planIn('demo')).toEqual(before);
 });
 
-/** Puts Kate's real plan in Drive, and signs this device in as Muz, who has opened it before. */
+/** Puts the owner's real plan in Drive, and signs this device in as Muz, who has opened it before. */
 async function openAsMuz(page: Page, plan: Plan) {
   const file = google.add(
     {
@@ -337,11 +337,11 @@ async function openAsMuz(page: Page, plan: Plan) {
       appProperties: { cadencePlan: 'real' },
       content: planText(plan),
     },
-    'kate@example.com',
+    'planner@example.com',
   );
   google.email = 'muz@example.com';
   await page.addInitScript((fileId) => {
-    localStorage.setItem('cadence.grid.shared', JSON.stringify({ fileId, owner: 'Kate' }));
+    localStorage.setItem('cadence.grid.shared', JSON.stringify({ fileId, owner: 'Planner' }));
   }, file.id);
   await openWith(page, POST);
   await connectDrive(page);
@@ -349,10 +349,10 @@ async function openAsMuz(page: Page, plan: Plan) {
 }
 
 test('goes between the demo and a shared plan in one press', async ({ page }) => {
-  await openAsMuz(page, testPlan({ 'Easter post': { date: THURSDAY, labelIds: ['mackenzie'] } }));
-  await banner(page).getByRole('button', { name: 'Open Kate’s plan' }).click();
+  await openAsMuz(page, testPlan({ 'Easter post': { date: THURSDAY, labelIds: ['north'] } }));
+  await banner(page).getByRole('button', { name: 'Open Planner’s plan' }).click();
   await expect(card(page, 'Easter post')).toBeVisible();
-  await expect(banner(page)).toHaveText(/^View only Kate’s plan/);
+  await expect(banner(page)).toHaveText(/^View only Planner’s plan/);
   await banner(page).getByRole('button', { name: 'Open the demo' }).click();
   await expect(card(page, 'Post')).toBeVisible();
   await expect(card(page, 'Easter post')).toHaveCount(0);
@@ -375,10 +375,10 @@ test('hides a real plan beside a shared one only while nothing is in it', async 
 });
 
 test('keeps a copy of a shared plan, which its owner can restore', async ({ page, context }) => {
-  const plan = testPlan({ 'Easter post': { date: THURSDAY, labelIds: ['mackenzie'] } });
+  const plan = testPlan({ 'Easter post': { date: THURSDAY, labelIds: ['north'] } });
   const file = await openAsMuz(page, plan);
   const before = file.content;
-  await banner(page).getByRole('button', { name: 'Open Kate’s plan' }).click();
+  await banner(page).getByRole('button', { name: 'Open Planner’s plan' }).click();
   await expect(card(page, 'Easter post')).toBeVisible();
   const copies = () => google.files.filter(({ appProperties }) => appProperties.cadenceBackup === 'shared');
   await expect.poll(() => copies().length).toBe(1);
@@ -390,7 +390,7 @@ test('keeps a copy of a shared plan, which its owner can restore', async ({ page
   await expect(page.getByRole('button', { name: 'Back up now' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Restore/ })).toHaveCount(0);
 
-  // On Kate's device, in her real plan.
+  // On the owner's device, in their real plan.
   const kates = await context.newPage();
   await kates.addInitScript(() => sessionStorage.setItem('cadence.grid.kind', 'real'));
   await kates.goto('/');
@@ -416,14 +416,14 @@ test('won’t restore a file that isn’t a backup of this plan', async ({ page 
 
 test('shows someone else’s plan without letting it be changed', async ({ page }) => {
   const plan = testPlan({
-    'Easter post': { date: THURSDAY, labelIds: ['mackenzie'], description: 'Caption' },
+    'Easter post': { date: THURSDAY, labelIds: ['north'], description: 'Caption' },
   });
   const file = await openAsMuz(page, plan);
   const before = file.content;
   await openPlanAndDrive(page);
-  await page.getByRole('button', { name: 'Kate’s plan (view only)' }).click();
+  await page.getByRole('button', { name: 'Planner’s plan (view only)' }).click();
 
-  await expect(banner(page)).toHaveText(/^View only Kate’s plan/);
+  await expect(banner(page)).toHaveText(/^View only Planner’s plan/);
   await expect(card(page, 'Easter post')).toBeVisible();
   await expect(card(page, 'Post').filter({ hasText: /^Post/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
@@ -434,24 +434,26 @@ test('shows someone else’s plan without letting it be changed', async ({ page 
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
 
-  // Kate adds something, and it appears here.
-  file.content = planText(addItem(plan, 'new', { ...BLANK_ITEM, title: 'Fresh from Kate', date: THURSDAY }));
+  // The owner adds something, and it appears here.
+  file.content = planText(
+    addItem(plan, 'new', { ...BLANK_ITEM, title: 'Fresh from Planner', date: THURSDAY }),
+  );
   const fresh = file.content;
-  await expect(card(page, 'Fresh from Kate')).toBeVisible();
+  await expect(card(page, 'Fresh from Planner')).toBeVisible();
   expect(file.content).toBe(fresh);
   expect(before).not.toBe(fresh);
 
-  // Muz's own plans are elsewhere, and opening one never touches Kate's.
+  // Muz's own plans are elsewhere, and opening one never touches the owner's.
   const mine = google.add({
     name: 'Mine',
     appProperties: { cadencePlan: 'real' },
-    content: planText(testPlan({ 'My own': { date: THURSDAY, labelIds: ['mackenzie'] } })),
+    content: planText(testPlan({ 'My own': { date: THURSDAY, labelIds: ['north'] } })),
   });
   await openPlanAndDrive(page);
   await page.getByRole('button', { name: 'Real plan', exact: true }).click();
   await expect(card(page, 'My own')).toBeVisible();
   await closePanel(page, 'Menu');
-  await addToCell(page, 'Mackenzie', '8 Feb', ['Mine alone']);
+  await addToCell(page, 'North', '8 Feb', ['Mine alone']);
   await expect.poll(() => String(mine.content)).toContain('Mine alone');
   expect(file.content).toBe(fresh);
 });

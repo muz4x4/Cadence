@@ -29,7 +29,7 @@ describe('parsePlan', () => {
       'a label that doesn’t say whether it means done',
       JSON.stringify({
         ...plan,
-        labels: { ...plan.labels, logan: { ...plan.labels.logan, meansDone: undefined } },
+        labels: { ...plan.labels, west: { ...plan.labels.west, meansDone: undefined } },
       }),
     ],
     [

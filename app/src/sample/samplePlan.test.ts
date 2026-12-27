@@ -66,8 +66,8 @@ describe.each(['2026-12-21', '2027-02-11', '2026-12-27', '2028-02-29'])('the sam
   });
 
   it('gives the campus dashboard late, urgent and high priority items, unevenly spread', () => {
-    const tiles = buildTiles(plan, plan.labels['sample-label-logan']?.groupId ?? '', today);
-    expect(tiles[0]).toMatchObject({ label: { name: 'Logan' } });
+    const tiles = buildTiles(plan, plan.labels['sample-label-west']?.groupId ?? '', today);
+    expect(tiles[0]).toMatchObject({ label: { name: 'West' } });
     expect(tiles[0]?.lateCount).toBeGreaterThan(0);
     expect(tiles.some(({ urgentCount }) => urgentCount > 0)).toBe(true);
     expect(tiles.some(({ pressing }) => pressing.some(({ isHigh }) => isHigh))).toBe(true);

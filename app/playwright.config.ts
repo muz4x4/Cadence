@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 const PORT = 4179;
 
-// WebKit is the closest thing to Safari on Kate's iPad and iPhone. Where it isn't installed, set
+// WebKit is the closest thing to Safari on the owner's iPad and iPhone. Where it isn't installed, set
 // TOUCH_BROWSER=chromium to check those screen sizes in Chromium instead.
 const touchBrowser = process.env.TOUCH_BROWSER === 'chromium' ? 'chromium' : 'webkit';
 

@@ -24,7 +24,7 @@ const METHODS_THAT_WRITE = ['POST', 'PATCH'];
 export class PretendGoogle {
   readonly files: PretendFile[] = [];
   /** Who signs in next. */
-  email = 'kate@example.com';
+  email = 'planner@example.com';
   isReachable = true;
   /** Whether Google will hand out a new pass without asking her. */
   renewsQuietly = true;

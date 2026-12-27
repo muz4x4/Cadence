@@ -7,7 +7,7 @@ import type { Plan, ViewSettings } from './types';
 export function testPlan(items: Record<string, Partial<ItemFields>> = {}): Plan {
   let plan = addGroup(EMPTY_PLAN, 'campuses', 'Campuses');
   plan = addGroup(plan, 'channels', 'Channels');
-  for (const name of ['Mackenzie', 'Ormeau', 'Logan']) {
+  for (const name of ['North', 'South', 'West']) {
     plan = addLabel(plan, name.toLowerCase(), 'campuses', name);
   }
   for (const name of ['Facebook', 'Email']) plan = addLabel(plan, name.toLowerCase(), 'channels', name);

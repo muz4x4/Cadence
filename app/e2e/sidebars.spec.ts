@@ -47,7 +47,7 @@ test('nothing in the filters moves when a box is ticked', async ({ page }) => {
     return Promise.all(boxes.map(async (box) => (await box.boundingBox())?.y));
   };
   const before = await places();
-  await tick(page, 'Campuses', 'Mackenzie');
+  await tick(page, 'Campuses', 'North');
   expect(await places()).toEqual(before);
   await page.getByRole('button', { name: 'Clear filters' }).click();
   expect(await places()).toEqual(before);
@@ -72,9 +72,9 @@ test.describe('a group’s dashboard', () => {
 
   test('puts the label needing most attention first, and opens it in the grid', async ({ page }) => {
     await openWithStatuses(page, {
-      Late: { date: '2027-02-08', labelIds: ['logan', 'to write', 'email'] },
-      Soon: { date: THURSDAY, labelIds: ['ormeau', 'to write', 'facebook'] },
-      Finished: { date: '2027-02-08', labelIds: ['mackenzie', 'to write', 'done'] },
+      Late: { date: '2027-02-08', labelIds: ['west', 'to write', 'email'] },
+      Soon: { date: THURSDAY, labelIds: ['south', 'to write', 'facebook'] },
+      Finished: { date: '2027-02-08', labelIds: ['north', 'to write', 'done'] },
     });
     await openPanel(page, 'Filters');
     await tick(page, 'Channels', 'Facebook');
@@ -82,32 +82,28 @@ test.describe('a group’s dashboard', () => {
 
     const dashboard = await openDashboard(page, 'Campuses');
     const tiles = dashboard.getByRole('listitem');
-    await expect(tiles).toHaveText([
-      /^Logan1 late/,
-      /^Ormeau1 due within 7 days/,
-      /^MackenzieNothing urgent/,
-    ]);
+    await expect(tiles).toHaveText([/^West1 late/, /^South1 due within 7 days/, /^NorthNothing urgent/]);
 
-    // Logan's tile replaces the Facebook filter, so its email shows.
+    // West's tile replaces the Facebook filter, so its email shows.
     await tiles.first().getByRole('button').click();
     await expect(dashboard).toHaveCount(0);
-    await expect(card(row(page, 'Logan'), 'Late')).toBeVisible();
+    await expect(card(row(page, 'West'), 'Late')).toBeVisible();
     await expect(card(page, 'Soon')).toHaveCount(0);
   });
 
   test('gives way to the grid when a filter is ticked @laptop', async ({ page }) => {
-    await openWithStatuses(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+    await openWithStatuses(page, { Post: { date: THURSDAY, labelIds: ['north'] } });
     const dashboard = await openDashboard(page, 'Campuses');
     await expect(dashboard).toBeVisible();
-    await tick(page, 'Campuses', 'Mackenzie');
+    await tick(page, 'Campuses', 'North');
     await expect(dashboard).toHaveCount(0);
   });
 });
 
 test('says how often a label is used, and deleting it keeps the items', async ({ page }) => {
   await openWith(page, {
-    One: { date: THURSDAY, labelIds: ['mackenzie', 'facebook'] },
-    Two: { date: THURSDAY, labelIds: ['ormeau', 'facebook'] },
+    One: { date: THURSDAY, labelIds: ['north', 'facebook'] },
+    Two: { date: THURSDAY, labelIds: ['south', 'facebook'] },
   });
   await openPanel(page, 'Filters');
   await tick(page, 'Channels', 'Facebook');
@@ -141,16 +137,16 @@ test('puts groups and labels in her own order @mouse', async ({ page }) => {
   await drag(page, labels.last(), labels.first());
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('region').getByRole('heading', { level: 3 })).toHaveText([
-    'Logan',
-    'Mackenzie',
-    'Ormeau',
+    'West',
+    'North',
+    'South',
     'Unassigned',
   ]);
 });
 
 test('puts sub-items in her own order from the item’s window @mouse', async ({ page }) => {
   await openWith(page, {
-    Email: { date: THURSDAY, labelIds: ['mackenzie'] },
+    Email: { date: THURSDAY, labelIds: ['north'] },
     Section: { parentId: 'Email' },
     Banner: { parentId: 'Email' },
   });

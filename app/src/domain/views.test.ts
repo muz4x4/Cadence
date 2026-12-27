@@ -11,8 +11,8 @@ it('starts with the first two groups that aren’t archived', () => {
 });
 
 it('unticks what has been deleted, and otherwise leaves the view as it is', () => {
-  const view = { ...weekView, filterIds: ['mackenzie', 'carols'] };
+  const view = { ...weekView, filterIds: ['north', 'carols'] };
   const plan = testPlan();
   expect(withoutDeleted(plan, view)).toBe(view);
-  expect(withoutDeleted(deleteRecord(plan, 'labels', 'mackenzie'), view).filterIds).toEqual(['carols']);
+  expect(withoutDeleted(deleteRecord(plan, 'labels', 'north'), view).filterIds).toEqual(['carols']);
 });

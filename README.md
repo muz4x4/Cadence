@@ -1,6 +1,6 @@
 # Cadence
 
-Cadence is a communications planning app for the comms director of a multi-campus church. It puts posts, emails, events and projects into one grid: time across the top, and campuses, channels or any other group of labels down the side.
+Cadence is a communications planning app for teams that work across several campuses. It puts posts, emails, events and projects into one grid: time across the top, and campuses, channels or any other group of labels down the side.
 
 It plans and schedules only. It does not publish posts or store assets.
 
