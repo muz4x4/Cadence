@@ -98,7 +98,7 @@ export function App() {
   /** Backs up what is there first, and asks again if that can't be done. */
   const backUpAndReplace = async (target: Plan) => {
     try {
-      await backups?.onDevice.takeBeforeReplacing(plan);
+      await backups.onDevice?.takeBeforeReplacing(plan);
       replaceEverything(target);
     } catch (error) {
       console.warn(error);
@@ -193,7 +193,7 @@ export function App() {
       <DragContext value={drag.state}>
         <DndContext {...drag.contextProps}>
           <div className={styles.screen}>
-            <PlanBanner onSwitch={openPlanAndDrive} />
+            <PlanBanner onChoosePlan={openPlanAndDrive} />
             <div className={styles.app} data-dragging={isDragging}>
               {openPanels.includes('menu') && (
                 <Menu

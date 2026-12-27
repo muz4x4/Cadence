@@ -8,7 +8,7 @@ interface PretendFile {
   readonly name: string;
   readonly appProperties: Record<string, string>;
   readonly owner: string;
-  content: string;
+  content: string | Buffer;
   modifiedTime: string;
   trashed: boolean;
 }
@@ -46,7 +46,7 @@ export class PretendGoogle {
   planIn(kind: 'demo' | 'real'): Plan {
     const [file] = this.find('cadencePlan', kind);
     if (!file) throw new Error(`There is no ${kind} plan in Drive`);
-    return JSON.parse(file.content).plan;
+    return JSON.parse(String(file.content)).plan;
   }
 
   add(details: Pick<PretendFile, 'name' | 'appProperties' | 'content'>, owner = this.email): PretendFile {
@@ -92,14 +92,14 @@ export class PretendGoogle {
         status,
         headers: CORS,
         contentType: 'application/json',
-        body: typeof body === 'string' ? body : JSON.stringify(body),
+        body: typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body),
       });
     if (method === 'OPTIONS') return reply('', 204);
     const user = request.headers().authorization?.replace('Bearer pass for ', '') ?? '';
     if (url.pathname.endsWith('/about')) return reply({ user: { emailAddress: user } });
 
     const id = url.pathname.split('/files/')[1];
-    const body = request.postData() ?? '';
+    const body = request.postDataBuffer() ?? Buffer.from('');
     if (!id && method === 'POST') return reply(this.details(this.create(body)));
     if (!id) {
       const query = url.searchParams.get('q') ?? '';
@@ -124,12 +124,17 @@ export class PretendGoogle {
     return reply(url.searchParams.get('alt') === 'media' ? file.content : this.details(file));
   }
 
-  private create(body: string): PretendFile {
-    if (body.startsWith('{')) return this.add({ ...JSON.parse(body), content: '' });
-    const [, details = '', content = ''] = body
-      .split(/--[\w-]+(?:\r\n|--)/)
-      .map((part) => part.split('\r\n\r\n')[1]);
-    return this.add({ ...JSON.parse(details), content: content.trim() });
+  private create(body: Buffer): PretendFile {
+    // Read as one character for each byte, so that compressed contents come through whole.
+    const text = body.toString('latin1');
+    if (text.startsWith('{')) return this.add({ ...JSON.parse(body.toString()), content: '' });
+    const [, details = '', content = ''] = text
+      .split(/(?:\r\n)?--[\w-]{36}(?:\r\n|--)/)
+      .map((part) => part.slice(part.indexOf('\r\n\r\n') + 4));
+    return this.add({
+      ...JSON.parse(Buffer.from(details, 'latin1').toString()),
+      content: Buffer.from(content, 'latin1'),
+    });
   }
 
   private details = ({ id, content, trashed, modifiedTime, appProperties, owner }: PretendFile) => ({

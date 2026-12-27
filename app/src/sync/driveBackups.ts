@@ -1,8 +1,8 @@
 import { daysOut } from '../domain/backups';
 import { isIsoDate, today } from '../domain/dates';
-import type { IsoDate, OwnPlanKind, Plan } from '../domain/types';
-import type { Drive } from '../google/drive';
-import { readPlanFile, writePlanFile } from './planFile';
+import type { IsoDate, Plan, PlanKind } from '../domain/types';
+import type { Drive, Marks } from '../google/drive';
+import { readPlanFile, writeBackupFile } from './planFile';
 
 /** Backups kept in a folder in her Drive: one file a day, which the day's later ones replace. */
 
@@ -15,10 +15,14 @@ export interface DriveBackup {
 const EVERY_MS = 30 * 60_000;
 const RETRY_AFTER_MS = 5 * 60_000;
 
-const FOLDERS: Record<OwnPlanKind, string> = {
-  demo: 'Cadence backups – Demo plan',
-  real: 'Cadence backups – Real plan',
-};
+/** Which plan is backed up, and where to. */
+export interface BackedUpPlan {
+  readonly kind: PlanKind;
+  /** The name of the folder. */
+  readonly folder: string;
+  /** Tells one shared plan from another. */
+  readonly sharedFileId?: string;
+}
 
 export class DriveBackups {
   /** The last plan backed up from here, and when. */
@@ -29,12 +33,12 @@ export class DriveBackups {
 
   constructor(
     private readonly drive: Drive,
-    private readonly kind: OwnPlanKind,
+    private readonly source: BackedUpPlan,
   ) {}
 
   /** Newest first. */
   async list(): Promise<DriveBackup[]> {
-    const files = await this.drive.find({ cadenceBackup: this.kind });
+    const files = await this.drive.find(this.marksFor('cadenceBackup'));
     return files
       .map(({ id, modifiedTime, appProperties }) => ({
         id,
@@ -69,24 +73,29 @@ export class DriveBackups {
 
   /** The plan in a backup, or null if it is damaged. */
   readonly read = async ({ id }: DriveBackup): Promise<Plan | null> =>
-    readPlanFile(await this.drive.read(id), [this.kind]);
+    readPlanFile(await this.drive.read(id), [this.source.kind]);
 
   private async take(plan: Plan): Promise<void> {
     const day = today();
-    const content = writePlanFile(this.kind, plan);
+    const content = await writeBackupFile(this.source.kind, plan);
     const backups = await this.list();
     const existing = backups.find((backup) => backup.day === day);
     if (existing) await this.drive.replace(existing.id, content);
     else {
-      const marks = { cadenceBackup: this.kind, day };
-      await this.drive.create(`Cadence backup ${day}.json`, marks, content, await this.findFolder());
+      const marks = { ...this.marksFor('cadenceBackup'), day };
+      await this.drive.create(`Cadence backup ${day}.json.gz`, marks, content, await this.findFolder());
     }
     for (const { id } of daysOut(backups, day)) await this.drive.bin(id);
   }
 
   private async findFolder(): Promise<string> {
-    const marks = { cadenceBackupFolder: this.kind };
+    const marks = this.marksFor('cadenceBackupFolder');
     const [folder] = await this.drive.find(marks);
-    return (folder ?? (await this.drive.createFolder(FOLDERS[this.kind], marks))).id;
+    return (folder ?? (await this.drive.createFolder(this.source.folder, marks))).id;
+  }
+
+  private marksFor(use: 'cadenceBackup' | 'cadenceBackupFolder'): Marks {
+    const { kind, sharedFileId } = this.source;
+    return { [use]: kind, ...(sharedFileId && { sharedFileId }) };
   }
 }

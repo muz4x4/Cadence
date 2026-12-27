@@ -9,15 +9,15 @@ const HOUSEKEEPING_EVERY_MS = 60_000;
 /** Renewing the sign-in loads the page again, so it waits until she has paused. */
 const PAUSE_MS = 60_000;
 
-export function startSync(store: PlanStore, sync: PlanSync, backups: Backups | null): void {
+export function startSync(store: PlanStore, sync: PlanSync, backups: Backups): void {
   const backUpOnDevice = () =>
-    backups?.onDevice.takeIfDue(store.getPlan()).catch((error: unknown) => console.warn(error));
+    backups.onDevice?.takeIfDue(store.getPlan()).catch((error: unknown) => console.warn(error));
 
   const check = async (syncing: Promise<void>) => {
     await syncing;
     if (sync.getStatus().state !== 'synced') return;
     // The plan itself is safely synced, so a backup that fails can wait for the next one.
-    await backups?.inDrive.takeIfDue(store.getPlan()).catch((error: unknown) => console.warn(error));
+    await backups.inDrive.takeIfDue(store.getPlan()).catch((error: unknown) => console.warn(error));
   };
 
   let lastTouchedAt = 0;

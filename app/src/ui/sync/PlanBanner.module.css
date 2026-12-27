@@ -36,6 +36,9 @@
 
 .banner button {
   flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   min-height: 30px;
   padding: 0 13px;
   border-radius: 8px;

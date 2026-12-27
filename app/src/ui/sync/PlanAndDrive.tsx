@@ -4,14 +4,16 @@ import { useSaveFailed } from '../../state/PlanContext';
 import { useSyncServices, useSyncStatus } from '../../state/SyncContext';
 import { loadSharedPlan } from '../../storage/sharedPlan';
 import type { SyncState } from '../../sync/planSync';
-import { disconnect, signIn, switchPlan } from '../../sync/services';
+import { disconnect, isRealPlanUsed, signIn, switchPlan } from '../../sync/services';
 import { ConfirmButton } from '../common/ConfirmButton';
 import controls from '../common/controls.module.css';
 import { PLAN_NAMES } from '../common/planNames';
+import { useLoaded } from '../common/useLoaded';
 import settings from '../settings/Settings.module.css';
 import { BackupList } from './BackupList';
 import { formatMoment } from './formatMoment';
 import styles from './PlanAndDrive.module.css';
+import { SharedCopies } from './SharedCopies';
 import { useSignIn } from './useSignIn';
 
 interface PlanAndDriveProps {
@@ -21,12 +23,16 @@ interface PlanAndDriveProps {
 
 /** Which plan is open, its connection to Google Drive, and its backups. */
 export function PlanAndDrive({ onRestore, onOpenShared }: PlanAndDriveProps) {
-  const { backups } = useSyncServices();
+  const { kind, backups } = useSyncServices();
   return (
     <>
       <PlanChoice onOpenShared={onOpenShared} />
       <Connection />
-      {backups && <BackupList backups={backups} onRestore={onRestore} />}
+      {kind === 'shared' ? (
+        <SharedCopies />
+      ) : (
+        <BackupList kind={kind} backups={backups} onRestore={onRestore} />
+      )}
     </>
   );
 }
@@ -36,6 +42,10 @@ function PlanChoice({ onOpenShared }: { onOpenShared: () => void }) {
   const shared = loadSharedPlan();
   // Changing plans loads the page again, which would lose anything that couldn't be saved.
   const saveFailed = useSaveFailed();
+  // Beside someone else's plan, an empty one of her own called "Real" would only confuse. If that can't
+  // be checked, it shows, so that a plan with something in it is never out of reach.
+  const isRealUsed = useLoaded(isRealPlanUsed);
+  const showsReal = !shared || kind === 'real' || isRealUsed === true || isRealUsed === 'failed';
   const choice = (option: PlanKind, name: string) => (
     <button
       type="button"
@@ -52,7 +62,7 @@ function PlanChoice({ onOpenShared }: { onOpenShared: () => void }) {
       <h3>Plan on this device</h3>
       <div className={styles.plans}>
         {choice('demo', PLAN_NAMES.demo)}
-        {choice('real', PLAN_NAMES.real)}
+        {showsReal && choice('real', PLAN_NAMES.real)}
         {shared && choice('shared', `${shared.owner}’s plan (view only)`)}
       </div>
       <p>Each plan has its own file and backups, so nothing in one ever reaches another.</p>
