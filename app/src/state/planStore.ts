@@ -1,6 +1,6 @@
 import { redoStep, type Step, stepBetween, undoStep } from '../domain/history';
 import { freeOrphans } from '../domain/itemActions';
-import { mergePlans, withoutCleared, withoutOldDeletes, withoutUntouched } from '../domain/records';
+import { mergePlans, withoutCleared, withoutOldDeletes, withoutUntouched } from '../domain/merging';
 import type { Plan } from '../domain/types';
 
 /** A change to the plan: one of the domain actions with its details filled in. */

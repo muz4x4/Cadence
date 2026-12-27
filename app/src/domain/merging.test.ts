@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { deleteItem, updateItem } from './itemActions';
-import { asUntouched, findLive, liveRecords, mergePlans, replacePlan, withoutUntouched } from './records';
+import { asUntouched, mergePlans, replacePlan, withoutUntouched } from './merging';
+import { findLive, liveRecords } from './records';
 import { testPlan } from './testPlan';
 import type { Plan } from './types';
 

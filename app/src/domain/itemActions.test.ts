@@ -20,8 +20,9 @@ import {
   stretchItem,
   updateItem,
 } from './itemActions';
+import { mergePlans } from './merging';
 import { byPosition } from './order';
-import { findLive, liveRecords, mergePlans, updateRecord } from './records';
+import { findLive, liveRecords, updateRecord } from './records';
 import { testPlan } from './testPlan';
 import type { Item, Plan, TimeScale } from './types';
 

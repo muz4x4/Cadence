@@ -31,7 +31,7 @@ The iPad and iPhone browser tests use WebKit. Without it, run `TOUCH_BROWSER=chr
 
 ## Rules for the data
 
-- Every record has its own `updatedAt`, and only `domain/records.ts` sets it. Sync merges record by record, and the newer version of each wins.
+- Every record has its own `updatedAt`, and `domain/records.ts` stamps it. Sync merges record by record (`domain/merging.ts`), and the newer version of each wins.
 - A delete sets `deletedAt`. A year later the record itself is cleared, the next time the device syncs (`withoutOldDeletes`). A device that hasn't synced for over a year drops what has been cleared since, rather than bringing it back (`withoutCleared`). Archiving sets `archived`, and Settings brings those back.
 - Undo (`domain/history.ts`) puts back only the fields each action changed, so it can't lose a change made in another tab.
 - If the saved plan can't be read, the app stops and says so. It never overwrites it.

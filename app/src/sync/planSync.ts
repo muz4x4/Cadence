@@ -1,5 +1,5 @@
 import { timeNow } from '../domain/clock';
-import { mergePlans } from '../domain/records';
+import { mergePlans } from '../domain/merging';
 import type { Plan } from '../domain/types';
 import { DriveError, type DriveFile } from '../google/drive';
 import type { PlanStore } from '../state/planStore';

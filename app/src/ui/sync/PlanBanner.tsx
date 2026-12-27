@@ -1,7 +1,7 @@
 import { useSaveFailed } from '../../state/PlanContext';
 import { useSyncServices } from '../../state/SyncContext';
 import { loadSharedPlan } from '../../storage/sharedPlan';
-import { switchPlan } from '../../sync/services';
+import { switchPlan } from '../../sync/choosePlan';
 import styles from './PlanBanner.module.css';
 
 /**

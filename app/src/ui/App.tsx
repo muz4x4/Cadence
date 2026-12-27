@@ -4,13 +4,10 @@ import { listFacets, pickFacet, type RowId, withOptions } from '../domain/facets
 import { defaultsFor, inboxItems, isShown } from '../domain/grid';
 import { addItem, BLANK_ITEM, type ItemFields } from '../domain/itemActions';
 import { addView } from '../domain/listActions';
-import { activeRecords, findLive, newId, replacePlan, updateRecord } from '../domain/records';
+import { activeRecords, findLive, newId, updateRecord } from '../domain/records';
 import type { ItemType, Plan } from '../domain/types';
-import { samplePlan } from '../sample/samplePlan';
-import { useCanEdit, useHistory, usePlan, useRun, useSaveFailed } from '../state/PlanContext';
-import { useSyncServices } from '../state/SyncContext';
+import { useCanEdit, usePlan, useRun, useSaveFailed } from '../state/PlanContext';
 import { useViewState } from '../state/useViewState';
-import { openSharedPlan } from '../sync/services';
 import { AddButton } from './AddButton';
 import styles from './App.module.css';
 import { CardFace } from './cards/Card';
@@ -19,30 +16,22 @@ import { DragContext } from './cards/DragContext';
 import { useCardDrag, useOverlayProps } from './cards/useCardDrag';
 import { Toast, type ToastMessage } from './common/Toast';
 import { Dashboard } from './dashboard/Dashboard';
-import { type ItemDraft, ItemEditor } from './editors/ItemEditor';
-import { ProjectEditor } from './editors/ProjectEditor';
+import { type Editing, EditorDialog } from './EditorDialog';
 import { Grid } from './grid/Grid';
 import { Toolbar } from './grid/Toolbar';
 import { useColumns } from './grid/useColumns';
-import { SettingsDialog } from './settings/SettingsDialog';
 import { FilterBar } from './sidebars/FilterBar';
 import { InboxPanel } from './sidebars/InboxPanel';
 import { Menu } from './sidebars/Menu';
 import { PlanBanner } from './sync/PlanBanner';
+import { useIdSet } from './useIdSet';
 import { useToday } from './useToday';
 import { useUndoKeys } from './useUndoKeys';
-
-type Editing =
-  | { readonly kind: 'new item'; readonly draft: ItemDraft }
-  | { readonly kind: 'item' | 'project'; readonly id: string }
-  | { readonly kind: 'settings'; readonly atPlan: boolean };
 
 export function App() {
   const plan = usePlan();
   const run = useRun();
-  const { undo } = useHistory();
   const canEdit = useCanEdit();
-  const { backups } = useSyncServices();
   const saveFailed = useSaveFailed();
   const today = useToday();
   const view = useViewState(plan);
@@ -54,9 +43,9 @@ export function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   /** The group whose dashboard covers the grid, if any. */
   const [dashboardId, setDashboardId] = useState<string | null>(null);
-  const [unfoldedIds, setUnfoldedIds] = useState<ReadonlySet<string>>(new Set());
+  const { ids: unfoldedIds, add: unfold, toggle: toggleUnfolded } = useIdSet();
   /** The sidebars' open sections. All are closed when the app opens. */
-  const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(new Set());
+  const { ids: openFolds, toggle: toggleFold } = useIdSet();
   const closeEditor = useCallback(() => setEditing(null), []);
   const closeToast = useCallback(() => setToast(null), []);
 
@@ -68,12 +57,7 @@ export function App() {
 
   const openSettings = () => setEditing({ kind: 'settings', atPlan: false });
   const openPlanAndDrive = () => setEditing({ kind: 'settings', atPlan: true });
-  const toggleFold = (id: string) => setOpenFolds((ids) => toggled(ids, id));
   const openItem = useCallback((id: string) => setEditing({ kind: 'item', id }), []);
-
-  const editedItem = editing?.kind === 'item' && findLive(plan, 'items', editing.id);
-  const itemDraft =
-    editing?.kind === 'new item' ? editing.draft : editedItem && { id: editedItem.id, fields: editedItem };
 
   /** Says so when something she has just saved isn't on the screen, so it never seems lost. */
   const explainIfHidden = (saved: Plan, itemId: string) => {
@@ -86,42 +70,6 @@ export function App() {
     }
   };
 
-  /** Swaps the whole plan for another, on every device. */
-  const replaceEverything = (target: Plan) => {
-    const replaced = run((current) => replacePlan(current, target));
-    setToast({
-      text: 'Everything has been replaced.',
-      action: { label: 'Undo', lastsUntilAfter: replaced, run: undo },
-    });
-  };
-
-  /** Backs up what is there first, and asks again if that can't be done. */
-  const backUpAndReplace = async (target: Plan) => {
-    try {
-      await backups.onDevice?.takeBeforeReplacing(plan);
-      replaceEverything(target);
-    } catch (error) {
-      console.warn(error);
-      setToast({
-        text: 'Nothing has changed, because the plan here couldn’t be backed up first.',
-        action: { label: 'Replace anyway', lastsUntilAfter: plan, run: () => replaceEverything(target) },
-      });
-    }
-  };
-
-  const showSharedPlan = async () => {
-    // Google's window would be stuck behind the settings.
-    closeEditor();
-    try {
-      await openSharedPlan();
-    } catch (error) {
-      console.warn(error);
-      setToast({
-        text: 'That plan couldn’t be opened. Check that you’re online and that it’s a Cadence plan.',
-      });
-    }
-  };
-
   const drag = useCardDrag({
     plan,
     settings,
@@ -129,7 +77,7 @@ export function App() {
     showToast: setToast,
     onPlaced: explainIfHidden,
     // So that she sees where her sub-item went.
-    onFilled: (id) => setUnfoldedIds((ids) => new Set(ids).add(id)),
+    onFilled: unfold,
   });
   const { source } = drag.state;
   const isDragging = source !== null;
@@ -182,10 +130,10 @@ export function App() {
       cardFields: settings.cardFields,
       showDays: settings.scale !== 'day',
       unfoldedIds,
-      onToggleFold: (id) => setUnfoldedIds((ids) => toggled(ids, id)),
+      onToggleFold: toggleUnfolded,
       onOpen: openItem,
     }),
-    [plan, facets, colourFacet, settings.cardFields, settings.scale, unfoldedIds, openItem],
+    [plan, facets, colourFacet, settings.cardFields, settings.scale, unfoldedIds, toggleUnfolded, openItem],
   );
 
   return (
@@ -309,28 +257,12 @@ export function App() {
         </DndContext>
       </DragContext>
 
-      {itemDraft && (
-        <ItemEditor
-          key={itemDraft.id}
-          draft={itemDraft}
-          onClose={closeEditor}
+      {editing && (
+        <EditorDialog
+          editing={editing}
           onOpenItem={openItem}
-          onSaved={(saved, itemId) => {
-            closeEditor();
-            explainIfHidden(saved, itemId);
-          }}
-        />
-      )}
-      {editing?.kind === 'project' && <ProjectEditor projectId={editing.id} onClose={closeEditor} />}
-      {editing?.kind === 'settings' && (
-        <SettingsDialog
-          startsAtPlan={editing.atPlan}
-          onReset={() => backUpAndReplace(samplePlan(today))}
-          onRestore={(backup) => {
-            closeEditor();
-            backUpAndReplace(backup);
-          }}
-          onOpenShared={showSharedPlan}
+          onSaved={explainIfHidden}
+          showToast={setToast}
           onClose={closeEditor}
         />
       )}
@@ -339,10 +271,4 @@ export function App() {
       )}
     </CardContext>
   );
-}
-
-function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
-  const next = new Set(ids);
-  if (!next.delete(id)) next.add(id);
-  return next;
 }

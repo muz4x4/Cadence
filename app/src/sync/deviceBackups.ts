@@ -1,6 +1,6 @@
 import { agedOut } from '../domain/backups';
 import type { OwnPlanKind, Plan } from '../domain/types';
-import { readPlan } from '../storage/planStorage';
+import { readPlan } from '../storage/planFormat';
 import { Table } from '../storage/table';
 
 /** Backups kept in this browser, taken by themselves as she works. */

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { correctClock, timeNow } from './clock';
 import { updateItem } from './itemActions';
-import { mergePlans } from './records';
+import { mergePlans } from './merging';
 import { testPlan } from './testPlan';
 
 const TRUE_TIME = Date.parse('2027-02-10T10:00:00+10:00');

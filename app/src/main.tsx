@@ -1,7 +1,7 @@
 import { type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { today } from './domain/dates';
-import { asUntouched } from './domain/records';
+import { asUntouched } from './domain/merging';
 import type { Plan, PlanKind } from './domain/types';
 import { samplePlan, starterPlan } from './sample/samplePlan';
 import { PlanProvider } from './state/PlanContext';

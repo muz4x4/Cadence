@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addItem, BLANK_ITEM, deleteItem, updateItem } from '../domain/itemActions';
-import { asUntouched, liveRecords, replacePlan } from '../domain/records';
+import { asUntouched, replacePlan } from '../domain/merging';
+import { liveRecords } from '../domain/records';
 import { testPlan } from '../domain/testPlan';
 import type { Plan } from '../domain/types';
 import { DriveError, type DriveFile } from '../google/drive';

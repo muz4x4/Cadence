@@ -1,6 +1,6 @@
 import type { OwnPlanKind, Plan, PlanKind } from '../domain/types';
 import { isObject } from '../storage/checks';
-import { readPlan } from '../storage/planStorage';
+import { readPlan } from '../storage/planFormat';
 
 /** How a plan is written in a file: the synced one in Drive as plain text, and backups compressed. */
 
