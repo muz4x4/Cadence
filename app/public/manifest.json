@@ -1,6 +1,6 @@
 {
-  "name": "Cadence (new)",
-  "short_name": "Cadence new",
+  "name": "Cadence",
+  "short_name": "Cadence",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,10 +1,10 @@
 # Cadence
 
-Cadence is a communications planning and scheduling app for the comms director of a multi-campus church. It brings campaigns, events, projects and channel touchpoints (social, email, Sunday announcements, website and more) into one place, across every campus, with calendar, Gantt, board, task list and slot-planning views.
+Cadence is a communications planning app for the comms director of a multi-campus church. It puts posts, emails, events and projects into one grid: time across the top, and campuses, channels or any other group of labels down the side.
 
 It plans and schedules only. It does not publish posts or store assets.
 
-**Status:** in active development. New features are tried in a separate beta before they reach the main app. The current version is shown in the app under **More**.
+**Status:** in active development, with made-up sample data. The version is shown at the bottom of the menu.
 
 ## Open the app
 
@@ -17,9 +17,11 @@ It plans and schedules only. It does not publish posts or store assets.
 
 ## Your data
 
-Cadence is a single static web page with no server and no accounts. Your plan is stored in the browser on your own device, so clearing the browser's site data will remove that copy.
+Cadence is a web page with no server and no accounts. Your plan is stored in the browser on your own device, so clearing the browser's site data removes it. There is no backup or syncing between devices yet.
 
-If you choose to connect Google Drive, your plan and its backups are also saved to files in Drive, so the same plan appears on each of your devices. Cadence can only see Drive files it created or that you picked. Your data goes only between your browser and Google. See the [privacy policy](https://muz4x4.github.io/Cadence/privacy.html).
+## The code
+
+See [app/README.md](app/README.md).
 
 ## Licence
 
