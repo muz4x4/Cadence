@@ -25,4 +25,4 @@ See [app/README.md](app/README.md).
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+© 2026 Muz. All rights reserved. Provided as is, with no warranty.
