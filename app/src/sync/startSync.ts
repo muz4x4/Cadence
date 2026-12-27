@@ -56,9 +56,8 @@ export function startSync(store: PlanStore, sync: PlanSync, backups: Backups): v
     if (performance.now() - lastTouchedAt > PAUSE_MS) renew();
   }, HOUSEKEEPING_EVERY_MS);
 
-  checkClock();
-  // Before the first sync, so that there is a copy of this device's plan as it was.
-  Promise.resolve(backUpOnDevice()).then(() => check(sync.sync()));
+  // First, so that there is a copy of this device's plan as it was, and its clock is right.
+  Promise.all([backUpOnDevice(), checkClock()]).then(() => check(sync.sync()));
   renew();
   // Asks the browser not to clear the plan when it runs short of space.
   navigator.storage?.persist?.();

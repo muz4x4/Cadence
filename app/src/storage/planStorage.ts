@@ -51,12 +51,22 @@ export async function loadPlan(kind: PlanKind): Promise<LoadResult> {
   if (text === null) return plan ? { status: 'loaded', plan } : { status: 'empty' };
   const waiting = parsePlan(text);
   if (!waiting) return { status: 'unreadable' };
-  const joined = plan ? mergePlans(plan, waiting) : waiting;
-  await savePlan(kind, joined);
+  const joined = plan ? joinWaiting(kind, plan, waiting) : waiting;
+  try {
+    await savePlan(kind, joined);
+  } catch (error) {
+    // The device may be full. The plan is still safe where it was, and she can go on.
+    console.warn(error);
+    return { status: 'loaded', plan: joined };
+  }
   // Another tab may have closed in the meantime, and left something newer.
   if (localStorage.getItem(WAITING_KEYS[kind]) === text) localStorage.removeItem(WAITING_KEYS[kind]);
   return { status: 'loaded', plan: joined };
 }
+
+/** Two copies of someone else's plan may not even be of the same one, so those are never joined. */
+const joinWaiting = (kind: PlanKind, plan: Plan, waiting: Plan): Plan =>
+  kind === 'shared' ? plan : mergePlans(plan, waiting);
 
 let lastSave: Promise<void> = Promise.resolve();
 const unsaved = new Map<PlanKind, Plan>();
@@ -75,7 +85,16 @@ export function savePlan(kind: PlanKind, plan: Plan): Promise<void> {
 
 /** For when the page is closing. Whatever isn't stored yet is left where `loadPlan` will find it. */
 export function keepUnsaved(): void {
-  for (const [kind, plan] of unsaved) localStorage.setItem(WAITING_KEYS[kind], JSON.stringify(plan));
+  for (const [kind, plan] of unsaved) {
+    // Another tab may have left something too.
+    const waiting = parsePlan(localStorage.getItem(WAITING_KEYS[kind]) ?? '');
+    const joined = waiting ? joinWaiting(kind, plan, waiting) : plan;
+    try {
+      localStorage.setItem(WAITING_KEYS[kind], JSON.stringify(joined));
+    } catch (error) {
+      console.warn(error);
+    }
+  }
 }
 
 /** Puts a good plan in place of one that couldn't be read, keeping that one to one side. */

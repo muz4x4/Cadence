@@ -62,8 +62,9 @@ export class PlanStore {
     this.keep(redoStep(this.plan, step));
   };
 
-  /** Takes in the plan that another tab has saved. */
+  /** Takes in the plan that another tab has saved. Someone else's plan comes only from Drive. */
   readonly receive = (saved: Plan): void => {
+    if (!this.canEdit) return;
     // Anything here that the other tab hadn't seen, or that couldn't be saved, is joined in.
     const joined = mergePlans(saved, this.plan);
     if (joined === saved) this.show(saved);
@@ -81,7 +82,7 @@ export class PlanStore {
     }
     const changed = withoutUntouched(this.plan);
     const mine = lastSyncedAt === null ? changed : withoutCleared(changed, remote, lastSyncedAt);
-    this.keep(freeOrphans(withoutOldDeletes(mergePlans(remote, mine))));
+    this.keep(freeOrphans(withoutOldDeletes(mergePlans(remote, mine), remote)));
   };
 
   /** Shows a plan at once, then says so if it turns out that it couldn't be saved. */

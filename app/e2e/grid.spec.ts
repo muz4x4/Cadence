@@ -209,6 +209,20 @@ test.describe('a plan from before version 0.6.0', () => {
   });
 });
 
+test('opens the plan, and keeps the old copy, when there is no room to move it', async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    };
+  });
+  await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+  await expect(card(page, 'Post')).toBeVisible();
+  await addToCell(page, 'Logan', '8 Feb', ['Added while full']);
+  await page.reload();
+  await expect(card(page, 'Post')).toBeVisible();
+  await expect(card(page, 'Added while full')).toBeVisible();
+});
+
 test('shows no other plan when the browser won’t open its storage', async ({ page }) => {
   await page.addInitScript(() => {
     IDBFactory.prototype.open = () => {

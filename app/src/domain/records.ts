@@ -128,14 +128,14 @@ export const withoutUntouched = (plan: Plan): Plan =>
 /** How long a deleted record is kept, so that every device hears that it has gone. */
 const KEEP_DELETED_MS = 365 * 86_400_000;
 
-const isOldDelete = ({ deletedAt, updatedAt }: SyncedRecord): boolean =>
-  deletedAt !== null && timeNow() - updatedAt > KEEP_DELETED_MS;
-
-/** Clears out what was deleted long ago. Returns the plan itself if there is nothing to clear. */
-export const withoutOldDeletes = (plan: Plan): Plan =>
-  COLLECTIONS.some((collection) => Object.values<SyncedRecord>(plan[collection]).some(isOldDelete))
-    ? mapTables(plan, (records) => records.filter((record) => !isOldDelete(record)))
-    : plan;
+/** Clears out what was deleted long ago, unless `remote` still has to hear that it was. */
+export function withoutOldDeletes(plan: Plan, remote: Plan): Plan {
+  const isCleared = (collection: Collection, { id, deletedAt, updatedAt }: SyncedRecord): boolean =>
+    deletedAt !== null &&
+    timeNow() - updatedAt > KEEP_DELETED_MS &&
+    remote[collection][id]?.deletedAt !== null;
+  return mapTables(plan, (records, collection) => records.filter((record) => !isCleared(collection, record)));
+}
 
 /**
  * For a device that hasn't synced for so long that deletes have been cleared since. Whatever it had synced

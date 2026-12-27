@@ -360,6 +360,18 @@ describe('deletes from over a year ago', () => {
     expect(ipad.titles()).toEqual(['Fresh', 'kept', 'mine']);
   });
 
+  it('still reach Drive if they were made on a device that then stopped syncing', async () => {
+    const plan = testPlan({ gone: {}, kept: {} });
+    const [ipad, iphone] = [device(file, plan), device(file, plan, connected, START)];
+    await ipad.sync.sync();
+    vi.setSystemTime(START + DAY);
+    iphone.store.run((now) => deleteItem(now, 'gone'));
+    vi.setSystemTime(START + 400 * DAY);
+    await iphone.sync.sync();
+    await ipad.sync.sync();
+    expect(ipad.titles()).toEqual(['kept']);
+  });
+
   it('settle down once every device has cleared them', async () => {
     const { ipad, iphone } = await afterDeleting(400);
     const { writes } = file;
