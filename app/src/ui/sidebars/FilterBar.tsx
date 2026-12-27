@@ -6,6 +6,7 @@ import { findLive } from '../../domain/records';
 import type { CardField, ViewSettings } from '../../domain/types';
 import { sameSettings } from '../../domain/views';
 import { usePlan } from '../../state/PlanContext';
+import { ColourDot } from '../common/ColourDot';
 import controls from '../common/controls.module.css';
 import styles from './FilterBar.module.css';
 import { Fold } from './Fold';
@@ -31,7 +32,7 @@ interface FilterBarProps {
 /** Which items to show, what their cards show, and saving the result as a view. */
 export function FilterBar({ settings, viewId, onChange, onSaveView, onUpdateView, onClose }: FilterBarProps) {
   const plan = usePlan();
-  const facets = listFacets(plan);
+  const facets = listFacets(plan, settings.filterIds);
   const { filterIds, cardFields } = settings;
   const view = viewId ? findLive(plan, 'views', viewId) : undefined;
   const isTicked = (facet: Facet) => facet.options.some((option) => filterIds.includes(option.id));
@@ -107,7 +108,7 @@ function Checkbox({ checked, colour, onToggle, children }: CheckboxProps) {
   return (
     <label className={styles.checkbox}>
       <input type="checkbox" checked={checked} disabled={!onToggle} onChange={onToggle} />
-      {colour && <span className={styles.dot} data-colour={colour} />}
+      {colour && <ColourDot colour={colour} />}
       {children}
     </label>
   );

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { today } from './domain/dates';
 import { samplePlan } from './sample/samplePlan';
@@ -12,20 +12,23 @@ import './ui/theme.css';
 const container = document.getElementById('root');
 if (!container) throw new Error('The page has no root element');
 
-createRoot(container).render(<StrictMode>{start()}</StrictMode>);
+const root = createRoot(container);
+const show = (screen: ReactNode) => root.render(<StrictMode>{screen}</StrictMode>);
 
-function start() {
-  const loaded = loadPlan();
-  if (loaded.status === 'unreadable') return <UnreadablePlan />;
-
+const loaded = loadPlan();
+if (loaded.status === 'unreadable') {
+  show(<UnreadablePlan />);
+} else {
   const store = new PlanStore(loaded.status === 'loaded' ? loaded.plan : samplePlan(today()), savePlan);
-  onPlanSavedElsewhere(() => {
-    const latest = loadPlan();
-    if (latest.status === 'loaded') store.replace(latest.plan);
-  });
-  return (
+  show(
     <PlanProvider store={store}>
       <App />
-    </PlanProvider>
+    </PlanProvider>,
   );
+  onPlanSavedElsewhere(() => {
+    const latest = loadPlan();
+    if (latest.status === 'loaded') store.receive(latest.plan);
+    // With the app gone from the page, nothing can save over a plan it doesn't understand.
+    if (latest.status === 'unreadable') show(<UnreadablePlan />);
+  });
 }

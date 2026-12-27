@@ -1,17 +1,15 @@
-import { useDroppable } from '@dnd-kit/core';
 import { type CSSProperties, type RefObject, useMemo, useState } from 'react';
 import { columnHeading, columnOf, columnStart, positionInColumn } from '../../domain/columns';
 import { formatDayMonth } from '../../domain/dates';
 import type { Facet, RowId } from '../../domain/facets';
-import { buildRows, visibleMilestones } from '../../domain/grid';
+import { buildRows, type ColumnRange, visibleMilestones } from '../../domain/grid';
 import type { IsoDate, Item, Plan, ViewSettings } from '../../domain/types';
-import type { DropTarget } from '../cards/dragTypes';
 import { Cell } from './Cell';
 import { FacetPicker } from './FacetPicker';
 import styles from './Grid.module.css';
 import type { Columns } from './useColumns';
 
-export const ROW_HEADING_WIDTH = 128;
+const ROW_HEADING_WIDTH = 128;
 
 interface GridProps {
   plan: Plan;
@@ -21,6 +19,8 @@ interface GridProps {
   rowFacet: Facet;
   scroller: RefObject<HTMLDivElement | null>;
   columns: Columns;
+  /** Where the card being dragged came from. */
+  draggedColumn: number | undefined;
   onPickRows: (facetId: string) => void;
   onAdd: (title: string, rowId: RowId, date: IsoDate) => void;
   onOpenItem: (itemId: string) => void;
@@ -31,13 +31,11 @@ export function Grid(props: GridProps) {
   const { plan, settings, today, facets, rowFacet, scroller, columns } = props;
   const { onPickRows, onAdd, onOpenItem, onOpenYear } = props;
   const { scale } = settings;
-  const { range, width, offsetOf } = columns;
+  const { width, offsetOf } = columns;
+  const [adding, setAdding] = useState<{ rowId: RowId; column: number } | null>(null);
+  const range = useStretchedRange(columns.range, props.draggedColumn, adding?.column);
   const rows = useMemo(() => buildRows(plan, settings, range), [plan, settings, range]);
   const milestones = useMemo(() => milestonesByColumn(plan, settings), [plan, settings]);
-  const [adding, setAdding] = useState<{ rowId: RowId; column: number } | null>(null);
-
-  const area: DropTarget = { kind: 'gridArea' };
-  const { setNodeRef } = useDroppable({ id: 'grid area', data: area });
 
   const drawn = Array.from({ length: range.last - range.first + 1 }, (_, index) => range.first + index);
   const todayColumn = columnOf(today, scale);
@@ -49,14 +47,7 @@ export function Grid(props: GridProps) {
   } as CSSProperties;
 
   return (
-    <div
-      ref={(node) => {
-        scroller.current = node;
-        setNodeRef(node);
-      }}
-      className={styles.scroller}
-      onScroll={columns.onScroll}
-    >
+    <div ref={scroller} className={styles.scroller} onScroll={columns.onScroll}>
       <div className={styles.sheet} style={sizes}>
         <div className={styles.headings}>
           <div className={styles.corner}>
@@ -140,6 +131,16 @@ export function Grid(props: GridProps) {
       </div>
     </div>
   );
+}
+
+/**
+ * Keeps the columns in use drawn after they scroll away: a touch drag stops if its card is removed,
+ * and a half-typed name would be lost with its box.
+ */
+function useStretchedRange(range: ColumnRange, dragged = range.first, adding = range.first): ColumnRange {
+  const first = Math.min(range.first, dragged, adding);
+  const last = Math.max(range.last, dragged, adding);
+  return useMemo(() => ({ first, last }), [first, last]);
 }
 
 type DatedItem = Item & { readonly date: IsoDate };

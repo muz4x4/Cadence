@@ -1,11 +1,11 @@
-import type { ColourId } from './colours';
-import { COLOUR_IDS } from './colours';
-import { createRecord, liveRecords, updateRecord } from './records';
+import { COLOUR_IDS, type ColourId } from './colours';
+import { labelsIn } from './facets';
+import { createRecord, deleteRecord, updateRecord } from './records';
 import type { Plan } from './types';
 
 /** Adds a label to the end of its group, in the first colour the group hasn't used. */
 export function addLabel(plan: Plan, id: string, groupId: string, name: string): Plan {
-  const siblings = liveRecords(plan, 'labels').filter((label) => label.groupId === groupId);
+  const siblings = labelsIn(plan, groupId);
   return createRecord(plan, 'labels', id, {
     groupId,
     name,
@@ -13,6 +13,13 @@ export function addLabel(plan: Plan, id: string, groupId: string, name: string):
     colour: nextColour(siblings),
     order: Math.max(-1, ...siblings.map((label) => label.order)) + 1,
   });
+}
+
+export function deleteGroup(plan: Plan, id: string): Plan {
+  return labelsIn(plan, id).reduce(
+    (next, label) => deleteRecord(next, 'labels', label.id),
+    deleteRecord(plan, 'groups', id),
+  );
 }
 
 /** Puts a group's labels in the given order, touching only the ones that move. */

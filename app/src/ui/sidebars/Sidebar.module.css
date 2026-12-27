@@ -50,4 +50,13 @@
   .sidebar[data-side='right'] {
     right: 0;
   }
+
+  /*
+   * An inbox card needs the grid it is being dragged to, so the inbox hides until the drop. It fades
+   * rather than slides, because the card under the finger is placed from where the original sits.
+   */
+  :global([data-dragging='true']) .sidebar[data-side='right'] {
+    pointer-events: none;
+    opacity: 0;
+  }
 }

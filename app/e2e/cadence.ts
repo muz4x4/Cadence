@@ -77,14 +77,18 @@ export async function tick(page: Page, group: string, option: string) {
   await box.check();
 }
 
-/** Drags with the mouse, in enough steps for the drag to start and the drop target to follow. */
-export async function drag(page: Page, from: Locator, to: Locator) {
+/**
+ * Drags with the mouse, in enough steps for the drag to start and the drop target to follow.
+ * `beforeDrop` can check the screen while the card is still held.
+ */
+export async function drag(page: Page, from: Locator, to: Locator, beforeDrop?: () => Promise<void>) {
   const start = await centreOf(from);
   const end = await centreOf(to);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 12, start.y + 4, { steps: 3 });
   await page.mouse.move(end.x, end.y, { steps: 12 });
+  await beforeDrop?.();
   await page.mouse.up();
   // The drag library ignores clicks for 50 ms after a drop, so that a drop never counts as a tap.
   await page.waitForTimeout(100);

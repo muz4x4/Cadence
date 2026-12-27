@@ -26,6 +26,10 @@
     display: block;
     background: rgb(29 33 41 / 0.2);
   }
+
+  .app[data-dragging='true'] .scrim {
+    display: none;
+  }
 }
 
 .warning {
@@ -36,6 +40,8 @@
 }
 
 .overlay {
+  /* So that the drop target can be found beneath it. */
+  pointer-events: none;
   cursor: grabbing;
   rotate: 1.5deg;
   filter: drop-shadow(0 8px 16px rgb(29 33 41 / 0.25));

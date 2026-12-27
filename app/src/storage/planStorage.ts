@@ -1,6 +1,19 @@
-import { COLOUR_IDS } from '../domain/colours';
 import type { Collection } from '../domain/records';
-import type { Plan } from '../domain/types';
+import type { Group, Item, Label, Plan, Project, SavedView } from '../domain/types';
+import {
+  type Check,
+  hasShape,
+  isBoolean,
+  isColour,
+  isDate,
+  isListOf,
+  isNumber,
+  isObject,
+  isString,
+  isViewSettings,
+  oneOf,
+  orNull,
+} from './checks';
 
 /** Keeps the plan on this device. The key is this app's own: the first Cadence uses others. */
 const KEY = 'cadence.next.plan';
@@ -38,34 +51,11 @@ export function parsePlan(text: string): Plan | null {
   }
 }
 
-type Check = (value: unknown) => boolean;
-
-const isString: Check = (value) => typeof value === 'string';
-const isNumber: Check = (value) => typeof value === 'number';
-const isBoolean: Check = (value) => typeof value === 'boolean';
-const isColour: Check = (value) => COLOUR_IDS.some((colour) => colour === value);
-const isStringList: Check = (value) => Array.isArray(value) && value.every(isString);
-const isDate: Check = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
-const oneOf =
-  (...allowed: string[]): Check =>
-  (value) =>
-    allowed.some((option) => option === value);
-const orNull =
-  (check: Check): Check =>
-  (value) =>
-    value === null || check(value);
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-const hasShape =
-  (shape: Record<string, Check>): Check =>
-  (value) =>
-    isObject(value) && Object.entries(shape).every(([key, check]) => check(value[key]));
-
 const synced = { id: isString, updatedAt: isNumber, deletedAt: orNull(isNumber) };
 
 const RECORD_CHECKS: Record<Collection, Check> = {
-  groups: hasShape({ ...synced, name: isString }),
-  labels: hasShape({
+  groups: hasShape<Group>({ ...synced, name: isString }),
+  labels: hasShape<Label>({
     ...synced,
     groupId: isString,
     name: isString,
@@ -73,7 +63,7 @@ const RECORD_CHECKS: Record<Collection, Check> = {
     colour: isColour,
     order: isNumber,
   }),
-  projects: hasShape({
+  projects: hasShape<Project>({
     ...synced,
     name: isString,
     colour: isColour,
@@ -81,7 +71,7 @@ const RECORD_CHECKS: Record<Collection, Check> = {
     end: orNull(isDate),
     archived: isBoolean,
   }),
-  items: hasShape({
+  items: hasShape<Item>({
     ...synced,
     type: oneOf('item', 'event', 'milestone'),
     title: isString,
@@ -89,22 +79,16 @@ const RECORD_CHECKS: Record<Collection, Check> = {
     date: orNull(isDate),
     endDate: orNull(isDate),
     time: orNull(isString),
-    labelIds: isStringList,
-    projectIds: isStringList,
+    labelIds: isListOf(isString),
+    projectIds: isListOf(isString),
     parentId: orNull(isString),
     showEverywhere: isBoolean,
   }),
-  views: hasShape({
+  views: hasShape<SavedView>({
     ...synced,
     name: isString,
     starred: isBoolean,
-    settings: hasShape({
-      scale: oneOf('day', 'week', 'month', 'year'),
-      rowsBy: isString,
-      colourBy: isString,
-      filterIds: isStringList,
-      cardFields: isStringList,
-    }),
+    settings: isViewSettings,
   }),
 };
 

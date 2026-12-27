@@ -1,7 +1,7 @@
 import { Inbox, PanelLeft, SlidersHorizontal } from 'lucide-react';
 import type { Facet } from '../../domain/facets';
 import type { IsoDate, TimeScale, ViewSettings } from '../../domain/types';
-import type { Panel } from '../../storage/deviceStorage';
+import type { Panel } from '../../state/useViewState';
 import controls from '../common/controls.module.css';
 import { DateJump } from './DateJump';
 import { FacetPicker } from './FacetPicker';

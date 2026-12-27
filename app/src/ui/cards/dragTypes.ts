@@ -10,6 +10,4 @@ export interface DragSource {
 export type DropTarget =
   | { readonly kind: 'cell'; readonly rowId: RowId; readonly column: number }
   | { readonly kind: 'card'; readonly itemId: string }
-  | { readonly kind: 'inbox' }
-  /** The visible part of the grid. Cells reach past it, under the sidebars. */
-  | { readonly kind: 'gridArea' };
+  | { readonly kind: 'inbox' };

@@ -1,3 +1,4 @@
+import { FIRST_DATE, isInRange, LAST_DATE } from '../../domain/dates';
 import { findLive, updateRecord } from '../../domain/records';
 import type { IsoDate, Project } from '../../domain/types';
 import { usePlan, useRun } from '../../state/PlanContext';
@@ -70,12 +71,13 @@ function DateField({ label, value, allows, onCommit }: DateFieldProps) {
         // Starts again from the new value if it is changed elsewhere.
         key={value}
         type="date"
-        max="2099-12-31"
+        min={FIRST_DATE}
+        max={LAST_DATE}
         className={controls.input}
         defaultValue={value ?? ''}
         onBlur={(event) => {
           const date = event.currentTarget.value || null;
-          if (date && !allows(date)) event.currentTarget.value = value ?? '';
+          if (date && !(isInRange(date) && allows(date))) event.currentTarget.value = value ?? '';
           else if (date !== value) onCommit(date);
         }}
       />

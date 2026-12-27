@@ -15,6 +15,8 @@ export const EMPTY_PLAN: Plan = {
   views: {},
 };
 
+const COLLECTIONS: readonly Collection[] = ['groups', 'labels', 'projects', 'items', 'views'];
+
 export const newId = (): string => crypto.randomUUID();
 
 const isLive = (record: SyncedRecord | undefined): boolean => record?.deletedAt === null;
@@ -69,4 +71,14 @@ function hasChanges(record: object, changes: object): boolean {
 
 function put(plan: Plan, collection: Collection, record: SyncedRecord): Plan {
   return { ...plan, [collection]: { ...plan[collection], [record.id]: record } };
+}
+
+/** Joins two copies of a plan, keeping the newer version of each record. */
+export function mergePlans(a: Plan, b: Plan): Plan {
+  return COLLECTIONS.reduce((plan, collection) => {
+    const newer = Object.values<SyncedRecord>(b[collection]).filter(
+      (record) => record.updatedAt > (plan[collection][record.id]?.updatedAt ?? 0),
+    );
+    return newer.reduce((next, record) => put(next, collection, record), plan);
+  }, a);
 }

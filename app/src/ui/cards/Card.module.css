@@ -8,6 +8,8 @@
 }
 
 .card {
+  /* Above the milestone lines, which would otherwise run through the words. */
+  z-index: 1;
   display: grid;
   gap: 4px;
   padding: 8px 10px;

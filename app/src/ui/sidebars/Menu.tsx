@@ -5,6 +5,7 @@ import { nextColour } from '../../domain/labelActions';
 import { createRecord, deleteRecord, liveRecords, newId, updateRecord } from '../../domain/records';
 import type { SavedView, ViewSettings } from '../../domain/types';
 import { usePlan, useRun } from '../../state/PlanContext';
+import { ColourDot } from '../common/ColourDot';
 import { ConfirmButton } from '../common/ConfirmButton';
 import controls from '../common/controls.module.css';
 import { Fold } from './Fold';
@@ -102,7 +103,7 @@ export function Menu(props: MenuProps) {
         {projects.map((project) => (
           <li key={project.id} className={styles.row}>
             <button type="button" className={styles.link} onClick={() => onShowProject(project.id)}>
-              <span className={styles.dot} data-colour={project.colour} />
+              <ColourDot colour={project.colour} />
               {project.name}
             </button>
             <button

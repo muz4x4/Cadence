@@ -18,8 +18,9 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { addLabel, reorderLabels } from '../../domain/labelActions';
-import { deleteRecord, findLive, liveRecords, newId, updateRecord } from '../../domain/records';
+import { labelsIn } from '../../domain/facets';
+import { addLabel, deleteGroup, reorderLabels } from '../../domain/labelActions';
+import { deleteRecord, findLive, newId, updateRecord } from '../../domain/records';
 import type { Label } from '../../domain/types';
 import { usePlan, useRun } from '../../state/PlanContext';
 import { ColourPicker } from '../common/ColourPicker';
@@ -42,9 +43,7 @@ export function GroupEditor({ groupId, onClose }: { groupId: string; onClose: ()
 
   const group = findLive(plan, 'groups', groupId);
   if (!group) return null;
-  const labels = liveRecords(plan, 'labels')
-    .filter((label) => label.groupId === groupId)
-    .sort((a, b) => a.order - b.order);
+  const labels = labelsIn(plan, groupId);
   const labelIds = labels.map((label) => label.id);
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -85,7 +84,7 @@ export function GroupEditor({ groupId, onClose }: { groupId: string; onClose: ()
           className={controls.danger}
           question="Delete the group and its labels?"
           onConfirm={() => {
-            run((current) => deleteRecord(current, 'groups', groupId));
+            run((current) => deleteGroup(current, groupId));
             onClose();
           }}
         >

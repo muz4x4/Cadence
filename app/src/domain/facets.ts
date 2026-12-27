@@ -1,6 +1,6 @@
 import type { ColourId } from './colours';
 import { liveRecords } from './records';
-import type { Item, Plan } from './types';
+import type { Item, Label, Plan } from './types';
 
 /**
  * A facet is anything that can make the grid's rows, colour its cards or filter it: one of Kate's
@@ -25,19 +25,25 @@ export const PROJECTS = 'projects';
 /** A row's id: an option's id, or null for the Unassigned row. */
 export type RowId = string | null;
 
-export function listFacets(plan: Plan): Facet[] {
-  const labels = liveRecords(plan, 'labels').sort((a, b) => a.order - b.order);
+/** The label groups, then the projects. Archived projects are left out unless their ids are given. */
+export function listFacets(plan: Plan, includeArchivedIds: readonly string[] = []): Facet[] {
   const groups = liveRecords(plan, 'groups').map((group) => ({
     id: group.id,
     name: group.name,
-    options: labels.filter((label) => label.groupId === group.id),
+    options: labelsIn(plan, group.id),
   }));
   const projects = liveRecords(plan, 'projects')
-    .filter((project) => !project.archived)
+    .filter((project) => !project.archived || includeArchivedIds.includes(project.id))
     .sort((a, b) => (a.start ?? '9999').localeCompare(b.start ?? '9999') || a.name.localeCompare(b.name))
     .map(({ id, name, colour }) => ({ id, name, colour, description: '' }));
   return [...groups, { id: PROJECTS, name: 'Projects', options: projects }];
 }
+
+/** A group's labels, in Kate's order. */
+export const labelsIn = (plan: Plan, groupId: string): Label[] =>
+  liveRecords(plan, 'labels')
+    .filter((label) => label.groupId === groupId)
+    .sort((a, b) => a.order - b.order);
 
 /** The chosen facet, or the first one if it has since been deleted. */
 export function pickFacet(facets: readonly Facet[], id: string): Facet {
@@ -46,20 +52,19 @@ export function pickFacet(facets: readonly Facet[], id: string): Facet {
   return facet;
 }
 
+/** What an item is labelled with. */
+export type Labelled = Pick<Item, 'labelIds' | 'projectIds'>;
+
 const fieldFor = (facet: Facet) => (facet.id === PROJECTS ? 'projectIds' : 'labelIds');
 
-/** Which of the facet's options an item has. Deleted labels and archived projects drop out here. */
-export function optionsOf(item: Item, facet: Facet): FacetOption[] {
+/** Which of the facet's options an item has. Deleted labels drop out here. */
+export function optionsOf(item: Labelled, facet: Facet): FacetOption[] {
   const ids = item[fieldFor(facet)];
   return facet.options.filter((option) => ids.includes(option.id));
 }
 
 /** The item with exactly these options in the facet. Its other labels stay. */
-export function withOptions<T extends Pick<Item, 'labelIds' | 'projectIds'>>(
-  item: T,
-  facet: Facet,
-  optionIds: readonly string[],
-): T {
+export function withOptions<T extends Labelled>(item: T, facet: Facet, optionIds: readonly string[]): T {
   const field = fieldFor(facet);
   const others = item[field].filter((id) => !facet.options.some((option) => option.id === id));
   return { ...item, [field]: [...others, ...optionIds] };

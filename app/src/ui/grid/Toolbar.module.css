@@ -61,6 +61,11 @@
 
 /* On a phone, all three sidebar buttons share the top line. */
 @media (max-width: 599px) {
+  .toolbar {
+    position: relative;
+    z-index: 5;
+  }
+
   .panelButton {
     order: -1;
   }

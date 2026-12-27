@@ -1,13 +1,18 @@
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { columnOf, columnStart } from '../../domain/columns';
-import { addDays } from '../../domain/dates';
+import { FIRST_DATE, LAST_DATE } from '../../domain/dates';
 import type { ColumnRange } from '../../domain/grid';
 import type { IsoDate, TimeScale } from '../../domain/types';
 
 const COLUMN_WIDTH: Record<TimeScale, number> = { day: 170, week: 230, month: 250, year: 170 };
-
-/** The grid scrolls about ten years each way from today. */
-const DAYS_EACH_WAY = 3653;
 
 /** Columns drawn past each edge of the screen, so scrolling doesn't outrun them. */
 const SPARE_COLUMNS = 2;
@@ -15,7 +20,7 @@ const SPARE_COLUMNS = 2;
 export interface Columns {
   readonly width: number;
   readonly totalWidth: number;
-  /** The columns to draw. */
+  /** The columns in view, and a few either side. */
   readonly range: ColumnRange;
   /** The first day in view. */
   readonly firstDate: IsoDate;
@@ -33,13 +38,10 @@ export function useColumns(
   scroller: RefObject<HTMLElement | null>,
   scale: TimeScale,
   today: IsoDate,
-  /** A column that must stay drawn: a touch drag stops if its card is removed. */
-  pinnedColumn: number | null,
 ): Columns {
   const width = COLUMN_WIDTH[scale];
-  const [bounds] = useState({ from: addDays(today, -DAYS_EACH_WAY), to: addDays(today, DAYS_EACH_WAY) });
-  const start = columnOf(bounds.from, scale);
-  const end = columnOf(bounds.to, scale);
+  const start = columnOf(FIRST_DATE, scale);
+  const end = columnOf(LAST_DATE, scale);
 
   const [firstDate, setFirstDate] = useState(today);
   const [columnsInView, setColumnsInView] = useState(0);
@@ -54,9 +56,9 @@ export function useColumns(
     [scroller, scale, start, width],
   );
 
-  const firstDateRef = useRef(firstDate);
-  firstDateRef.current = firstDate;
-  useLayoutEffect(() => scrollToDate(firstDateRef.current), [scrollToDate]);
+  const keepDateInView = useEffectEvent(() => scrollToDate(firstDate));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new scale is what moves the columns
+  useLayoutEffect(() => keepDateInView(), [scale]);
 
   const onScroll = useCallback(() => {
     if (!scroller.current) return;
@@ -74,13 +76,13 @@ export function useColumns(
     return () => observer.disconnect();
   }, [scroller, width]);
 
-  const range = useMemo(() => {
-    const pinned = pinnedColumn ?? first;
-    return {
-      first: Math.max(start, Math.min(first - SPARE_COLUMNS, pinned)),
-      last: Math.min(end, Math.max(first + columnsInView + SPARE_COLUMNS, pinned)),
-    };
-  }, [first, columnsInView, pinnedColumn, start, end]);
+  const range = useMemo(
+    () => ({
+      first: Math.max(start, first - SPARE_COLUMNS),
+      last: Math.min(end, first + columnsInView + SPARE_COLUMNS),
+    }),
+    [first, columnsInView, start, end],
+  );
 
   return {
     width,

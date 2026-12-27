@@ -2,13 +2,10 @@ import { Plus } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import type { ItemType } from '../domain/types';
 import styles from './AddButton.module.css';
+import { ITEM_TYPE_NAMES } from './common/itemTypes';
 import { useDismiss } from './common/useDismiss';
 
-const TYPES: readonly { type: ItemType; name: string }[] = [
-  { type: 'item', name: 'Item' },
-  { type: 'event', name: 'Event' },
-  { type: 'milestone', name: 'Milestone' },
-];
+const TYPES = Object.keys(ITEM_TYPE_NAMES) as ItemType[];
 
 /** The big plus. */
 export function AddButton({ onAdd }: { onAdd: (type: ItemType) => void }) {
@@ -24,7 +21,7 @@ export function AddButton({ onAdd }: { onAdd: (type: ItemType) => void }) {
     <div ref={ref} className={styles.wrapper}>
       {isOpen && (
         <div className={styles.menu}>
-          {TYPES.map(({ type, name }) => (
+          {TYPES.map((type) => (
             <button
               key={type}
               type="button"
@@ -33,7 +30,7 @@ export function AddButton({ onAdd }: { onAdd: (type: ItemType) => void }) {
                 onAdd(type);
               }}
             >
-              {name}
+              {ITEM_TYPE_NAMES[type]}
             </button>
           ))}
         </div>

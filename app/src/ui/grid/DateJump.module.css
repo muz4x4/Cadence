@@ -28,6 +28,17 @@
   transform: translateX(-50%);
 }
 
+/* On a phone it is centred on the screen, where all of it fits. */
+@media (max-width: 599px) {
+  .jump {
+    position: static;
+  }
+
+  .calendar {
+    top: 100%;
+  }
+}
+
 .name {
   margin-bottom: 8px;
   font-size: 14px;

@@ -6,6 +6,19 @@ const DAY_MS = 86_400_000;
 const toDayNumber = (date: IsoDate): number => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
 const fromDayNumber = (day: number): IsoDate => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
+/** The dates the app works with. The grid scrolls across all of them, so nothing can be out of reach. */
+export const FIRST_DATE: IsoDate = '2000-01-01';
+export const LAST_DATE: IsoDate = '2099-12-31';
+
+export const isInRange = (date: IsoDate): boolean => date >= FIRST_DATE && date <= LAST_DATE;
+
+/** Whether text is a day that exists, so not '2027-02-30'. */
+export function isIsoDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const day = toDayNumber(text);
+  return !Number.isNaN(day) && fromDayNumber(day) === text;
+}
+
 /** The day it is now where the device is. */
 export function today(now = new Date()): IsoDate {
   return makeDate(now.getFullYear(), now.getMonth(), now.getDate());

@@ -1,6 +1,6 @@
 import { columnOf, columnStart, shiftByColumns } from './columns';
-import { addDays, daysBetween } from './dates';
-import { listFacets, optionsOf, pickFacet, type RowId, withOptions } from './facets';
+import { addDays, daysBetween, isInRange } from './dates';
+import { type Labelled, listFacets, optionsOf, pickFacet, type RowId, withOptions } from './facets';
 import { subItemsOf } from './grid';
 import { createRecord, deleteRecord, type Fields, findLive, newId, updateRecord } from './records';
 import type { IsoDate, Item, Plan, TimeScale } from './types';
@@ -30,17 +30,58 @@ export function problemWith(fields: ItemFields): string | null {
   if (!fields.title.trim()) return 'Give it a title.';
   if (fields.type === 'event' && !(fields.date && fields.time)) return 'An event needs a date and a time.';
   if (fields.type === 'milestone' && !fields.date) return 'A milestone needs a date.';
+  if (![fields.date, fields.endDate].every((date) => !date || isInRange(date))) {
+    return 'Check the year: dates run from 2000 to 2099.';
+  }
   if (fields.endDate && (!fields.date || fields.endDate < fields.date)) {
     return 'The end date must be on or after the start date.';
   }
   return null;
 }
 
-export const addItem = (plan: Plan, id: string, fields: ItemFields): Plan =>
-  createRecord(plan, 'items', id, { ...fields, title: fields.title.trim() });
+/** Adds an item, unless there is a problem with it. */
+export function addItem(plan: Plan, id: string, fields: ItemFields): Plan {
+  const tidied = tidy(fields);
+  return problemWith(tidied) ? plan : createRecord(plan, 'items', id, tidied);
+}
 
-/** Changes an item. Its sub-items follow: they move by as many days and take the same label changes. */
-export function updateItem(plan: Plan, id: string, changes: Partial<ItemFields>): Plan {
+/** Adds an undated sub-item, labelled like its parent. */
+export function addSubItem(plan: Plan, id: string, parentId: string, title: string): Plan {
+  const parent = findLive(plan, 'items', parentId);
+  if (!parent || !canHoldSubItems(parent)) return plan;
+  return addItem(plan, id, { ...BLANK_ITEM, title, parentId, ...labelsOf(parent) });
+}
+
+/**
+ * Saves edits made to a copy of an item. Only what differs from `before` is changed, so an edit
+ * made elsewhere in the meantime is kept.
+ */
+export function editItem(plan: Plan, id: string, before: ItemFields, after: ItemFields): Plan {
+  const tidied = tidy(after);
+  if (problemWith(tidied)) return plan;
+  const { parentId, ...changes } = changesBetween(before, tidied);
+  const edited = updateItem(plan, id, changes);
+  return parentId === undefined ? edited : setParent(edited, id, parentId);
+}
+
+export function changesBetween(before: ItemFields, after: ItemFields): Partial<ItemFields> {
+  const keys = Object.keys(BLANK_ITEM) as (keyof ItemFields)[];
+  const changed = keys.filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+  return Object.fromEntries(changed.map((key) => [key, after[key]]));
+}
+
+/** Without a date there is nothing for an end date to end. */
+const tidy = (fields: ItemFields): ItemFields => ({
+  ...fields,
+  title: fields.title.trim(),
+  endDate: fields.date ? fields.endDate : null,
+});
+
+/**
+ * Changes an item. Its sub-items follow: they move by as many days and take the same label changes.
+ * `setParent` is what moves an item into or out of another.
+ */
+export function updateItem(plan: Plan, id: string, changes: Partial<Omit<ItemFields, 'parentId'>>): Plan {
   const before = findLive(plan, 'items', id);
   if (!before) return plan;
   const after = { ...before, ...changes };
@@ -81,7 +122,7 @@ export function moveOnGrid(plan: Plan, drop: Drop & { fromRow: RowId; fromColumn
   if (!item?.date) return plan;
   const date = shiftByColumns(item.date, drop.toColumn - drop.fromColumn, drop.scale);
 
-  const facet = pickFacet(listFacets(plan), drop.rowsBy);
+  const facet = pickFacet(listFacets(plan, item.projectIds), drop.rowsBy);
   const kept = optionsOf(item, facet)
     .map((option) => option.id)
     .filter((id) => id !== drop.fromRow && id !== drop.toRow);
@@ -103,19 +144,21 @@ export function placeOnGrid(plan: Plan, drop: Drop): Plan {
     ? shiftByColumns(known, drop.toColumn - columnOf(known, drop.scale), drop.scale)
     : columnStart(drop.toColumn, drop.scale);
 
-  const facet = pickFacet(listFacets(plan), drop.rowsBy);
-  const alreadyInRow = optionsOf(item, facet).some((option) => option.id === drop.toRow);
-  const relabelled = alreadyInRow ? item : withOptions(item, facet, drop.toRow ? [drop.toRow] : []);
+  const facet = pickFacet(listFacets(plan, item.projectIds), drop.rowsBy);
+  const own = optionsOf(item, facet).map((option) => option.id);
+  // One label is swapped for the row's. A shared item gains it, so no campus is dropped unseen.
+  const kept = drop.toRow && own.length > 1 ? own.filter((id) => id !== drop.toRow) : [];
+  const relabelled = withOptions(item, facet, drop.toRow ? [...kept, drop.toRow] : []);
 
-  return updateItem(plan, item.id, {
-    ...labelsOf(relabelled),
-    ...reschedule(item, date),
-    parentId: null,
-  });
+  const placed = updateItem(plan, item.id, { ...labelsOf(relabelled), ...reschedule(item, date) });
+  return updateRecord(placed, 'items', item.id, { parentId: null });
 }
 
-export const moveToInbox = (plan: Plan, id: string): Plan =>
-  updateItem(plan, id, { date: null, endDate: null, time: null });
+/** Takes an item's date away. Events and milestones must have one, so they stay put. */
+export function moveToInbox(plan: Plan, id: string): Plan {
+  if (findLive(plan, 'items', id)?.type !== 'item') return plan;
+  return updateItem(setParent(plan, id, null), id, { date: null, endDate: null, time: null });
+}
 
 /** Puts an item inside another, or with null makes a sub-item an item of its own. */
 export function setParent(plan: Plan, id: string, parentId: string | null): Plan {
@@ -123,14 +166,16 @@ export function setParent(plan: Plan, id: string, parentId: string | null): Plan
   if (!item || item.parentId === parentId) return plan;
   if (parentId) {
     const parent = findLive(plan, 'items', parentId);
-    const fits = parent?.type === 'item' && !parent.parentId && parentId !== id;
     // One level deep: an item with sub-items of its own can't go inside another.
-    if (!fits || item.type !== 'item' || subItemsOf(plan, id).length) return plan;
-    return updateItem(plan, id, { parentId });
+    const fits = parent && canHoldSubItems(parent) && parentId !== id && item.type === 'item';
+    return fits && !subItemsOf(plan, id).length ? updateRecord(plan, 'items', id, { parentId }) : plan;
   }
   const oldParent = item.parentId ? findLive(plan, 'items', item.parentId) : undefined;
-  return updateItem(plan, id, { parentId: null, date: item.date ?? oldParent?.date ?? null });
+  const date = item.date ?? oldParent?.date ?? null;
+  return updateRecord(plan, 'items', id, { parentId: null, date });
 }
+
+const canHoldSubItems = (item: Item): boolean => item.type === 'item' && !item.parentId;
 
 /**
  * After a shared item has been dragged, moves it for one row only: the item goes back to its old
@@ -142,7 +187,7 @@ export function separateRow(
 ): Plan {
   const item = findLive(plan, 'items', itemId);
   if (!item) return plan;
-  const facet = pickFacet(listFacets(plan), rowsBy);
+  const facet = pickFacet(listFacets(plan, item.projectIds), rowsBy);
   const others = optionsOf(item, facet)
     .map((option) => option.id)
     .filter((id) => id !== rowId);
@@ -186,7 +231,7 @@ function followDates(
   return { ...reschedule(subItem, addDays(date, daysBetween(before, after))), time };
 }
 
-const labelsOf = ({ labelIds, projectIds }: Pick<Item, 'labelIds' | 'projectIds'>) => ({
+const labelsOf = ({ labelIds, projectIds }: Labelled): Labelled => ({
   labelIds,
   projectIds,
 });

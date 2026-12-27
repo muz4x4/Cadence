@@ -43,14 +43,6 @@
   flex: none;
 }
 
-.dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--solid);
-}
-
 .footer {
   display: grid;
   gap: 6px;

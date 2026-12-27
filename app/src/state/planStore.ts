@@ -1,3 +1,4 @@
+import { mergePlans } from '../domain/records';
 import type { Plan } from '../domain/types';
 
 /** A change to the plan: one of the domain actions with its details filled in. */
@@ -24,21 +25,29 @@ export class PlanStore {
     return () => this.listeners.delete(listener);
   };
 
-  readonly run = (change: PlanChange): void => {
+  /** Makes a change and returns the plan that results. */
+  readonly run = (change: PlanChange): Plan => {
     const next = change(this.plan);
-    if (next === this.plan) return;
+    if (next === this.plan) return next;
     try {
       this.save(next);
       this.saveFailed = false;
     } catch {
       this.saveFailed = true;
     }
-    this.replace(next);
+    this.show(next);
+    return next;
   };
 
-  /** Shows a plan that has already been saved, such as by another tab. */
-  readonly replace = (plan: Plan): void => {
+  /** Takes in the plan that another tab has saved. */
+  readonly receive = (saved: Plan): void => {
+    // Changes that couldn't be saved here exist nowhere else, so they are joined in, not replaced.
+    if (this.saveFailed) this.run((unsaved) => mergePlans(saved, unsaved));
+    else this.show(saved);
+  };
+
+  private show(plan: Plan): void {
     this.plan = plan;
     for (const listener of this.listeners) listener();
-  };
+  }
 }

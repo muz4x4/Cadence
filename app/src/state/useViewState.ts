@@ -3,6 +3,8 @@ import type { Plan, SavedView, ViewSettings } from '../domain/types';
 import { defaultView } from '../domain/views';
 import { type DeviceState, loadDeviceState, type Panel, saveDeviceState } from '../storage/deviceStorage';
 
+export type { Panel };
+
 /** Below this width the panels lie over the grid, so only one opens at a time. Sidebar.module.css agrees. */
 const NARROW = '(max-width: 999px)';
 

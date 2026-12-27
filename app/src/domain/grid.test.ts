@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { columnOf } from './columns';
-import { buildRows, defaultsFor, inboxItems, visibleMilestones } from './grid';
+import { buildRows, defaultsFor, inboxItems, isShown, visibleMilestones } from './grid';
 import { deleteRecord, updateRecord } from './records';
 import { testPlan, weekView } from './testPlan';
 import type { Plan, ViewSettings } from './types';
@@ -64,6 +64,19 @@ describe('buildRows', () => {
     });
     const archived = updateRecord(plan, 'projects', 'carols', { archived: true });
     expect(shown(archived).Unassigned).toEqual({ 0: ['b'] });
+    expect(isShown(archived, weekView, 'a')).toBe(false);
+    expect(isShown(archived, weekView, 'b')).toBe(true);
+  });
+
+  it('still shows an archived project’s items in a view that asks for it', () => {
+    const plan = testPlan({
+      a: { date: '2027-02-11', projectIds: ['carols'] },
+      other: { date: '2027-02-11' },
+    });
+    const archived = updateRecord(plan, 'projects', 'carols', { archived: true });
+    const settings = { ...weekView, filterIds: ['carols'] };
+    expect(shown(archived, settings).Unassigned).toEqual({ 0: ['a'] });
+    expect(isShown(archived, settings, 'a')).toBe(true);
   });
 });
 

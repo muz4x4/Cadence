@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { columnOf } from './columns';
 import { subItemsOf } from './grid';
 import {
+  addSubItem,
   BLANK_ITEM,
   deleteItem,
   duplicateItem,
+  editItem,
   moveOnGrid,
   moveToInbox,
   placeOnGrid,
@@ -96,6 +98,15 @@ describe('placeOnGrid', () => {
     expect(place(plan, 'idea', 'ormeau').labelIds).toEqual(['mackenzie', 'ormeau']);
   });
 
+  it('adds the row to a shared item, and swaps a single label', () => {
+    const plan = testPlan({
+      shared: { labelIds: ['mackenzie', 'ormeau'] },
+      single: { labelIds: ['mackenzie'] },
+    });
+    expect(place(plan, 'shared', 'logan').labelIds).toEqual(['mackenzie', 'ormeau', 'logan']);
+    expect(place(plan, 'single', 'logan').labelIds).toEqual(['logan']);
+  });
+
   it('pulls a sub-item out on its parent’s weekday', () => {
     const plan = testPlan({ email: { date: '2027-02-02' }, section: { parentId: 'email' } });
     expect(place(plan, 'section', null, 'week')).toMatchObject({ parentId: null, date: '2027-02-09' });
@@ -136,6 +147,15 @@ describe('sub-items', () => {
       parentId: null,
       date: THURSDAY,
     });
+  });
+
+  it('start with their parent’s labels', () => {
+    expect(item(addSubItem(plan, 'new', 'email', 'New'), 'new')).toMatchObject({
+      parentId: 'email',
+      labelIds: ['mackenzie', 'email'],
+      date: null,
+    });
+    expect(addSubItem(plan, 'new', 'section', 'Too deep')).toBe(plan);
   });
 
   it('go to the inbox with their parent', () => {
@@ -179,4 +199,34 @@ it('says why an item can’t be saved', () => {
   expect(problemWith({ ...fields, type: 'event', date: THURSDAY })).toMatch(/time/);
   expect(problemWith({ ...fields, type: 'milestone' })).toMatch(/date/);
   expect(problemWith({ ...fields, date: THURSDAY, endDate: '2027-02-10' })).toMatch(/end date/);
+});
+
+it('keeps events and milestones out of the inbox', () => {
+  const plan = testPlan({
+    event: { type: 'event', date: THURSDAY, time: '18:00' },
+    milestone: { type: 'milestone', date: THURSDAY },
+  });
+  expect(moveToInbox(plan, 'event')).toBe(plan);
+  expect(moveToInbox(plan, 'milestone')).toBe(plan);
+});
+
+describe('editItem', () => {
+  const plan = testPlan({ post: { date: THURSDAY, endDate: '2027-02-12', labelIds: ['mackenzie'] } });
+  const before = item(plan, 'post');
+
+  it('changes only what was edited, so changes made meanwhile are kept', () => {
+    const meanwhile = updateItem(plan, 'post', { labelIds: ['logan'] });
+    const edited = editItem(meanwhile, 'post', before, { ...before, title: ' New title ' });
+    expect(item(edited, 'post')).toMatchObject({ title: 'New title', labelIds: ['logan'] });
+  });
+
+  it('drops the end date with the date', () => {
+    expect(item(editItem(plan, 'post', before, { ...before, date: null }), 'post').endDate).toBeNull();
+  });
+
+  it('refuses a year typed with two digits', () => {
+    const after = { ...before, date: '0027-02-11', endDate: null };
+    expect(problemWith(after)).toMatch(/year/);
+    expect(editItem(plan, 'post', before, after)).toBe(plan);
+  });
 });

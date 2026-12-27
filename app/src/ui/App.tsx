@@ -4,9 +4,10 @@ import { listFacets, pickFacet, type RowId, withOptions } from '../domain/facets
 import { defaultsFor, inboxItems, isShown } from '../domain/grid';
 import { addItem, BLANK_ITEM, type ItemFields } from '../domain/itemActions';
 import { createRecord, findLive, newId, updateRecord } from '../domain/records';
-import type { Item, ItemType } from '../domain/types';
+import type { ItemType, Plan } from '../domain/types';
 import { samplePlan } from '../sample/samplePlan';
 import { usePlan, useRun, useSaveFailed } from '../state/PlanContext';
+import { useViewState } from '../state/useViewState';
 import { AddButton } from './AddButton';
 import styles from './App.module.css';
 import { CardFace } from './cards/Card';
@@ -23,7 +24,6 @@ import { InboxPanel } from './sidebars/InboxPanel';
 import { Menu } from './sidebars/Menu';
 import { useCardDrag } from './useCardDrag';
 import { useToday } from './useToday';
-import { useViewState } from './useViewState';
 
 type Editing =
   | { readonly kind: 'new item'; readonly draft: ItemDraft }
@@ -45,7 +45,7 @@ export function App() {
   const closeEditor = useCallback(() => setEditing(null), []);
   const closeToast = useCallback(() => setToast(null), []);
 
-  const facets = useMemo(() => listFacets(plan), [plan]);
+  const facets = useMemo(() => listFacets(plan, settings.filterIds), [plan, settings.filterIds]);
   const rowFacet = pickFacet(facets, settings.rowsBy);
   const colourFacet = pickFacet(facets, settings.colourBy);
 
@@ -56,12 +56,13 @@ export function App() {
     editing?.kind === 'new item' ? editing.draft : editedItem && { id: editedItem.id, fields: editedItem };
 
   /** Says so when something she has just saved isn't on the screen, so it never seems lost. */
-  const explainIfHidden = (item: Item) => {
-    if (item.parentId) return;
+  const explainIfHidden = (saved: Plan, itemId: string) => {
+    const item = findLive(saved, 'items', itemId);
+    if (!item || item.parentId) return;
     if (!item.date) {
-      if (!openPanels.includes('inbox')) setToast({ text: 'Added to the inbox, as it has no date.' });
-    } else if (!isShown(plan, settings, item)) {
-      setToast({ text: 'Saved, but this view’s filters hide it.' });
+      if (!openPanels.includes('inbox')) setToast({ text: 'Saved in the inbox, as it has no date.' });
+    } else if (!isShown(saved, settings, itemId)) {
+      setToast({ text: 'Saved, but hidden: it doesn’t match this view, or its project is archived.' });
     }
   };
 
@@ -69,7 +70,7 @@ export function App() {
   const dragged = drag.source && findLive(plan, 'items', drag.source.itemId);
 
   const scroller = useRef<HTMLDivElement | null>(null);
-  const columns = useColumns(scroller, settings.scale, today, drag.source?.cell?.column ?? null);
+  const columns = useColumns(scroller, settings.scale, today);
 
   const newItem = (fields: Partial<ItemFields>): ItemFields => ({
     ...BLANK_ITEM,
@@ -115,7 +116,7 @@ export function App() {
   return (
     <CardContext value={cardSettings}>
       <DndContext {...drag.contextProps}>
-        <div className={styles.app}>
+        <div className={styles.app} data-dragging={Boolean(drag.source)}>
           {openPanels.includes('menu') && (
             <Menu
               settings={settings}
@@ -177,6 +178,7 @@ export function App() {
               rowFacet={rowFacet}
               scroller={scroller}
               columns={columns}
+              draggedColumn={drag.source?.cell?.column}
               onPickRows={(rowsBy) => view.changeSettings({ rowsBy })}
               onAdd={addToRow}
               onOpenItem={openItem}
@@ -185,10 +187,17 @@ export function App() {
                 view.changeSettings({ scale: 'month' });
               }}
             />
-            <AddButton onAdd={startNew} />
+            {!drag.source && <AddButton onAdd={startNew} />}
           </main>
 
-          {openPanels.length > 0 && <div className={styles.scrim} onPointerDown={view.uncoverGrid} />}
+          {openPanels.length > 0 && (
+            <button
+              type="button"
+              className={styles.scrim}
+              aria-label="Back to the grid"
+              onClick={view.uncoverGrid}
+            />
+          )}
           {openPanels.includes('inbox') && (
             <InboxPanel
               onAdd={(title) => run((current) => addItem(current, newId(), newItem({ title })))}
@@ -197,12 +206,8 @@ export function App() {
           )}
         </div>
 
-        <DragOverlay dropAnimation={null}>
-          {dragged && (
-            <div className={styles.overlay}>
-              <CardFace item={dragged} idPrefix="overlay" />
-            </div>
-          )}
+        <DragOverlay className={styles.overlay} dropAnimation={null}>
+          {dragged && <CardFace item={dragged} idPrefix="overlay" />}
         </DragOverlay>
       </DndContext>
 
@@ -212,9 +217,9 @@ export function App() {
           draft={itemDraft}
           onClose={closeEditor}
           onOpenItem={openItem}
-          onSaved={(item) => {
+          onSaved={(saved, itemId) => {
             closeEditor();
-            explainIfHidden(item);
+            explainIfHidden(saved, itemId);
           }}
         />
       )}

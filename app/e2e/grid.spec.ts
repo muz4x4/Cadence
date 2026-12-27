@@ -140,8 +140,23 @@ test('stops, and changes nothing, when the saved plan can’t be read', async ({
   expect(await page.evaluate((key) => localStorage.getItem(key), PLAN_KEY)).toBe(damaged);
 });
 
+test('stops when another tab saves a plan this version can’t read', async ({ page, context }) => {
+  await openWith(page);
+  const newer = '{"schemaVersion":2}';
+  const other = await context.newPage();
+  await other.goto('/manifest.json');
+  await other.evaluate(([key, value]) => localStorage.setItem(key, value), [PLAN_KEY, newer] as const);
+  await expect(page.getByRole('heading', { name: 'Your plan couldn’t be opened' })).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), PLAN_KEY)).toBe(newer);
+});
+
+test('starts afresh when what it remembers of the last view is damaged', async ({ page }) => {
+  await openWithSaved(page, { 'cadence.next.device': '{"settings":{}}' });
+  await expect(page.getByRole('button', { name: 'Today' })).toBeVisible();
+});
+
 test('leaves the first Cadence’s saved data alone', async ({ page }) => {
-  const old = { cadence: 'main plan', 'cadence.beta.plan': 'beta plan' };
+  const old = { 'cadence.v02': 'main plan', 'cadence.beta.v02': 'beta plan' };
   await openWithSaved(page, old);
   await addToCell(page, 'Logan', '8 Feb', ['Youth night']);
   const kept = await page.evaluate(
@@ -203,4 +218,61 @@ test('keeps the date in view when the scale changes, and comes back to today', a
   await expect(cell(page, 'Mackenzie', '15 Mar')).toBeInViewport();
   await page.getByRole('button', { name: 'Today' }).click();
   await expect(cell(page, 'Mackenzie', '8 Feb')).toBeInViewport();
+});
+
+test('keeps what was typed when she taps outside a pop-up', async ({ page }) => {
+  await openWith(page);
+  await openPanel(page, 'Menu');
+  await page.getByRole('button', { name: 'Campuses', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Group name' }).fill('Locations');
+  await page.mouse.click(5, 5);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await openPanel(page, 'Menu');
+  await page.getByRole('button', { name: 'Locations', exact: true }).click();
+
+  await page.getByRole('textbox', { name: 'Add a label' }).fill('City');
+  await page.mouse.click(5, 5);
+  await expect(row(page, 'City')).toBeVisible();
+});
+
+test('a double tap doesn’t confirm a delete', async ({ page }) => {
+  await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+  await card(page, 'Post').getByRole('button').click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).dblclick();
+  expect(await savedItems(page, 'Post')).toHaveLength(1);
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Delete it?' }).click();
+  await expect(card(page, 'Post')).toHaveCount(0);
+});
+
+test('keeps a half-typed name when the grid scrolls away and back', async ({ page }) => {
+  await openWith(page);
+  await page.getByRole('button', { name: 'Add to Mackenzie, 8 Feb', exact: true }).click();
+  const box = page.getByRole('textbox', { name: 'Name, then Enter' });
+  await box.fill('Half typed');
+  const scroller = box.locator('xpath=ancestor::*[contains(@class, "scroller")]');
+  await scroller.evaluate((element) => element.scrollBy({ left: 4000 }));
+  await expect(page.getByRole('heading', { name: /^7 Jun/ })).toBeVisible();
+  await scroller.evaluate((element) => element.scrollBy({ left: -4000 }));
+  await expect(box).toHaveValue('Half typed');
+});
+
+test('ignores a card dropped on the headings @mouse', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 400 });
+  await openWith(page, { Post: { date: THURSDAY, labelIds: ['logan'] } });
+  const post = card(page, 'Post');
+  await post.scrollIntoViewIfNeeded();
+  await drag(page, post, page.getByRole('heading', { name: /^15 Feb/ }));
+  expect(await savedItems(page, 'Post')).toMatchObject([{ date: THURSDAY, labelIds: ['logan'] }]);
+});
+
+test('drags from the inbox on a phone-sized screen @mouse', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWith(page, { Idea: {} });
+  await openPanel(page, 'Inbox');
+  await drag(page, card(page, 'Idea'), cell(page, 'Mackenzie', '8 Feb'), async () => {
+    // The card being dragged is the last one on the page. It has to be on the screen to be seen.
+    await expect(card(page, 'Idea').last()).toBeInViewport({ ratio: 0.5 });
+  });
+  expect(await savedItems(page, 'Idea')).toMatchObject([{ date: '2027-02-08', labelIds: ['mackenzie'] }]);
 });

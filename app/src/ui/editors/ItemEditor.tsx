@@ -1,24 +1,28 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type Facet, listFacets, PROJECTS, withOptions } from '../../domain/facets';
+import { useEffect, useRef, useState } from 'react';
+import { FIRST_DATE, LAST_DATE } from '../../domain/dates';
+import { listFacets, optionsOf, PROJECTS } from '../../domain/facets';
 import { possibleParents, subItemsOf } from '../../domain/grid';
 import {
   addItem,
-  BLANK_ITEM,
+  addSubItem,
+  changesBetween,
   deleteItem,
   duplicateItem,
+  editItem,
   type ItemFields,
   problemWith,
-  setParent,
-  updateItem,
 } from '../../domain/itemActions';
 import { findLive, newId } from '../../domain/records';
-import type { Item, ItemType, Plan } from '../../domain/types';
+import type { Plan } from '../../domain/types';
 import { usePlan, useRun } from '../../state/PlanContext';
 import { ConfirmButton } from '../common/ConfirmButton';
 import controls from '../common/controls.module.css';
 import { Dialog } from '../common/Dialog';
+import { ITEM_TYPE_NAMES } from '../common/itemTypes';
 import { QuickAdd } from '../common/QuickAdd';
+import { Chips } from './Chips';
 import styles from './Editors.module.css';
+import { Field } from './Field';
 
 export interface ItemDraft {
   /** Null for a new item, which isn't in the plan until it is saved. */
@@ -30,10 +34,8 @@ interface ItemEditorProps {
   draft: ItemDraft;
   onClose: () => void;
   onOpenItem: (itemId: string) => void;
-  onSaved: (item: Item) => void;
+  onSaved: (plan: Plan, itemId: string) => void;
 }
-
-const TYPE_NAMES: Record<ItemType, string> = { item: 'Item', event: 'Event', milestone: 'Milestone' };
 
 export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorProps) {
   const plan = usePlan();
@@ -52,7 +54,7 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
   const facets = listFacets(plan).filter(
     (facet) => facet.options.length > 0 && (!isMilestone || facet.id === PROJECTS),
   );
-  const hasProject = facets.some((facet) => facet.id === PROJECTS && selectedIn(fields, facet).length > 0);
+  const hasProject = facets.some((facet) => facet.id === PROJECTS && optionsOf(fields, facet).length > 0);
 
   useEffect(() => {
     if (!id) titleRef.current?.focus();
@@ -63,21 +65,21 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
     setProblem(null);
   };
 
-  /** Saves and returns the item, or says what is wrong and returns undefined. */
-  const save = (edited: ItemFields = fields): Item | undefined => {
-    const complete = edited.date ? edited : { ...edited, endDate: null };
-    const found = problemWith(complete);
+  /** Saves and returns the resulting plan, or says what is wrong and returns undefined. */
+  const save = (edited: ItemFields = fields): { plan: Plan; itemId: string } | undefined => {
+    const found = problemWith(edited);
     setProblem(found);
     if (found) return undefined;
-    const savedId = id ?? newId();
-    const next = id ? applyEdits(plan, id, original, complete) : addItem(plan, savedId, complete);
-    run(() => next);
-    return findLive(next, 'items', savedId);
+    const itemId = id ?? newId();
+    const saved = run((current) =>
+      id ? editItem(current, id, original, edited) : addItem(current, itemId, edited),
+    );
+    return { plan: saved, itemId };
   };
 
   const saveAndFinish = (edited?: ItemFields) => {
     const saved = save(edited);
-    if (saved) onSaved(saved);
+    if (saved) onSaved(saved.plan, saved.itemId);
   };
 
   const saveAndOpen = (itemId: string) => {
@@ -91,22 +93,13 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
     onOpenItem(copyId);
   };
 
-  const addSubItem = (parentId: string, title: string) =>
-    run((current) => {
-      const saved = findLive(current, 'items', parentId);
-      if (!saved) return current;
-      const { labelIds, projectIds } = saved;
-      return addItem(current, newId(), { ...BLANK_ITEM, title, parentId, labelIds, projectIds });
-    });
-
   const onTapOutside = () => {
     const isUnchanged = Object.keys(changesBetween(original, fields)).length === 0;
-    const isAbandoned = !id && !fields.title.trim();
-    if (isUnchanged || isAbandoned) onClose();
+    if (isUnchanged) onClose();
     else saveAndFinish();
   };
 
-  const typeName = fields.parentId ? 'Sub-item' : TYPE_NAMES[type];
+  const typeName = fields.parentId ? 'Sub-item' : ITEM_TYPE_NAMES[type];
 
   return (
     <Dialog
@@ -135,7 +128,8 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
           <Field label="Date" hint={parent && !fields.date ? `Same day as ${parent.title}` : undefined}>
             <input
               type="date"
-              max="2099-12-31"
+              min={FIRST_DATE}
+              max={LAST_DATE}
               className={controls.input}
               value={fields.date ?? ''}
               onChange={(event) => change({ date: event.target.value || null })}
@@ -146,7 +140,8 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
               <Field label="End date">
                 <input
                   type="date"
-                  max="2099-12-31"
+                  min={FIRST_DATE}
+                  max={LAST_DATE}
                   className={controls.input}
                   value={fields.endDate ?? ''}
                   onChange={(event) => change({ endDate: event.target.value || null })}
@@ -165,12 +160,7 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
         </div>
 
         {facets.map((facet) => (
-          <Chips
-            key={facet.id}
-            facet={facet}
-            selectedIds={selectedIn(fields, facet)}
-            onChange={(ids) => change(withOptions(fields, facet, ids))}
-          />
+          <Chips key={facet.id} facet={facet} fields={fields} onChange={change} />
         ))}
 
         {isMilestone && (
@@ -202,13 +192,16 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
               <button
                 key={subItem.id}
                 type="button"
-                className={controls.button}
+                className={`${controls.button} ${styles.subItem}`}
                 onClick={() => saveAndOpen(subItem.id)}
               >
                 {subItem.title}
               </button>
             ))}
-            <QuickAdd label="Add a sub-item" onAdd={(title) => addSubItem(id, title)} />
+            <QuickAdd
+              label="Add a sub-item"
+              onAdd={(title) => run((current) => addSubItem(current, newId(), id, title))}
+            />
           </section>
         )}
 
@@ -273,71 +266,4 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
       </form>
     </Dialog>
   );
-}
-
-interface FieldProps {
-  label: string;
-  hint?: string | undefined;
-  children: ReactNode;
-}
-
-function Field({ label, hint, children }: FieldProps) {
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children
-    <label className={styles.field}>
-      {label}
-      {children}
-      {hint && <small>{hint}</small>}
-    </label>
-  );
-}
-
-interface ChipsProps {
-  facet: Facet;
-  selectedIds: readonly string[];
-  onChange: (optionIds: string[]) => void;
-}
-
-function Chips({ facet, selectedIds, onChange }: ChipsProps) {
-  return (
-    <fieldset className={styles.chips}>
-      <legend>{facet.name}</legend>
-      {facet.options.map(({ id, name, description, colour }) => {
-        const isSelected = selectedIds.includes(id);
-        return (
-          <button
-            key={id}
-            type="button"
-            className={styles.chip}
-            data-colour={colour}
-            aria-pressed={isSelected}
-            title={description || undefined}
-            onClick={() =>
-              onChange(isSelected ? selectedIds.filter((other) => other !== id) : [...selectedIds, id])
-            }
-          >
-            {name}
-          </button>
-        );
-      })}
-    </fieldset>
-  );
-}
-
-function selectedIn({ labelIds, projectIds }: ItemFields, facet: Facet): string[] {
-  const ids = facet.id === PROJECTS ? projectIds : labelIds;
-  return facet.options.map((option) => option.id).filter((id) => ids.includes(id));
-}
-
-/** Only what she changed, so an edit made elsewhere while the editor was open isn't undone. */
-function changesBetween(before: ItemFields, after: ItemFields): Partial<ItemFields> {
-  const keys = Object.keys(after) as (keyof ItemFields)[];
-  const changed = keys.filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
-  return Object.fromEntries(changed.map((key) => [key, after[key]]));
-}
-
-function applyEdits(plan: Plan, id: string, before: ItemFields, after: ItemFields): Plan {
-  const { parentId, ...changes } = changesBetween(before, { ...after, title: after.title.trim() });
-  const edited = updateItem(plan, id, changes);
-  return parentId === undefined ? edited : setParent(edited, id, parentId);
 }

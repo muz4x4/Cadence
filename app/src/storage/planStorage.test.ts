@@ -18,8 +18,8 @@ describe('parsePlan', () => {
     ['a newer version', JSON.stringify({ ...plan, schemaVersion: 2 })],
     ['a missing collection', JSON.stringify({ ...plan, items: undefined })],
     [
-      'a damaged item',
-      JSON.stringify({ ...plan, items: { post: { ...plan.items.post, date: 'Thursday' } } }),
+      'an item on a day that doesn’t exist',
+      JSON.stringify({ ...plan, items: { post: { ...plan.items.post, date: '2027-02-30' } } }),
     ],
   ])('refuses %s', (_, text) => {
     expect(parsePlan(text)).toBeNull();

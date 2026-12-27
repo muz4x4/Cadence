@@ -5,6 +5,7 @@
 }
 
 .section {
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -82,7 +83,7 @@
 }
 
 .problem {
-  color: #b42323;
+  color: var(--danger);
   font-weight: 550;
 }
 
@@ -94,6 +95,13 @@
 
 .space {
   flex: 1;
+}
+
+.subItem {
+  min-width: 0;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .start {

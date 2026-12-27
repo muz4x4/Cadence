@@ -2,6 +2,7 @@ import { columnOf } from './columns';
 import {
   type Facet,
   type FacetOption,
+  type Labelled,
   listFacets,
   optionsOf,
   PROJECTS,
@@ -25,7 +26,7 @@ export interface GridRow {
 }
 
 export function buildRows(plan: Plan, settings: ViewSettings, range: ColumnRange): GridRow[] {
-  const facets = listFacets(plan);
+  const facets = listFacets(plan, settings.filterIds);
   const rowFacet = pickFacet(facets, settings.rowsBy);
   const ticked = tickedOptions(rowFacet, settings);
   const rows = (ticked.length ? ticked : [...rowFacet.options, null]).map((option) => ({
@@ -33,7 +34,7 @@ export function buildRows(plan: Plan, settings: ViewSettings, range: ColumnRange
     cells: new Map<number, Item[]>(),
   }));
 
-  const items = topLevelItems(plan)
+  const items = topLevelItems(plan, settings.filterIds)
     .filter((item) => item.type !== 'milestone' && matchesFilters(item, facets, settings))
     .sort(byDate);
 
@@ -61,9 +62,9 @@ export const inboxItems = (plan: Plan): Item[] =>
 
 /** Milestones follow projects only: they show unless they are private to a project not being viewed. */
 export function visibleMilestones(plan: Plan, settings: ViewSettings): Item[] {
-  const projects = pickProjects(plan);
+  const projects = pickFacet(listFacets(plan, settings.filterIds), PROJECTS);
   const viewed = tickedOptions(projects, settings);
-  return topLevelItems(plan)
+  return topLevelItems(plan, settings.filterIds)
     .filter((item) => item.type === 'milestone')
     .filter((item) => {
       const own = optionsOf(item, projects);
@@ -77,14 +78,19 @@ export const subItemsOf = (plan: Plan, parentId: string): Item[] =>
     .filter((item) => item.parentId === parentId)
     .sort(byDate);
 
-export function isShown(plan: Plan, settings: ViewSettings, item: Item): boolean {
-  if (item.type === 'milestone') return visibleMilestones(plan, settings).some(({ id }) => id === item.id);
-  return matchesFilters(item, listFacets(plan), settings);
+/** Whether the view would show a dated item, wherever its date is. */
+export function isShown(plan: Plan, settings: ViewSettings, itemId: string): boolean {
+  const { filterIds } = settings;
+  const isWanted = (item: Item) =>
+    item.type === 'milestone'
+      ? visibleMilestones(plan, settings).includes(item)
+      : matchesFilters(item, listFacets(plan, filterIds), settings);
+  return topLevelItems(plan, filterIds).some((item) => item.id === itemId && isWanted(item));
 }
 
 /** What a new item starts with, so that it matches the view it was added in. */
-export function defaultsFor(plan: Plan, settings: ViewSettings): Pick<Item, 'labelIds' | 'projectIds'> {
-  return listFacets(plan).reduce(
+export function defaultsFor(plan: Plan, settings: ViewSettings): Labelled {
+  return listFacets(plan, settings.filterIds).reduce(
     (defaults, facet) => {
       const [first] = tickedOptions(facet, settings);
       return first ? withOptions(defaults, facet, [first.id]) : defaults;
@@ -110,19 +116,20 @@ function matchesFilters(item: Item, facets: readonly Facet[], settings: ViewSett
   });
 }
 
-/** Leaves out sub-items, and anything that belongs only to archived projects. */
-function topLevelItems(plan: Plan): Item[] {
-  const archived = new Set(
+/**
+ * Leaves out sub-items, and anything that belongs only to archived projects. An archived project
+ * that is ticked still counts, so a view saved for last year's Carols keeps working.
+ */
+function topLevelItems(plan: Plan, tickedIds: readonly string[] = []): Item[] {
+  const hidden = new Set(
     liveRecords(plan, 'projects')
-      .filter((project) => project.archived)
+      .filter((project) => project.archived && !tickedIds.includes(project.id))
       .map((project) => project.id),
   );
-  const isArchived = (item: Item) =>
-    item.projectIds.length > 0 && item.projectIds.every((id) => archived.has(id));
-  return liveRecords(plan, 'items').filter((item) => !item.parentId && !isArchived(item));
+  const isHidden = (item: Item) =>
+    item.projectIds.length > 0 && item.projectIds.every((id) => hidden.has(id));
+  return liveRecords(plan, 'items').filter((item) => !item.parentId && !isHidden(item));
 }
-
-const pickProjects = (plan: Plan): Facet => pickFacet(listFacets(plan), PROJECTS);
 
 function byDate(a: Item, b: Item): number {
   const key = (item: Item) => `${item.date ?? ''} ${item.time ?? ''} ${item.title}`;

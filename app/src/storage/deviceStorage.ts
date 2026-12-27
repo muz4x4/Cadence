@@ -1,4 +1,5 @@
 import type { ViewSettings } from '../domain/types';
+import { hasShape, isListOf, isString, isViewSettings, oneOf, orNull } from './checks';
 
 /** What this device was last looking at. It isn't part of the plan, so it will never sync. */
 export interface DeviceState {
@@ -12,13 +13,17 @@ export type Panel = 'menu' | 'filters' | 'inbox';
 
 const KEY = 'cadence.next.device';
 
-/** Bump this when DeviceState changes shape. Older values are then ignored, which costs nothing. */
-const VERSION = 1;
+const isDeviceState = hasShape<DeviceState>({
+  settings: isViewSettings,
+  viewId: orNull(isString),
+  openPanels: isListOf(oneOf('menu', 'filters', 'inbox')),
+});
 
+/** Null if nothing usable is saved. Starting from the default view then costs her nothing. */
 export function loadDeviceState(): DeviceState | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return saved?.version === VERSION ? saved.state : null;
+    return isDeviceState(saved) ? saved : null;
   } catch {
     return null;
   }
@@ -26,7 +31,7 @@ export function loadDeviceState(): DeviceState | null {
 
 export function saveDeviceState(state: DeviceState): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, state }));
+    localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     // Losing the last view on a full device is harmless. Failing to save the plan is reported.
   }
