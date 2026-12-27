@@ -1,4 +1,4 @@
-# Cadence: the grid app
+# Cadence: the code
 
 A planning app for a church communications director. Time runs across the top, a group of labels makes the rows, and each card is a post, email, event or other item. TypeScript, React and Vite, with no server.
 
@@ -10,7 +10,7 @@ A planning app for a church communications director. Time runs across the top, a
 | `npm run dev`                     | Runs the app while you work on it              |
 | `npm run lint` / `npm run format` | Checks / fixes style with Biome                |
 | `npm test`                        | Unit tests for the rules and saving            |
-| `npm run build`                   | Type checks, then builds into `../next`        |
+| `npm run build`                   | Type checks, builds, and updates the live copy |
 | `npm run e2e`                     | Browser tests of the built app, so build first |
 
 The iPad and iPhone browser tests use WebKit. Without it, run `TOUCH_BROWSER=chromium npm run e2e`.
@@ -34,11 +34,11 @@ The iPad and iPhone browser tests use WebKit. Without it, run `TOUCH_BROWSER=chr
 - Undo (`domain/history.ts`) puts back only the fields each action changed, so it can't lose a change made in another tab.
 - If the saved plan can't be read, the app stops and says so. It never overwrites it.
 - A change to the shape of the data needs a new `schemaVersion` and a step that converts older plans.
-- Storage keys start with `cadence.grid.`. The first Cadence shares the same browser storage under its own keys.
+- Storage keys start with `cadence.grid.`. Never change them: plans already on a device would be left behind.
 
 ## Releasing
 
-`app/` is the source and `next/` is the built app. GitHub Pages serves `next/` from `main` at <https://muz4x4.github.io/Cadence/next/>. Raise `version` in `package.json`, build, and commit both folders. The Grid app check fails if they don't match.
+GitHub Pages serves the top folder of `main` at <https://muz4x4.github.io/Cadence/>. `npm run build` puts the built app there: `index.html`, `assets/`, `manifest.json` and the icons. Never edit those by hand. Raise `version` in `package.json`, build, and commit the lot. The Tests check fails if the built files don't match their source.
 
 ## Not built yet
 
