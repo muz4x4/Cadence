@@ -23,6 +23,11 @@ export interface DriveFile {
   readonly owners?: readonly { readonly displayName: string }[];
 }
 
+export interface Revision {
+  readonly id: string;
+  readonly md5Checksum: string;
+}
+
 export type DriveProblem = 'signed out' | 'offline' | 'missing' | 'failed';
 
 export class DriveError extends Error {
@@ -69,6 +74,15 @@ export class Drive {
   getFile = (id: string): Promise<DriveFile> => this.json('GET', `${FILES}/${id}?fields=${FIELDS}`);
 
   read = (id: string): Promise<Blob> => this.request('GET', `${FILES}/${id}?alt=media`);
+
+  /** Every version of a file's contents that Drive has kept, oldest first. */
+  async listRevisions(id: string): Promise<Revision[]> {
+    const query = 'fields=revisions(id,md5Checksum)&pageSize=1000';
+    return (await this.json<{ revisions: Revision[] }>('GET', `${FILES}/${id}/revisions?${query}`)).revisions;
+  }
+
+  readRevision = (id: string, revisionId: string): Promise<Blob> =>
+    this.request('GET', `${FILES}/${id}/revisions/${revisionId}?alt=media`);
 
   createFolder(name: string, marks: Marks): Promise<DriveFile> {
     const details = JSON.stringify({ name, mimeType: FOLDER, appProperties: marks });

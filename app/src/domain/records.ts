@@ -1,3 +1,4 @@
+import { timeNow } from './clock';
 import type { Collections, Plan, SyncedRecord, Tables } from './types';
 
 /** The only code that writes records into a plan, so every change is stamped for syncing. */
@@ -45,7 +46,7 @@ export function createRecord<C extends Collection>(
   id: string,
   fields: Fields<C>,
 ): Plan {
-  return put(plan, collection, { ...fields, id, updatedAt: Date.now(), deletedAt: null });
+  return put(plan, collection, { ...fields, id, updatedAt: timeNow(), deletedAt: null });
 }
 
 export function updateRecord<C extends Collection>(
@@ -58,7 +59,7 @@ export function updateRecord<C extends Collection>(
 }
 
 export function deleteRecord(plan: Plan, collection: Collection, id: string): Plan {
-  return amend(plan, collection, id, { deletedAt: Date.now() });
+  return amend(plan, collection, id, { deletedAt: timeNow() });
 }
 
 function amend(plan: Plan, collection: Collection, id: string, changes: object): Plan {
@@ -75,7 +76,7 @@ export function rewriteRecord(
   changes: object,
 ): Plan {
   // Always after the last change, even if this device's clock runs behind.
-  const updatedAt = Math.max(Date.now(), record.updatedAt + 1);
+  const updatedAt = Math.max(timeNow(), record.updatedAt + 1);
   return put(plan, collection, { ...record, ...changes, updatedAt });
 }
 

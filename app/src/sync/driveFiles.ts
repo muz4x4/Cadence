@@ -13,6 +13,11 @@ export interface PlanFile {
   read(id: string): Promise<Plan>;
   /** Missing for a plan that this device may only look at. */
   readonly write?: (id: string, plan: Plan) => Promise<DriveFile>;
+  /**
+   * Plans that another device saved after the file was at `seen`, and that `written` then replaced. Drive
+   * has no way to say "only if it hasn't changed", but it keeps what was there.
+   */
+  readonly readOverwritten?: (seen: DriveFile, written: DriveFile) => Promise<Plan[]>;
 }
 
 export class UnreadableFileError extends Error {}
@@ -33,6 +38,18 @@ export function ownPlanFile(drive: Drive, kind: OwnPlanKind): PlanFile {
     check: (id) => checkFile(drive, id),
     read: (id) => readFile(drive, id, [kind]),
     write: (id, plan) => drive.replace(id, writePlanFile(kind, plan)),
+    readOverwritten: async ({ id, md5Checksum: seen }, { md5Checksum: written }) => {
+      const revisions = await drive.listRevisions(id);
+      const end = revisions.findLastIndex(({ md5Checksum }) => md5Checksum === written);
+      const start = revisions.findLastIndex(({ md5Checksum }, index) => index < end && md5Checksum === seen);
+      // Without both ends there is no telling which ones this device hasn't seen.
+      if (start < 0) return [];
+      const between = revisions.slice(start + 1, end);
+      const plans = await Promise.all(
+        between.map(async (revision) => readPlanFile(await drive.readRevision(id, revision.id), [kind])),
+      );
+      return plans.filter((plan) => plan !== null);
+    },
   };
 }
 

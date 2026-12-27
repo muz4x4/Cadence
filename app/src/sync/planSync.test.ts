@@ -15,6 +15,9 @@ class PretendFile {
   private looks = 0;
   writes = 0;
   problem: Error | null = null;
+  /** Whether Drive will show what a write replaced. */
+  keepsRevisions = true;
+  private readonly revisions: string[] = [];
   /** Runs once, just before the next write lands. */
   beforeWrite: (() => void) | null = null;
 
@@ -42,12 +45,19 @@ class PretendFile {
           this.put(plan);
           return this.details();
         },
+        readOverwritten: async (seen, written) => {
+          if (!this.keepsRevisions) throw new DriveError('failed');
+          const start = this.revisions.lastIndexOf(seen.md5Checksum ?? '');
+          const end = this.revisions.lastIndexOf(written.md5Checksum ?? '');
+          return this.revisions.slice(start + 1, end).map((text) => JSON.parse(text));
+        },
       }),
     };
   }
 
   put(plan: Plan) {
     this.text = JSON.stringify(plan);
+    this.revisions.push(this.text);
   }
 
   private details(): DriveFile {
@@ -124,7 +134,8 @@ describe('two devices', () => {
     expect(states).toEqual(['syncing', 'synced']);
   });
 
-  it('lose nothing when both write at the same moment', async () => {
+  it('lose nothing when both write at the same moment, and Drive keeps no old versions', async () => {
+    file.keepsRevisions = false;
     const { ipad, iphone } = await both();
     ipad.add('From the iPad');
     iphone.add('From the iPhone');
@@ -136,6 +147,20 @@ describe('two devices', () => {
     await ipad.sync.sync();
     expect(ipad.titles()).toEqual(['From the iPad', 'From the iPhone', 'sample']);
     expect(iphone.titles()).toEqual(ipad.titles());
+  });
+
+  it('get back what one wrote over, even if the other is closed straight away', async () => {
+    const { ipad, iphone } = await both();
+    ipad.add('From the iPad');
+    iphone.add('From the iPhone');
+    file.beforeWrite = () => file.put(iphone.store.getPlan());
+    await ipad.sync.sync();
+    expect(ipad.sync.getStatus().state).toBe('waiting');
+    // The iPhone never syncs again.
+    await ipad.sync.sync();
+    expect(ipad.sync.getStatus().state).toBe('synced');
+    expect(ipad.titles()).toEqual(['From the iPad', 'From the iPhone', 'sample']);
+    expect(file.text).toContain('From the iPhone');
   });
 
   it('both lose what one deletes, and it stays deleted', async () => {
