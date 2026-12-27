@@ -192,6 +192,14 @@ export function Help() {
           </p>
         </>,
       )}
+      <p className={styles.links}>
+        <a href="https://muz4x4.github.io/muz-apps/terms.html" target="_blank" rel="noopener noreferrer">
+          Terms of use
+        </a>
+        <a href="licences.txt" target="_blank" rel="noopener noreferrer">
+          Licences of the software inside this app
+        </a>
+      </p>
     </div>
   );
 }
