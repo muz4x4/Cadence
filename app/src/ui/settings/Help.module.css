@@ -1,8 +1,48 @@
 .topic {
   display: grid;
   gap: 8px;
-  /* In line with the title above it. */
-  padding: 2px 6px 16px 28px;
+  padding: 16px 6px;
+  border-top: 1px solid var(--line);
+}
+
+.topic header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.topic h3 {
+  font-size: 16px;
+}
+
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 6px 16px;
+}
+
+.menu h3 {
+  flex-basis: 100%;
+}
+
+.menu button {
+  text-align: left;
+  white-space: normal;
+}
+
+/* Always in reach at the bottom right, as in Page Turner. */
+.float {
+  position: sticky;
+  bottom: 14px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.float button {
+  box-shadow: var(--shadow);
 }
 
 .topic h4 {
@@ -28,9 +68,4 @@
 .licences {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-.terms {
-  padding: 12px 6px;
-  font-size: 16px;
 }

@@ -1,21 +1,34 @@
 import { expect, test } from '@playwright/test';
 import { openSettings, openWith } from './cadence';
 
-test('keeps help in Settings, closed until it is wanted', async ({ page }) => {
+test('help has a menu, and a way back to it from every topic', async ({ page }) => {
   await openWith(page);
   await openSettings(page);
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   const help = page.getByRole('dialog', { name: 'Help' });
-  await expect(help.getByRole('listitem')).toHaveCount(0);
+  const menu = help.getByRole('navigation', { name: 'Help menu' });
+  const terms = help.getByRole('link', { name: 'Terms' });
 
-  await expect(help.getByRole('link', { name: 'Terms of use' })).toBeVisible();
-  const licences = help.getByRole('button', { name: 'Licences of the software' });
-  await licences.click();
+  await menu.getByRole('button', { name: 'Licences and terms' }).click();
+  await expect(terms).toBeInViewport();
+  await expect(menu).not.toBeInViewport();
+  await help.getByRole('button', { name: 'Licences of the software' }).click();
   await expect(help.getByText('## react ')).toBeVisible();
-  await licences.click();
 
-  await help.getByRole('button', { name: 'Share your plan with Muz' }).click();
-  await expect(help.getByText('Cadence – Real plan.json')).toBeVisible();
+  await help.getByRole('button', { name: '☰ Menu' }).last().click();
+  await expect(menu).toBeInViewport();
+  await expect(terms).not.toBeInViewport();
+  await menu.getByRole('button', { name: 'Share your plan with someone' }).click();
+  await expect(help.getByText('Cadence – Real plan.json')).toBeInViewport();
+  await help.getByRole('button', { name: '↑ Top' }).click();
   await help.getByRole('button', { name: 'All settings' }).click();
   await expect(page.getByRole('button', { name: 'Plan, Google Drive and backups' })).toBeVisible();
+});
+
+test('says to use it at your own risk, the first time only', async ({ page }) => {
+  await openWith(page);
+  await expect(page.getByText('Use at your own risk.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Today' })).toBeVisible();
+  await expect(page.getByText('Use at your own risk.')).toHaveCount(0);
 });
