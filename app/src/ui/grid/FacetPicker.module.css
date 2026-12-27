@@ -1,0 +1,23 @@
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+.picker select {
+  min-height: 34px;
+  max-width: 140px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 550;
+}
+
+@media (pointer: coarse) {
+  .picker select {
+    min-height: 40px;
+  }
+}

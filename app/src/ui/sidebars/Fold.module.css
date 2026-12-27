@@ -1,0 +1,29 @@
+.fold summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding-inline: 4px;
+  border-radius: 8px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold summary:hover {
+  background: var(--surface-press);
+}
+
+.fold summary svg {
+  flex: none;
+  color: var(--ink-soft);
+  transition: transform 0.15s;
+}
+
+.fold[open] > summary svg {
+  transform: rotate(90deg);
+}

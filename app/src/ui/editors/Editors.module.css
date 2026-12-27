@@ -1,0 +1,146 @@
+.form,
+.section {
+  display: grid;
+  gap: 16px;
+}
+
+.section {
+  gap: 8px;
+}
+
+.section h3,
+.section p,
+.field,
+.chips legend {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.title {
+  min-height: 44px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+
+.field input,
+.field select,
+.field textarea {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chips legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.chip {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--tint);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--solid);
+  color: #fff;
+  font-weight: 600;
+}
+
+.problem {
+  color: #b42323;
+  font-weight: 550;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.space {
+  flex: 1;
+}
+
+.start {
+  justify-self: start;
+}
+
+.label {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding-block: 4px;
+  background: var(--surface);
+}
+
+.label[data-dragging='true'] {
+  z-index: 1;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.swatch {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--solid);
+}
+
+@media (pointer: coarse) {
+  .field input,
+  .field select,
+  .field textarea {
+    font-size: 16px;
+  }
+
+  .chip {
+    min-height: 38px;
+  }
+}

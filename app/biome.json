@@ -1,0 +1,29 @@
+{
+  "files": { "includes": ["**", "!package-lock.json"] },
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "formatter": { "indentStyle": "space", "lineWidth": 110 },
+  "css": { "formatter": { "quoteStyle": "single" } },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "overrides": [
+    {
+      "includes": ["src/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["react", "react-dom", "../ui/**", "../state/**", "../storage/**"],
+                    "message": "The domain layer must not depend on the screens, the store or the browser."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

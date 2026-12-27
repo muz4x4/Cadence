@@ -1,0 +1,71 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 10px) 12px 10px;
+}
+
+.space {
+  flex: 1;
+}
+
+.scales {
+  display: flex;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--surface-press);
+}
+
+.scales button {
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  color: var(--ink-soft);
+  font-weight: 550;
+  text-transform: capitalize;
+}
+
+.scales button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(29 33 41 / 0.15);
+}
+
+.panelButton {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .scales button {
+    min-height: 34px;
+  }
+}
+
+/* On a phone, all three sidebar buttons share the top line. */
+@media (max-width: 599px) {
+  .panelButton {
+    order: -1;
+  }
+
+  .scales button {
+    padding-inline: 8px;
+  }
+}
