@@ -10,6 +10,8 @@
   --milestone: #d92d2d;
   --shadow: 0 8px 28px rgb(29 33 41 / 0.16);
   --radius: 10px;
+  /* How far the top line keeps from the top of the screen. */
+  --top-inset: env(safe-area-inset-top);
 
   color: var(--ink);
   background: var(--surface);

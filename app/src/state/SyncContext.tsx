@@ -6,7 +6,7 @@ import type { Backups } from '../sync/services';
 interface SyncServices {
   readonly kind: PlanKind;
   readonly sync: PlanSync;
-  readonly backups: Backups | null;
+  readonly backups: Backups;
 }
 
 const SyncContext = createContext<SyncServices | null>(null);

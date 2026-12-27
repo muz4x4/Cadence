@@ -3,11 +3,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: calc(var(--top-inset, env(safe-area-inset-top)) + 10px) 12px 10px;
+  padding: calc(var(--top-inset) + 10px) 12px 10px;
 }
 
-.space {
-  flex: 1;
+/* These stay together at the end of the line, so that none of them can hop to the next. */
+.changes {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  margin-left: auto;
 }
 
 .scales {
@@ -40,12 +44,25 @@
   }
 }
 
-/* On a phone, all three sidebar buttons share the top line. */
+@container (max-width: 880px) {
+  .toolbar {
+    column-gap: 4px;
+  }
+}
+
+/* On a phone, all three sidebar buttons share the top line, and the rest fit on the next. */
 @media (max-width: 599px) {
   .toolbar {
     position: relative;
     z-index: 5;
-    column-gap: 4px;
+  }
+
+  .toolbar .today {
+    padding-inline: 9px;
+  }
+
+  .toolbar .step {
+    width: 34px;
   }
 
   .scales button {

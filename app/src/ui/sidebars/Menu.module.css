@@ -47,12 +47,6 @@
   margin-top: auto;
 }
 
-.footer p {
-  padding-inline: 8px;
-  color: var(--ink-soft);
-  font-size: 12px;
-}
-
 @media (pointer: coarse) {
   .link,
   .add {

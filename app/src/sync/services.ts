@@ -1,15 +1,17 @@
-import type { Plan, PlanKind } from '../domain/types';
+import { isUntouched } from '../domain/records';
+import type { OwnPlanKind, Plan, PlanKind } from '../domain/types';
 import { Drive } from '../google/drive';
 import { pickSharedFile } from '../google/picker';
 import { GoogleSignIn } from '../google/signIn';
 import type { PlanStore } from '../state/planStore';
 import { savePlanKind } from '../storage/planKind';
-import { savePlan } from '../storage/planStorage';
+import { loadPlan, savePlan } from '../storage/planStorage';
 import { loadSharedPlan, saveSharedPlan } from '../storage/sharedPlan';
 import { DeviceBackups } from './deviceBackups';
 import { DriveBackups } from './driveBackups';
 import { ownPlanFile, type PlanFile, sharedPlanFile } from './driveFiles';
 import { DRIVE_SCOPE, GOOGLE_PROJECT } from './googleProject';
+import { readPlanFile } from './planFile';
 import { type Account, PlanSync, WrongAccountError } from './planSync';
 
 /** Puts the parts of syncing and backing up together for the plan that is open. */
@@ -23,13 +25,33 @@ export const drive = new Drive(signIn);
 
 /** Where backups of the open plan are kept. */
 export interface Backups {
-  readonly onDevice: DeviceBackups;
+  /** None for someone else's plan, which can't be restored here. */
+  readonly onDevice: DeviceBackups | null;
+  /** For someone else's plan, these are copies in the Drive of whoever is looking at it. */
   readonly inDrive: DriveBackups;
 }
 
-/** None for someone else's plan: backing that up is up to them. */
-export const createBackups = (kind: PlanKind): Backups | null =>
-  kind === 'shared' ? null : { onDevice: new DeviceBackups(kind), inDrive: new DriveBackups(drive, kind) };
+const BACKUP_FOLDERS: Record<OwnPlanKind, string> = {
+  demo: 'Cadence backups – Demo plan',
+  real: 'Cadence backups – Real plan',
+};
+
+export function createBackups(kind: PlanKind): Backups {
+  if (kind !== 'shared') {
+    const inDrive = new DriveBackups(drive, { kind, folder: BACKUP_FOLDERS[kind] });
+    return { onDevice: new DeviceBackups(kind), inDrive };
+  }
+  const { fileId = '', owner } = loadSharedPlan() ?? {};
+  const source = { kind, folder: `Cadence backups – ${owner}’s plan`, sharedFileId: fileId };
+  return { onDevice: null, inDrive: new DriveBackups(drive, source) };
+}
+
+/**
+ * The plan in a backup file she has chosen, or null if it can't go in this plan. Someone who looks at her
+ * real plan may have sent her their copy of it.
+ */
+export const readBackupFile = (kind: OwnPlanKind, file: Blob): Promise<Plan | null> =>
+  readPlanFile(file, kind === 'real' ? ['real', 'shared'] : [kind]);
 
 const account: Account = {
   isConnected: signIn.isConnected,
@@ -59,6 +81,15 @@ export async function readFromDrive(kind: PlanKind): Promise<Plan | null> {
   await account.confirm();
   const file = await planFile(kind).find();
   return file ? planFile(kind).read(file.id) : null;
+}
+
+/** Whether anything has been done to this account's real plan, here or on another device. */
+export async function isRealPlanUsed(): Promise<boolean> {
+  const here = loadPlan('real');
+  if (here.status === 'unreadable' || (here.status === 'loaded' && !isUntouched(here.plan))) return true;
+  if (!signIn.getToken()) return false;
+  const plan = await readFromDrive('real');
+  return plan !== null && !isUntouched(plan);
 }
 
 /** Opens another plan. The page loads again, so that nothing of this one is left in memory. */

@@ -10,7 +10,7 @@ import { useSignIn } from './sync/useSignIn';
  * Shown instead of the app, so that nothing can overwrite a plan that couldn't be read. Any good copy
  * she chooses takes its place.
  */
-export function UnreadablePlan({ kind, backups }: { kind: PlanKind; backups: Backups | null }) {
+export function UnreadablePlan({ kind, backups }: { kind: PlanKind; backups: Backups }) {
   const google = useSignIn();
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -45,7 +45,7 @@ export function UnreadablePlan({ kind, backups }: { kind: PlanKind; backups: Bac
         </button>
       )}
       {(problem ?? google.problem) && <p role="alert">{problem ?? google.problem}</p>}
-      {backups && <BackupList backups={backups} onRestore={restore} />}
+      {kind !== 'shared' && <BackupList kind={kind} backups={backups} onRestore={restore} />}
     </main>
   );
 }

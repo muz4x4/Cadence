@@ -42,6 +42,7 @@ The iPad and iPhone browser tests use WebKit. Without it, run `TOUCH_BROWSER=chr
 
 - Everything is saved on the device first. `sync/planSync.ts` then compares it with the file in Drive every two seconds while the app is on the screen, and joins the two with `mergePlans`. It keeps no list of changes to send: whatever the file lacks is sent.
 - There are three kinds of plan: demo, real, and one shared by someone else, which is view only. Each has its own storage key, Drive file and backups. Changing plans loads the page again, so two are never in memory together.
+- Backups in Drive are compressed. Whoever looks at a shared plan gets a daily copy of it in their own Drive, which its owner can load with “Restore from a file”.
 - Drive files are found by hidden marks (`appProperties`), so she can rename or move them.
 - What a new device starts with is marked as untouched (`asUntouched`), so it never beats or adds to a plan already in Drive.
 - Google gives a page with no server a pass for an hour and no way to extend it. `google/signIn.ts` renews it by going to Google and straight back, only when she isn't in the middle of something.
@@ -50,7 +51,7 @@ The iPad and iPhone browser tests use WebKit. Without it, run `TOUCH_BROWSER=chr
 
 ## Releasing
 
-GitHub Pages serves the top folder of `main` at <https://muz4x4.github.io/Cadence/>. `npm run build` puts the built app there: `index.html`, `assets/`, `manifest.json` and the icons. Never edit those by hand. Raise `version` in `package.json`, build, and commit the lot. The Tests check fails if the built files don't match their source.
+GitHub Pages serves the top folder of `main` at <https://muz4x4.github.io/Cadence/>. `npm run build` puts the built app there: `index.html`, `assets/`, `manifest.json`, `sw.js`, `version.json` and the icons. Copies of the app that are already open read `version.json` to see that there is a newer one. Never edit those by hand. Raise `version` in `package.json`, build, and commit the lot. The Tests check fails if the built files don't match their source.
 
 ## Not built yet
 

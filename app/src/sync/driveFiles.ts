@@ -53,7 +53,7 @@ async function checkFile(drive: Drive, id: string): Promise<DriveFile> {
 }
 
 async function readFile(drive: Drive, id: string, kinds: readonly OwnPlanKind[]): Promise<Plan> {
-  const plan = readPlanFile(await drive.read(id), kinds);
+  const plan = await readPlanFile(await drive.read(id), kinds);
   if (!plan) throw new UnreadableFileError();
   return plan;
 }

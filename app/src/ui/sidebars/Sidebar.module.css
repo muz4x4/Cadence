@@ -4,7 +4,7 @@
   flex-direction: column;
   gap: 18px;
   width: 220px;
-  padding: calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 14px);
+  padding: calc(var(--top-inset) + 10px) 10px calc(env(safe-area-inset-bottom) + 14px);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--surface-soft);

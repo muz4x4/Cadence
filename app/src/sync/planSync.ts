@@ -44,8 +44,8 @@ export class PlanSync {
   /** What to tell her if she signed in to a different account. It stands until she signs in again. */
   private wrongAccount: string | null = null;
   private fileId: string | null = null;
-  /** What the file held when it was last read or written, and which version that was. */
-  private remote: { readonly plan: Plan; readonly version: string } | null = null;
+  /** What the file held when it was last read or written, and the fingerprint of that. */
+  private remote: { readonly plan: Plan; readonly fingerprint: string } | null = null;
   private retryAt = 0;
 
   constructor(
@@ -114,11 +114,11 @@ export class PlanSync {
       ? await this.file.check(this.fileId)
       : await this.file.open(this.store.getPlan());
     this.fileId = file.id;
-    if (this.remote?.version === versionOf(file)) return;
+    if (this.remote?.fingerprint === fingerprintOf(file)) return;
     this.show('syncing');
     const plan = await this.file.read(file.id);
     this.store.join(plan);
-    this.remote = { plan, version: versionOf(file) };
+    this.remote = { plan, fingerprint: fingerprintOf(file) };
   }
 
   private async upload(): Promise<void> {
@@ -126,7 +126,7 @@ export class PlanSync {
     this.show('syncing');
     const plan = this.store.getPlan();
     const file = await this.file.write(this.fileId, plan);
-    this.remote = { plan, version: versionOf(file) };
+    this.remote = { plan, fingerprint: fingerprintOf(file) };
   }
 
   /** Whether Drive has everything that is here. */
@@ -182,5 +182,5 @@ function describe(error: unknown): string {
   return 'Something went wrong while syncing. Your plan is safe on this device. Tell Muz.';
 }
 
-/** Drive counts every change. The time is there in case it doesn't tell a viewer the count. */
-const versionOf = ({ version, modifiedTime }: DriveFile): string => `${version} ${modifiedTime}`;
+/** Tells whether the contents have changed. The time stands in if Drive leaves the fingerprint out. */
+const fingerprintOf = ({ md5Checksum, modifiedTime }: DriveFile): string => md5Checksum ?? modifiedTime;

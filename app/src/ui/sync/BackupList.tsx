@@ -1,14 +1,18 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { liveRecords } from '../../domain/records';
-import type { Plan } from '../../domain/types';
+import type { OwnPlanKind, Plan } from '../../domain/types';
+import type { DeviceBackups } from '../../sync/deviceBackups';
 import type { Backups } from '../../sync/services';
-import { signIn } from '../../sync/services';
+import { readBackupFile, signIn } from '../../sync/services';
 import controls from '../common/controls.module.css';
 import { Dialog } from '../common/Dialog';
+import { useLoaded } from '../common/useLoaded';
 import settings from '../settings/Settings.module.css';
 import { formatMoment } from './formatMoment';
 
 interface BackupListProps {
+  /** The plan they would go in. */
+  kind: OwnPlanKind;
   backups: Backups;
   onRestore: (plan: Plan) => void;
 }
@@ -21,16 +25,16 @@ interface Choice {
   readonly read: () => Promise<Plan | null>;
 }
 
-export function BackupList({ backups, onRestore }: BackupListProps) {
+export function BackupList({ kind, backups, onRestore }: BackupListProps) {
   const { onDevice, inDrive } = backups;
   const [chosen, setChosen] = useState<Choice | null>(null);
 
-  const listOnDevice = async (): Promise<Choice[]> =>
-    (await onDevice.list()).map((backup) => ({
+  const listOnDevice = async (device: DeviceBackups): Promise<Choice[]> =>
+    (await device.list()).map((backup) => ({
       id: backup.id,
       name: formatMoment(backup.takenAt),
       ...(backup.isBeforeReplacing && { note: 'before a restore or reset' }),
-      read: async () => onDevice.read(backup),
+      read: async () => device.read(backup),
     }));
   const listInDrive = async (): Promise<Choice[]> =>
     (await inDrive.list()).map((backup) => ({
@@ -43,10 +47,45 @@ export function BackupList({ backups, onRestore }: BackupListProps) {
     <section className={settings.section}>
       <h3>Backups</h3>
       <p>Taken by themselves as you work, and thinned out as they get older.</p>
-      <Choices title="On this device" load={listOnDevice} onChoose={setChosen} />
+      {onDevice && (
+        <Choices title="On this device" load={() => listOnDevice(onDevice)} onChoose={setChosen} />
+      )}
       {signIn.getToken() && <Choices title="In Google Drive" load={listInDrive} onChoose={setChosen} />}
+      <FileButton
+        onChoose={(file) =>
+          setChosen({ id: file.name, name: file.name, read: () => readBackupFile(kind, file) })
+        }
+      />
       {chosen && <Preview choice={chosen} onRestore={onRestore} onClose={() => setChosen(null)} />}
     </section>
+  );
+}
+
+/** For a backup that was sent to her, or downloaded from Google Drive. */
+function FileButton({ onChoose }: { onChoose: (file: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className={`${controls.button} ${controls.start}`}
+        onClick={() => input.current?.click()}
+      >
+        Restore from a file…
+      </button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        aria-label="Backup file"
+        onChange={({ target }) => {
+          const [file] = target.files ?? [];
+          // So that choosing the same file again counts as a change.
+          target.value = '';
+          if (file) onChoose(file);
+        }}
+      />
+    </>
   );
 }
 
@@ -105,7 +144,9 @@ function Preview({ choice, onRestore, onClose }: PreviewProps) {
     <Dialog title={`Backup from ${choice.name}`} onClose={onClose}>
       {plan === 'loading' && <p>Opening it…</p>}
       {plan === 'failed' && <p>It couldn’t be opened. Check that you’re online, then try again.</p>}
-      {plan === null && <p>This backup is damaged, so it can’t be used. Nothing has changed. Try another.</p>}
+      {plan === null && (
+        <p>This is damaged, or isn’t a backup of this plan. Nothing has changed. Try another.</p>
+      )}
       {isReady && (
         <>
           <p>
@@ -137,21 +178,4 @@ function describe(plan: Plan): string {
     return `${length} ${name}${length === 1 ? '' : 's'}`;
   };
   return `It holds ${count('items', 'item')} and ${count('projects', 'project')}.`;
-}
-
-/** Loads something once, when it first appears. */
-function useLoaded<T>(load: () => Promise<T>): T | 'loading' | 'failed' {
-  const [result, setResult] = useState<T | 'loading' | 'failed'>('loading');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the list is as it was when it was opened
-  useEffect(() => {
-    let isGone = false;
-    load().then(
-      (value) => !isGone && setResult(value),
-      () => !isGone && setResult('failed'),
-    );
-    return () => {
-      isGone = true;
-    };
-  }, []);
-  return result;
 }

@@ -124,6 +124,12 @@ export const asUntouched = (plan: Plan): Plan =>
 export const withoutUntouched = (plan: Plan): Plan =>
   mapTables(plan, (records) => records.filter((record) => record.updatedAt !== UNTOUCHED));
 
+/** Whether nothing has been done to a plan on any device. */
+export const isUntouched = (plan: Plan): boolean =>
+  COLLECTIONS.every((collection) =>
+    Object.values<SyncedRecord>(plan[collection]).every((record) => record.updatedAt === UNTOUCHED),
+  );
+
 function mapTables(plan: Plan, change: (records: SyncedRecord[]) => SyncedRecord[]): Plan {
   let next = plan;
   for (const collection of COLLECTIONS) {

@@ -1,10 +1,12 @@
+/* It is always the same width, whatever it says, so that nothing beside it moves. */
 .button {
   --light: #7a818e;
 
-  display: inline-flex;
+  display: flex;
   flex: none;
   align-items: center;
   gap: 7px;
+  width: 182px;
   min-height: 34px;
   padding: 0 13px 0 11px;
   border: 1.5px solid var(--light);
@@ -51,6 +53,8 @@
 }
 
 .detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink-soft);
   font-size: 12px;
   font-weight: 400;
@@ -68,9 +72,11 @@
   }
 }
 
-@media (max-width: 599px) {
+@container (max-width: 880px) {
   .button {
-    padding-inline: 9px 10px;
+    gap: 6px;
+    width: 95px;
+    padding-inline: 9px 8px;
   }
 
   .detail {
