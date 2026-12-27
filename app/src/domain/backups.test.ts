@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agedOut, daysOut } from './backups';
+import { agedOut, daysOut, tooManyByHand } from './backups';
 import { addDays } from './dates';
 
 const MINUTE = 60_000;
@@ -41,6 +41,11 @@ describe('agedOut', () => {
   it('keeps the newest, however old it is', () => {
     expect(agedOut([{ takenAt: 0 }], 900 * DAY)).toEqual([]);
   });
+});
+
+it('keeps the newest 20 that she took herself', () => {
+  const backups = Array.from({ length: 22 }, (_, takenAt) => ({ takenAt }));
+  expect(tooManyByHand(backups)).toEqual([{ takenAt: 1 }, { takenAt: 0 }]);
 });
 
 describe('daysOut', () => {

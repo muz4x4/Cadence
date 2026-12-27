@@ -40,8 +40,10 @@ export class PretendGoogle {
   }
 
   /** The plan or backup files of one kind that haven't been put in the bin. */
-  find = (mark: 'cadencePlan' | 'cadenceBackup', kind: 'demo' | 'real'): PretendFile[] =>
-    this.files.filter((file) => !file.trashed && file.appProperties[mark] === kind);
+  find = (
+    mark: 'cadencePlan' | 'cadenceBackup' | 'cadenceKeptBackup',
+    kind: 'demo' | 'real',
+  ): PretendFile[] => this.files.filter((file) => !file.trashed && file.appProperties[mark] === kind);
 
   planIn(kind: 'demo' | 'real'): Plan {
     const [file] = this.find('cadencePlan', kind);

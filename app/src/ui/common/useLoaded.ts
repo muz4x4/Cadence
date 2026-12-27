@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 
-/** Loads something once, when it first appears. */
-export function useLoaded<T>(load: () => Promise<T>): T | 'loading' | 'failed' {
+/**
+ * Loads something when it first appears, and again each time `version` changes. Until the new result is
+ * there the last one stays, so that the screen doesn't jump.
+ */
+export function useLoaded<T>(load: () => Promise<T>, version = 0): T | 'loading' | 'failed' {
   const [result, setResult] = useState<T | 'loading' | 'failed'>('loading');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: it stays as it was when it was opened
+  // biome-ignore lint/correctness/useExhaustiveDependencies: between versions it stays as it was
   useEffect(() => {
     let isGone = false;
     load().then(
@@ -13,6 +16,6 @@ export function useLoaded<T>(load: () => Promise<T>): T | 'loading' | 'failed' {
     return () => {
       isGone = true;
     };
-  }, []);
+  }, [version]);
   return result;
 }

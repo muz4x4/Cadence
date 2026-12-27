@@ -1,12 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addItem, BLANK_ITEM, deleteItem, updateItem } from '../domain/itemActions';
-import { asUntouched, liveRecords, replacePlan } from '../domain/records';
+import { asUntouched, replacePlan } from '../domain/merging';
+import { liveRecords } from '../domain/records';
 import { testPlan } from '../domain/testPlan';
 import type { Plan } from '../domain/types';
 import { DriveError, type DriveFile } from '../google/drive';
 import { PlanStore } from '../state/planStore';
 import { type PlanFile, UnreadableFileError } from './driveFiles';
-import { type Account, PlanSync, WrongAccountError } from './planSync';
+import { type Account, PlanSync, type SyncMemory, WrongAccountError } from './planSync';
 
 /** One pretend file in Drive, shared by every device in a test. */
 class PretendFile {
@@ -55,6 +56,11 @@ class PretendFile {
     };
   }
 
+  /** Makes every device read it afresh. */
+  touch() {
+    this.text = ` ${this.text}`;
+  }
+
   put(plan: Plan) {
     this.text = JSON.stringify(plan);
     this.revisions.push(this.text);
@@ -76,9 +82,20 @@ const connected: Account = {
   confirm: async () => {},
 };
 
-function device(file: PretendFile, plan: Plan, account = connected) {
-  const store = new PlanStore(plan, () => {});
-  const sync = new PlanSync(store, file.asPlanFile(), account);
+/** Remembers when it last synced, as a device does while the app is closed. */
+function memory(at: number | null): SyncMemory {
+  let saved = at;
+  return {
+    load: () => saved,
+    save: (now) => {
+      saved = now;
+    },
+  };
+}
+
+function device(file: PretendFile, plan: Plan, account = connected, lastSyncedAt: number | null = null) {
+  const store = new PlanStore(plan, async () => {});
+  const sync = new PlanSync(store, file.asPlanFile(), account, memory(lastSyncedAt));
   store.subscribe(sync.noteChange);
   const add = (title: string) => store.run((now) => addItem(now, title, { ...BLANK_ITEM, title }));
   const titles = () =>
@@ -279,8 +296,8 @@ it('waits a while after a failure, unless asked', async () => {
 it('only looks at a plan shared by someone else', async () => {
   const kate = device(file, testPlan({ real: {} }));
   await kate.sync.sync();
-  const store = new PlanStore(testPlan({ old: {} }), () => {}, false);
-  const sync = new PlanSync(store, file.asPlanFile(false), connected);
+  const store = new PlanStore(testPlan({ old: {} }), async () => {}, false);
+  const sync = new PlanSync(store, file.asPlanFile(false), connected, memory(null));
   await sync.sync();
   expect(liveRecords(store.getPlan(), 'items').map(({ id }) => id)).toEqual(['real']);
 
@@ -294,4 +311,75 @@ it('only looks at a plan shared by someone else', async () => {
   await kate.sync.sync();
   await sync.sync();
   expect(store.getPlan().items['Something new']).toBeDefined();
+});
+
+describe('deletes from over a year ago', () => {
+  const DAY = 86_400_000;
+  const START = Date.parse('2027-01-01');
+  beforeEach(() => void vi.useFakeTimers({ now: START }));
+  afterEach(() => void vi.useRealTimers());
+
+  /** The iPad deletes one item, then goes on being used until `days` later. The iPhone never syncs. */
+  async function afterDeleting(days: number) {
+    vi.setSystemTime(START);
+    const plan = testPlan({ gone: {}, kept: {} });
+    const [ipad, iphone] = [device(file, plan), device(file, plan, connected, START)];
+    await ipad.sync.sync();
+    vi.setSystemTime(START + DAY);
+    ipad.store.run((now) => deleteItem(now, 'gone'));
+    await ipad.sync.sync();
+    vi.setSystemTime(START + days * DAY);
+    file.touch();
+    await ipad.sync.sync();
+    ipad.add('Fresh');
+    await ipad.sync.sync();
+    return { ipad, iphone };
+  }
+
+  it('are cleared from Drive, and not before', async () => {
+    await afterDeleting(364);
+    expect(file.text).toContain('"gone"');
+    file = new PretendFile();
+    await afterDeleting(400);
+    expect(file.text).not.toContain('"gone"');
+  });
+
+  it('don’t come back from a device that missed them', async () => {
+    const { ipad, iphone } = await afterDeleting(400);
+    iphone.add('Added on the iPhone');
+    await iphone.sync.sync();
+    await ipad.sync.sync();
+    expect(iphone.titles()).toEqual(['Added on the iPhone', 'Fresh', 'kept']);
+    expect(ipad.titles()).toEqual(iphone.titles());
+  });
+
+  it('take nothing from a device that has never synced', async () => {
+    const { ipad } = await afterDeleting(400);
+    const fresh = device(file, testPlan({ mine: {} }));
+    await fresh.sync.sync();
+    await ipad.sync.sync();
+    expect(ipad.titles()).toEqual(['Fresh', 'kept', 'mine']);
+  });
+
+  it('still reach Drive if they were made on a device that then stopped syncing', async () => {
+    const plan = testPlan({ gone: {}, kept: {} });
+    const [ipad, iphone] = [device(file, plan), device(file, plan, connected, START)];
+    await ipad.sync.sync();
+    vi.setSystemTime(START + DAY);
+    iphone.store.run((now) => deleteItem(now, 'gone'));
+    vi.setSystemTime(START + 400 * DAY);
+    await iphone.sync.sync();
+    await ipad.sync.sync();
+    expect(ipad.titles()).toEqual(['kept']);
+  });
+
+  it('settle down once every device has cleared them', async () => {
+    const { ipad, iphone } = await afterDeleting(400);
+    const { writes } = file;
+    for (let round = 0; round < 3; round++) {
+      await iphone.sync.sync();
+      await ipad.sync.sync();
+    }
+    expect(file.writes).toBe(writes);
+  });
 });

@@ -1,4 +1,5 @@
-import { mergePlans } from '../domain/records';
+import { timeNow } from '../domain/clock';
+import { mergePlans } from '../domain/merging';
 import type { Plan } from '../domain/types';
 import { DriveError, type DriveFile } from '../google/drive';
 import type { PlanStore } from '../state/planStore';
@@ -22,6 +23,12 @@ export interface Account {
   readonly isOnline: () => boolean;
   /** Throws WrongAccountError if she has signed in to a different account from last time. */
   confirm(): Promise<void>;
+}
+
+/** Remembers, after the app is closed, when the plan here last matched Drive. */
+export interface SyncMemory {
+  load(): number | null;
+  save(at: number): void;
 }
 
 export class WrongAccountError extends Error {}
@@ -52,6 +59,7 @@ export class PlanSync {
     private readonly store: Pick<PlanStore, 'getPlan' | 'join'>,
     private readonly file: PlanFile,
     private readonly account: Account,
+    private readonly memory: SyncMemory,
   ) {
     if (account.isConnected()) this.status = { ...this.status, state: 'waiting' };
   }
@@ -117,7 +125,7 @@ export class PlanSync {
     if (this.remote && fingerprintOf(this.remote.file) === fingerprintOf(file)) return;
     this.show('syncing');
     const plan = await this.file.read(file.id);
-    this.store.join(plan);
+    this.store.join(plan, this.memory.load());
     this.remote = { plan, file };
   }
 
@@ -138,7 +146,7 @@ export class PlanSync {
   private async recover(seen: DriveFile, written: DriveFile): Promise<void> {
     try {
       const plans = (await this.file.readOverwritten?.(seen, written)) ?? [];
-      for (const plan of plans) this.store.join(plan);
+      for (const plan of plans) this.store.join(plan, this.memory.load());
     } catch (error) {
       // The upload itself worked, and the other device still has its changes to put back.
       console.warn(error);
@@ -170,6 +178,7 @@ export class PlanSync {
   private showSynced(): void {
     const { state, syncedAt } = this.status;
     if (state === 'synced' && syncedAt !== null && Date.now() - syncedAt < TIME_STEP_MS) return;
+    this.memory.save(timeNow());
     this.publish({ state: 'synced', syncedAt: Date.now(), problem: null });
   }
 

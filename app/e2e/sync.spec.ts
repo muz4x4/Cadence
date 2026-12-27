@@ -12,7 +12,7 @@ import {
   openSettings,
   openWith,
   openWithSaved,
-  PLAN_KEY,
+  overwriteSavedPlan,
   row,
   savedItems,
   THURSDAY,
@@ -252,13 +252,65 @@ test.describe('backups', () => {
     await expect.poll(() => titlesInDrive('demo')).toEqual(['Post']);
   });
 
+  test('can be taken by her, apart from the ones taken by themselves', async ({ page }) => {
+    await openWith(page, POST);
+    await openPlanAndDrive(page);
+    const backUp = page.getByRole('button', { name: 'Back up now' });
+    await backUp.click();
+    await expect(page.getByText(/^Backed up on this device only/)).toBeVisible();
+    await closeSettings(page);
+
+    await connectDrive(page);
+    await expect.poll(() => google.find('cadenceBackup', 'demo').length).toBe(1);
+    await openPlanAndDrive(page);
+    await backUp.click();
+    await expect(page.getByText('Backed up on this device and in Google Drive.')).toBeVisible();
+    const hers = (place: string) =>
+      page.getByRole('region', { name: place }).getByRole('listitem').filter({ hasText: 'backed up by you' });
+    await expect(hers('On this device')).toHaveCount(2);
+    await expect(hers('In Google Drive')).toHaveCount(1);
+    expect(google.find('cadenceKeptBackup', 'demo').map(({ name }) => name)).toEqual([
+      'Cadence backup by you 2027-02-10 10.00.json.gz',
+    ]);
+
+    google.isReachable = false;
+    await backUp.click();
+    await expect(page.getByText(/^Backed up on this device, but not in Google Drive/)).toBeVisible();
+    google.isReachable = true;
+    await closeSettings(page);
+
+    // Opening the app again takes an automatic one of the changed plan, which leaves hers alone.
+    await addToCell(page, 'Logan', '8 Feb', ['A mistake']);
+    const [automatic] = google.find('cadenceBackup', 'demo');
+    const before = automatic?.content;
+    await page.reload();
+    await expect.poll(() => automatic?.content).not.toEqual(before);
+    await openPlanAndDrive(page);
+    await expect(hers('On this device')).toHaveCount(3);
+    await hers('In Google Drive').getByRole('button').click();
+    await page.getByRole('button', { name: 'Restore this backup' }).click();
+    await expect.poll(() => titlesInDrive('demo')).toEqual(['Post']);
+  });
+
+  test('are never said to be saved when they weren’t', async ({ page }) => {
+    await openWith(page, POST);
+    await openPlanAndDrive(page);
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new Error('The device is full');
+      };
+    });
+    await page.getByRole('button', { name: 'Back up now' }).click();
+    await expect(page.getByText('Nothing was backed up. Please try again.')).toBeVisible();
+  });
+
   test('bring back a plan that can’t be read', async ({ page }) => {
     await openWith(page, POST);
     await openPlanAndDrive(page);
     await expect(page.getByRole('button', { name: /^Restore \d/ })).toHaveCount(1);
-    await page.evaluate((key) => localStorage.setItem(key, '{"schemaVersion":1,'), PLAN_KEY);
-    await page.reload();
+    await overwriteSavedPlan(page, { schemaVersion: 1 });
     await expect(page.getByRole('heading', { name: 'Your plan couldn’t be opened' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back up now' })).toHaveCount(0);
     await page.getByRole('button', { name: /^Restore \d/ }).click();
     await page.getByRole('button', { name: 'Restore this backup' }).click();
     await expect(card(page, 'Post')).toBeVisible();
@@ -270,8 +322,7 @@ test('gets a plan that can’t be read back from Google Drive', async ({ page })
   await openWith(page, POST);
   await connectDrive(page);
   const before = google.planIn('demo');
-  await page.evaluate((key) => localStorage.setItem(key, 'damaged'), PLAN_KEY);
-  await page.reload();
+  await overwriteSavedPlan(page, 'damaged');
   await page.getByRole('button', { name: 'Get it from Google Drive' }).click();
   await expect(card(page, 'Post')).toBeVisible();
   await synced(page);
@@ -336,6 +387,7 @@ test('keeps a copy of a shared plan, which its owner can restore', async ({ page
   expect(file.content).toBe(before);
   await openPlanAndDrive(page);
   await expect(page.getByText(/^Last copy: /)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back up now' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Restore/ })).toHaveCount(0);
 
   // On Kate's device, in her real plan.

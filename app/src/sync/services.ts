@@ -1,18 +1,15 @@
-import { isUntouched } from '../domain/records';
 import type { OwnPlanKind, Plan, PlanKind } from '../domain/types';
 import { Drive } from '../google/drive';
-import { pickSharedFile } from '../google/picker';
 import { GoogleSignIn } from '../google/signIn';
 import type { PlanStore } from '../state/planStore';
-import { savePlanKind } from '../storage/planKind';
-import { loadPlan, savePlan } from '../storage/planStorage';
-import { loadSharedPlan, saveSharedPlan } from '../storage/sharedPlan';
+import { loadLastSynced, saveLastSynced } from '../storage/lastSynced';
+import { loadSharedPlan } from '../storage/sharedPlan';
 import { DeviceBackups } from './deviceBackups';
 import { DriveBackups } from './driveBackups';
 import { ownPlanFile, type PlanFile, sharedPlanFile } from './driveFiles';
 import { DRIVE_SCOPE, GOOGLE_PROJECT } from './googleProject';
 import { readPlanFile } from './planFile';
-import { type Account, PlanSync, WrongAccountError } from './planSync';
+import { type Account, PlanSync, type SyncMemory, WrongAccountError } from './planSync';
 
 /** Puts the parts of syncing and backing up together for the plan that is open. */
 
@@ -53,7 +50,7 @@ export function createBackups(kind: PlanKind): Backups {
 export const readBackupFile = (kind: OwnPlanKind, file: Blob): Promise<Plan | null> =>
   readPlanFile(file, kind === 'real' ? ['real', 'shared'] : [kind]);
 
-const account: Account = {
+export const account: Account = {
   isConnected: signIn.isConnected,
   getToken: signIn.getToken,
   isOnline: () => navigator.onLine,
@@ -74,51 +71,17 @@ const planFile = (kind: PlanKind): PlanFile =>
   kind === 'shared' ? sharedPlanFile(drive, loadSharedPlan()?.fileId ?? '') : ownPlanFile(drive, kind);
 
 export const createSync = (kind: PlanKind, store: PlanStore): PlanSync =>
-  new PlanSync(store, planFile(kind), account);
+  new PlanSync(store, planFile(kind), account, memoryOf(kind));
+
+/** Someone else's plan is shown just as it is in Drive, so there is nothing to remember. */
+const memoryOf = (kind: PlanKind): SyncMemory =>
+  kind === 'shared'
+    ? { load: () => null, save: () => {} }
+    : { load: () => loadLastSynced(kind), save: (at) => saveLastSynced(kind, at) };
 
 /** The plan as it is in Drive, for when this device's copy can't be read. */
 export async function readFromDrive(kind: PlanKind): Promise<Plan | null> {
   await account.confirm();
   const file = await planFile(kind).find();
   return file ? planFile(kind).read(file.id) : null;
-}
-
-/** Whether anything has been done to this account's real plan, here or on another device. */
-export async function isRealPlanUsed(): Promise<boolean> {
-  const here = loadPlan('real');
-  if (here.status === 'unreadable' || (here.status === 'loaded' && !isUntouched(here.plan))) return true;
-  if (!signIn.getToken()) return false;
-  const plan = await readFromDrive('real');
-  return plan !== null && !isUntouched(plan);
-}
-
-/** Opens another plan. The page loads again, so that nothing of this one is left in memory. */
-export function switchPlan(kind: PlanKind): void {
-  savePlanKind(kind);
-  window.location.reload();
-}
-
-export function disconnect(): void {
-  signIn.disconnect();
-  window.location.reload();
-}
-
-/** Lets her pick a plan that someone has shared, and opens it to look at. */
-export async function openSharedPlan(): Promise<void> {
-  const token = signIn.getToken();
-  if (!token) {
-    if (!(await signIn.begin())) throw new Error('Google can’t be reached');
-    return;
-  }
-  const fileId = await pickSharedFile({
-    token,
-    apiKey: GOOGLE_PROJECT.apiKey,
-    projectNumber: GOOGLE_PROJECT.number,
-    title: 'Choose the Cadence plan shared with you',
-  });
-  if (!fileId) return;
-  const file = await drive.getFile(fileId);
-  savePlan('shared', await sharedPlanFile(drive, fileId).read(fileId));
-  saveSharedPlan({ fileId, owner: file.owners?.[0]?.displayName ?? 'Someone' });
-  switchPlan('shared');
 }

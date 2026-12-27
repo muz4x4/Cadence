@@ -14,14 +14,18 @@ export function UnreadablePlan({ kind, backups }: { kind: PlanKind; backups: Bac
   const google = useSignIn();
   const [problem, setProblem] = useState<string | null>(null);
 
-  const restore = (plan: Plan) => {
-    replaceUnreadablePlan(kind, plan);
-    window.location.reload();
+  const restore = async (plan: Plan) => {
+    try {
+      await replaceUnreadablePlan(kind, plan);
+      window.location.reload();
+    } catch {
+      setProblem('That copy couldn’t be saved on this device. Nothing has changed.');
+    }
   };
   const openDriveCopy = async () => {
     try {
       const plan = await readFromDrive(kind);
-      if (plan) restore(plan);
+      if (plan) await restore(plan);
       else setProblem('There is no copy of this plan in Google Drive.');
     } catch {
       setProblem('The copy in Google Drive couldn’t be opened. Check that you’re online, then try again.');

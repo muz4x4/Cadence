@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import type { Plan, PlanKind } from '../../domain/types';
-import { useSaveFailed } from '../../state/PlanContext';
+import { usePlan, useSaveFailed } from '../../state/PlanContext';
 import { useSyncServices, useSyncStatus } from '../../state/SyncContext';
 import { loadSharedPlan } from '../../storage/sharedPlan';
+import { disconnect, isRealPlanUsed, switchPlan } from '../../sync/choosePlan';
 import type { SyncState } from '../../sync/planSync';
-import { disconnect, isRealPlanUsed, signIn, switchPlan } from '../../sync/services';
+import { signIn } from '../../sync/services';
 import { ConfirmButton } from '../common/ConfirmButton';
 import controls from '../common/controls.module.css';
 import { PLAN_NAMES } from '../common/planNames';
@@ -24,6 +25,7 @@ interface PlanAndDriveProps {
 /** Which plan is open, its connection to Google Drive, and its backups. */
 export function PlanAndDrive({ onRestore, onOpenShared }: PlanAndDriveProps) {
   const { kind, backups } = useSyncServices();
+  const plan = usePlan();
   return (
     <>
       <PlanChoice onOpenShared={onOpenShared} />
@@ -31,7 +33,7 @@ export function PlanAndDrive({ onRestore, onOpenShared }: PlanAndDriveProps) {
       {kind === 'shared' ? (
         <SharedCopies />
       ) : (
-        <BackupList kind={kind} backups={backups} onRestore={onRestore} />
+        <BackupList kind={kind} backups={backups} plan={plan} onRestore={onRestore} />
       )}
     </>
   );

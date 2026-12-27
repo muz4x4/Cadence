@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { testPlan } from '../domain/testPlan';
 import { samplePlan } from '../sample/samplePlan';
-import { parsePlan } from './planStorage';
+import { parsePlan } from './planFormat';
 
 describe('parsePlan', () => {
   const plan = testPlan({ post: { date: '2027-02-11' } });
