@@ -27,6 +27,8 @@ The iPad and iPhone browser tests use WebKit. Without it, run `TOUCH_BROWSER=chr
 | `src/ui`      | The screens                                                                              |
 | `src/sample`  | Made-up starting data                                                                    |
 
+Start with `src/main.tsx`. It loads the plan, puts the store and the sync together, and shows the first screen.
+
 `domain` never imports from the other folders, and `npm run lint` fails if it does. The screens change the plan only by running a domain action, such as `run((plan) => deleteItem(plan, id))`. Anything else can use the same actions later, without the screens.
 
 ## Rules for the data

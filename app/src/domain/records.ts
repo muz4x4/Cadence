@@ -1,7 +1,7 @@
 import { timeNow } from './clock';
 import type { Collections, Plan, SyncedRecord, Tables } from './types';
 
-/** The only code that writes records into a plan, so every change is stamped for syncing. */
+/** Every edit goes through here, so that it is stamped for syncing. Joining plans (`merging.ts`) keeps the stamps. */
 
 export type Collection = keyof Collections;
 /** The part of a record that the app sets; the rest is stamped here. */
