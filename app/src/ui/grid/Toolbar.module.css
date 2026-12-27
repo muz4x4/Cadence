@@ -3,7 +3,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: calc(env(safe-area-inset-top) + 10px) 12px 10px;
+  padding: calc(var(--top-inset, env(safe-area-inset-top)) + 10px) 12px 10px;
 }
 
 .space {
@@ -45,6 +45,7 @@
   .toolbar {
     position: relative;
     z-index: 5;
+    column-gap: 4px;
   }
 
   .scales button {

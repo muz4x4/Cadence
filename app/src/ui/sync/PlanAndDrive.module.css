@@ -1,0 +1,11 @@
+.plans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plans button[aria-pressed='true'] {
+  border-color: var(--focus);
+  background: #dfe8ff;
+  color: #1c3f8f;
+}

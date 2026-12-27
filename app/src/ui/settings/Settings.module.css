@@ -4,6 +4,10 @@
   gap: 8px;
 }
 
+.section h4 {
+  font-size: 13px;
+}
+
 .section h3 {
   font-size: 14px;
 }
@@ -58,4 +62,8 @@
   .line {
     min-height: 40px;
   }
+}
+
+.wide {
+  justify-content: space-between;
 }

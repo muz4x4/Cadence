@@ -1,5 +1,5 @@
 import type { Collection } from '../domain/records';
-import type { Group, Item, Label, Plan, Project, SavedView } from '../domain/types';
+import type { Group, Item, Label, Plan, PlanKind, Project, SavedView } from '../domain/types';
 import {
   type Check,
   hasShape,
@@ -15,41 +15,53 @@ import {
   orNull,
 } from './checks';
 
-/** Keeps the plan on this device. The key is this app's own: the first Cadence uses others. */
-const KEY = 'cadence.grid.plan';
+/** Keeps the plans on this device, each under its own key. */
+const KEYS: Record<PlanKind, string> = {
+  demo: 'cadence.grid.plan',
+  real: 'cadence.grid.plan.real',
+  shared: 'cadence.grid.plan.shared',
+};
 
 export type LoadResult =
   | { readonly status: 'empty' }
   | { readonly status: 'loaded'; readonly plan: Plan }
   | { readonly status: 'unreadable' };
 
-export function loadPlan(): LoadResult {
-  const saved = localStorage.getItem(KEY);
+export function loadPlan(kind: PlanKind): LoadResult {
+  const saved = localStorage.getItem(KEYS[kind]);
   if (saved === null) return { status: 'empty' };
   const plan = parsePlan(saved);
   return plan ? { status: 'loaded', plan } : { status: 'unreadable' };
 }
 
-export function savePlan(plan: Plan): void {
-  localStorage.setItem(KEY, JSON.stringify(plan));
+export function savePlan(kind: PlanKind, plan: Plan): void {
+  localStorage.setItem(KEYS[kind], JSON.stringify(plan));
+}
+
+/** Puts a good plan in place of one that couldn't be read, keeping the old text to one side. */
+export function replaceUnreadablePlan(kind: PlanKind, plan: Plan): void {
+  const unreadable = localStorage.getItem(KEYS[kind]);
+  if (unreadable !== null) localStorage.setItem(`${KEYS[kind]}.unreadable`, unreadable);
+  savePlan(kind, plan);
 }
 
 /** Calls back when another tab of this app has saved the plan. */
-export function onPlanSavedElsewhere(callback: () => void): void {
+export function onPlanSavedElsewhere(kind: PlanKind, callback: () => void): void {
   window.addEventListener('storage', (event) => {
-    if (event.key === KEY) callback();
+    if (event.key === KEYS[kind]) callback();
   });
 }
 
 /** Null if the text isn't a complete plan that this version understands. */
 export function parsePlan(text: string): Plan | null {
   try {
-    const plan: unknown = JSON.parse(text);
-    return isPlan(plan) ? plan : null;
+    return readPlan(JSON.parse(text));
   } catch {
     return null;
   }
 }
+
+export const readPlan = (value: unknown): Plan | null => (isPlan(value) ? value : null);
 
 const archivable = { id: isString, updatedAt: isNumber, deletedAt: orNull(isNumber), archived: isBoolean };
 const listed = { ...archivable, order: isNumber };

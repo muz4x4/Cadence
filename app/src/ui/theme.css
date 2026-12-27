@@ -89,6 +89,7 @@ body,
 h1,
 h2,
 h3,
+h4,
 p,
 ul {
   margin: 0;
@@ -132,11 +133,16 @@ button {
 
 .notice {
   max-width: 460px;
-  margin: 20vh auto;
+  margin: 10vh auto;
   padding: 24px;
 }
 
+.notice {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
 .notice h1 {
-  margin-bottom: 8px;
   font-size: 20px;
 }

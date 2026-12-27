@@ -4,11 +4,13 @@ import { listFacets, pickFacet, type RowId, withOptions } from '../domain/facets
 import { defaultsFor, inboxItems, isShown } from '../domain/grid';
 import { addItem, BLANK_ITEM, type ItemFields } from '../domain/itemActions';
 import { addView } from '../domain/listActions';
-import { activeRecords, findLive, newId, updateRecord } from '../domain/records';
+import { activeRecords, findLive, newId, replacePlan, updateRecord } from '../domain/records';
 import type { ItemType, Plan } from '../domain/types';
 import { samplePlan } from '../sample/samplePlan';
-import { usePlan, useRun, useSaveFailed } from '../state/PlanContext';
+import { useCanEdit, useHistory, usePlan, useRun, useSaveFailed } from '../state/PlanContext';
+import { useSyncServices } from '../state/SyncContext';
 import { useViewState } from '../state/useViewState';
+import { openSharedPlan } from '../sync/services';
 import { AddButton } from './AddButton';
 import styles from './App.module.css';
 import { CardFace } from './cards/Card';
@@ -26,17 +28,21 @@ import { SettingsDialog } from './settings/SettingsDialog';
 import { FilterBar } from './sidebars/FilterBar';
 import { InboxPanel } from './sidebars/InboxPanel';
 import { Menu } from './sidebars/Menu';
+import { PlanStrip } from './sync/PlanStrip';
 import { useToday } from './useToday';
 import { useUndoKeys } from './useUndoKeys';
 
 type Editing =
   | { readonly kind: 'new item'; readonly draft: ItemDraft }
   | { readonly kind: 'item' | 'project'; readonly id: string }
-  | { readonly kind: 'settings' };
+  | { readonly kind: 'settings'; readonly atPlan: boolean };
 
 export function App() {
   const plan = usePlan();
   const run = useRun();
+  const { undo } = useHistory();
+  const canEdit = useCanEdit();
+  const { backups } = useSyncServices();
   const saveFailed = useSaveFailed();
   const today = useToday();
   const view = useViewState(plan);
@@ -60,7 +66,8 @@ export function App() {
 
   const dashboardGroup = dashboardId ? facets.find((facet) => facet.id === dashboardId) : undefined;
 
-  const openSettings = () => setEditing({ kind: 'settings' });
+  const openSettings = () => setEditing({ kind: 'settings', atPlan: false });
+  const openPlanAndDrive = () => setEditing({ kind: 'settings', atPlan: true });
   const toggleFold = (id: string) => setOpenFolds((ids) => toggled(ids, id));
   const openItem = useCallback((id: string) => setEditing({ kind: 'item', id }), []);
 
@@ -76,6 +83,34 @@ export function App() {
       if (!openPanels.includes('inbox')) setToast({ text: 'Saved in the inbox, as it has no date.' });
     } else if (!isShown(saved, settings, itemId)) {
       setToast({ text: 'Saved, but hidden: it doesn’t match this view, or its project is archived.' });
+    }
+  };
+
+  /** Swaps the whole plan for another, on every device. The one it replaces is backed up first. */
+  const replaceEverything = async (target: Plan) => {
+    try {
+      await backups?.onDevice.takeBeforeReplacing(plan);
+    } catch (error) {
+      // She can still undo it, and may be restoring because this device is in trouble.
+      console.warn(error);
+    }
+    const replaced = run((current) => replacePlan(current, target));
+    setToast({
+      text: 'Everything has been replaced.',
+      action: { label: 'Undo', lastsUntilAfter: replaced, run: undo },
+    });
+  };
+
+  const showSharedPlan = async () => {
+    // Google's window would be stuck behind the settings.
+    closeEditor();
+    try {
+      await openSharedPlan();
+    } catch (error) {
+      console.warn(error);
+      setToast({
+        text: 'That plan couldn’t be opened. Check that you’re online and that it’s a Cadence plan.',
+      });
     }
   };
 
@@ -189,6 +224,7 @@ export function App() {
             )}
 
             <main className={styles.main}>
+              <PlanStrip onSwitch={openPlanAndDrive} />
               {saveFailed && (
                 <p className={styles.warning} role="alert">
                   Your last change couldn’t be saved on this device. Keep this page open and tell Muz.
@@ -205,6 +241,7 @@ export function App() {
                   onChange={view.changeSettings}
                   onGoToDate={columns.scrollToDate}
                   onOpenPanel={view.togglePanel}
+                  onOpenPlanAndDrive={openPlanAndDrive}
                 />
                 <Grid
                   plan={plan}
@@ -224,7 +261,7 @@ export function App() {
                   }}
                 />
               </div>
-              {!isDragging && !dashboardGroup && <AddButton onAdd={startNew} />}
+              {canEdit && !isDragging && !dashboardGroup && <AddButton onAdd={startNew} />}
               {dashboardGroup && (
                 <div className={styles.dashboard}>
                   <Dashboard
@@ -276,7 +313,16 @@ export function App() {
       )}
       {editing?.kind === 'project' && <ProjectEditor projectId={editing.id} onClose={closeEditor} />}
       {editing?.kind === 'settings' && (
-        <SettingsDialog onReset={() => run(() => samplePlan(today))} onClose={closeEditor} />
+        <SettingsDialog
+          startsAtPlan={editing.atPlan}
+          onReset={() => replaceEverything(samplePlan(today))}
+          onRestore={(backup) => {
+            closeEditor();
+            replaceEverything(backup);
+          }}
+          onOpenShared={showSharedPlan}
+          onClose={closeEditor}
+        />
       )}
       {toast && (toast.action?.lastsUntilAfter ?? plan) === plan && (
         <Toast message={toast} onClose={closeToast} />

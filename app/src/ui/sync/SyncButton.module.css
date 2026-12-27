@@ -1,0 +1,79 @@
+.button {
+  --light: #7a818e;
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 13px 0 11px;
+  border: 1.5px solid var(--light);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--light) 9%, var(--surface));
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(29 33 41 / 0.15);
+}
+
+.button:hover {
+  background: color-mix(in srgb, var(--light) 18%, var(--surface));
+}
+
+.button:active {
+  transform: scale(0.96);
+}
+
+.button[data-light='green'] {
+  --light: #2b9a4a;
+}
+
+.button[data-light='amber'] {
+  --light: #e08a00;
+}
+
+.button[data-light='red'] {
+  --light: #d03b3b;
+}
+
+.light {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--light);
+}
+
+.light[data-busy='true'] {
+  border: 2.5px solid var(--light);
+  border-right-color: transparent;
+  background: none;
+  animation: turn 0.7s linear infinite;
+}
+
+.detail {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (pointer: coarse) {
+  .button {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 599px) {
+  .button {
+    padding-inline: 9px 10px;
+  }
+
+  .detail {
+    display: none;
+  }
+}

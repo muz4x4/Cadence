@@ -1,0 +1,301 @@
+import { expect, type Page, test } from '@playwright/test';
+import { addItem, BLANK_ITEM } from '../src/domain/itemActions';
+import { liveRecords } from '../src/domain/records';
+import { testPlan } from '../src/domain/testPlan';
+import { writePlanFile } from '../src/sync/planFile';
+import {
+  addToCell,
+  card,
+  closePanel,
+  openItem,
+  openPanel,
+  openSettings,
+  openWith,
+  openWithSaved,
+  PLAN_KEY,
+  row,
+  savedItems,
+  THURSDAY,
+} from './cadence';
+import { PretendGoogle } from './google';
+
+const POST = { Post: { date: THURSDAY, labelIds: ['mackenzie'] } };
+
+let google: PretendGoogle;
+test.beforeEach(async ({ page }) => {
+  google = new PretendGoogle();
+  await google.connect(page);
+});
+
+const syncButton = (page: Page) =>
+  page.getByRole('button', { name: /^(Synced|Syncing|Waiting|Sign in|Problem|Offline|Connect)/ });
+const synced = (page: Page) => expect(syncButton(page)).toHaveText(/^Synced/);
+
+async function openPlanAndDrive(page: Page) {
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Plan, Google Drive and backups' }).click();
+}
+
+async function closeSettings(page: Page) {
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await closePanel(page, 'Menu');
+}
+
+async function connectDrive(page: Page) {
+  await syncButton(page).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Connect Google Drive' }).click();
+  await synced(page);
+}
+
+const titlesInDrive = (kind: 'demo' | 'real') =>
+  liveRecords(google.planIn(kind), 'items').map((item) => item.title);
+
+test('connects to Google Drive once, and sends each change there', async ({ page }) => {
+  await openWith(page, POST);
+  await connectDrive(page);
+  expect(new URL(page.url()).hash).toBe('');
+  expect(titlesInDrive('demo')).toEqual(['Post']);
+
+  await addToCell(page, 'Logan', '8 Feb', ['Added later']);
+  await expect.poll(() => titlesInDrive('demo')).toContain('Added later');
+  await page.reload();
+  await synced(page);
+  expect(google.signIns).toBe(1);
+});
+
+test('shows a change from another device by itself', async ({ page, context }) => {
+  await openWith(page, POST);
+  await connectDrive(page);
+
+  const browser = context.browser();
+  if (!browser) throw new Error('There is no browser');
+  const phoneContext = await browser.newContext({ baseURL: 'http://127.0.0.1:4179' });
+  const phone = await phoneContext.newPage();
+  await google.connect(phone);
+  // A device that has never been used, so it starts with the sample plan.
+  await openWithSaved(phone, {});
+  await expect(row(phone, 'Redlands')).toBeVisible();
+  await connectDrive(phone);
+  await expect(card(row(phone, 'Mackenzie'), 'Post')).toBeVisible();
+  await expect(row(phone, 'Redlands')).toHaveCount(0);
+
+  await addToCell(phone, 'Logan', '8 Feb', ['From the phone']);
+  await expect(card(row(page, 'Logan'), 'From the phone')).toBeVisible();
+  await phoneContext.close();
+});
+
+test('keeps working offline, then catches up', async ({ page }) => {
+  await openWith(page, POST);
+  await connectDrive(page);
+  google.isReachable = false;
+  await addToCell(page, 'Logan', '8 Feb', ['On the train']);
+  await expect(syncButton(page)).toHaveText(/^Offline/);
+  await page.reload();
+  await expect(card(page, 'On the train')).toBeVisible();
+  expect(titlesInDrive('demo')).not.toContain('On the train');
+
+  google.isReachable = true;
+  await syncButton(page).click();
+  await synced(page);
+  expect(titlesInDrive('demo')).toContain('On the train');
+});
+
+test.describe('when the hour’s pass has run out', () => {
+  async function letPassRunOut(page: Page) {
+    await openWith(page, POST);
+    await connectDrive(page);
+    await page.evaluate(() => {
+      const key = 'cadence.grid.google';
+      const saved = JSON.parse(localStorage.getItem(key) ?? '');
+      localStorage.setItem(key, JSON.stringify({ ...saved, expiresAt: 0 }));
+    });
+  }
+
+  test('renews it without asking when the app is opened', async ({ page }) => {
+    await letPassRunOut(page);
+    await page.reload();
+    await synced(page);
+    expect([google.signIns, google.quietRenewals]).toEqual([1, 1]);
+  });
+
+  test('shows a red light if Google wants her to sign in, and pressing it does so', async ({ page }) => {
+    await letPassRunOut(page);
+    google.renewsQuietly = false;
+    await page.reload();
+    await expect(syncButton(page)).toHaveText(/^Sign in/);
+    await expect.poll(() => google.quietRenewals).toBe(1);
+    await page.waitForLoadState();
+    await syncButton(page).click();
+    await synced(page);
+    expect([google.signIns, google.quietRenewals]).toEqual([2, 1]);
+  });
+
+  test('won’t mix in a different account’s plan', async ({ page }) => {
+    await letPassRunOut(page);
+    google.email = 'someone@example.com';
+    await page.reload();
+    await expect(syncButton(page)).toHaveText(/^(Problem|Sign in)/);
+    expect(google.files.filter((file) => file.owner === 'someone@example.com')).toEqual([]);
+  });
+
+  test('never leaves for a sign-in page that won’t load', async ({ page }) => {
+    await letPassRunOut(page);
+    google.isReachable = false;
+    await page.reload();
+    await expect(card(page, 'Post')).toBeVisible();
+    await expect(syncButton(page)).toHaveText(/^Sign in/);
+    await syncButton(page).click();
+    await expect(card(page, 'Post')).toBeVisible();
+  });
+});
+
+test('keeps the demo and real plans apart', async ({ page }) => {
+  await openWith(page, POST);
+  await connectDrive(page);
+  await openPlanAndDrive(page);
+  await page.getByRole('button', { name: 'Real plan', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Demo plan: for practice/ })).toHaveCount(0);
+  await expect(row(page, 'Redlands')).toBeVisible();
+  await expect(card(page, 'Post')).toHaveCount(0);
+  await addToCell(page, 'Mackenzie', '8 Feb', ['For real']);
+  await synced(page);
+  await expect
+    .poll(() => (google.find('cadencePlan', 'real').length ? titlesInDrive('real') : []))
+    .toEqual(['For real']);
+  expect(titlesInDrive('demo')).toEqual(['Post']);
+
+  await openPlanAndDrive(page);
+  await page.getByRole('button', { name: 'Demo plan', exact: true }).click();
+  await expect(card(page, 'Post')).toBeVisible();
+  await expect(card(page, 'For real')).toHaveCount(0);
+  await synced(page);
+  expect(titlesInDrive('demo')).toEqual(['Post']);
+});
+
+test.describe('backups', () => {
+  test('are taken by themselves, and one can be restored and undone', async ({ page }) => {
+    await openWith(page, POST);
+    await openPlanAndDrive(page);
+    const list = page.getByRole('region', { name: 'On this device' });
+    await expect(list.getByRole('button', { name: /^Restore/ })).toHaveCount(1);
+    await closeSettings(page);
+
+    await addToCell(page, 'Logan', '8 Feb', ['A mistake']);
+    await openPlanAndDrive(page);
+    await list.getByRole('button', { name: /^Restore/ }).click();
+    await expect(page.getByText('It holds 1 item and 2 projects.')).toBeVisible();
+    await page.getByRole('button', { name: 'Restore this backup' }).click();
+    await closePanel(page, 'Menu');
+    await expect(card(page, 'A mistake')).toHaveCount(0);
+    await expect(card(page, 'Post')).toBeVisible();
+
+    // What it replaced was backed up first, and undo brings it straight back.
+    await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+    await expect(card(page, 'A mistake')).toBeVisible();
+    await openPlanAndDrive(page);
+    await expect(list.getByText('before a restore or reset')).toBeVisible();
+  });
+
+  test('go to Google Drive too, and a restore reaches it', async ({ page }) => {
+    await openWith(page, POST);
+    await connectDrive(page);
+    await expect.poll(() => google.find('cadenceBackup', 'demo').length).toBe(1);
+    await addToCell(page, 'Logan', '8 Feb', ['A mistake']);
+    await expect.poll(() => titlesInDrive('demo')).toContain('A mistake');
+
+    await openPlanAndDrive(page);
+    const list = page.getByRole('region', { name: 'In Google Drive' });
+    await list.getByRole('button', { name: /^Restore/ }).click();
+    await page.getByRole('button', { name: 'Restore this backup' }).click();
+    await expect.poll(() => titlesInDrive('demo')).toEqual(['Post']);
+  });
+
+  test('bring back a plan that can’t be read', async ({ page }) => {
+    await openWith(page, POST);
+    await openPlanAndDrive(page);
+    await expect(page.getByRole('button', { name: /^Restore/ })).toHaveCount(1);
+    await page.evaluate((key) => localStorage.setItem(key, '{"schemaVersion":1,'), PLAN_KEY);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Your plan couldn’t be opened' })).toBeVisible();
+    await page.getByRole('button', { name: /^Restore/ }).click();
+    await page.getByRole('button', { name: 'Restore this backup' }).click();
+    await expect(card(page, 'Post')).toBeVisible();
+    expect(await savedItems(page, 'Post')).toHaveLength(1);
+  });
+});
+
+test('gets a plan that can’t be read back from Google Drive', async ({ page }) => {
+  await openWith(page, POST);
+  await connectDrive(page);
+  const before = google.planIn('demo');
+  await page.evaluate((key) => localStorage.setItem(key, 'damaged'), PLAN_KEY);
+  await page.reload();
+  await page.getByRole('button', { name: 'Get it from Google Drive' }).click();
+  await expect(card(page, 'Post')).toBeVisible();
+  await synced(page);
+  expect(google.planIn('demo')).toEqual(before);
+});
+
+test('shows someone else’s plan without letting it be changed', async ({ page }) => {
+  const plan = testPlan({
+    'Easter post': { date: THURSDAY, labelIds: ['mackenzie'], description: 'Caption' },
+  });
+  const file = google.add(
+    {
+      name: 'Cadence – Real plan.json',
+      appProperties: { cadencePlan: 'real' },
+      content: writePlanFile('real', plan),
+    },
+    'kate@example.com',
+  );
+  const before = file.content;
+  google.email = 'muz@example.com';
+  await page.addInitScript((fileId) => {
+    localStorage.setItem('cadence.grid.shared', JSON.stringify({ fileId, owner: 'Kate' }));
+  }, file.id);
+  await openWith(page, POST);
+  await connectDrive(page);
+  await openPlanAndDrive(page);
+  await page.getByRole('button', { name: 'Kate’s plan (view only)' }).click();
+
+  await expect(page.getByRole('button', { name: /^View only: Kate’s plan/ })).toBeVisible();
+  await expect(card(page, 'Easter post')).toBeVisible();
+  await expect(card(page, 'Post').filter({ hasText: /^Post/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Add to/ })).toHaveCount(0);
+  await openItem(page, 'Easter post');
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+  // Kate adds something, and it appears here.
+  file.content = writePlanFile(
+    'real',
+    addItem(plan, 'new', { ...BLANK_ITEM, title: 'Fresh from Kate', date: THURSDAY }),
+  );
+  file.version++;
+  const fresh = file.content;
+  await expect(card(page, 'Fresh from Kate')).toBeVisible();
+  expect(file.content).toBe(fresh);
+  expect(before).not.toBe(fresh);
+
+  // Muz's own plans are elsewhere, and opening one never touches Kate's.
+  await openPlanAndDrive(page);
+  await page.getByRole('button', { name: 'Real plan', exact: true }).click();
+  await synced(page);
+  await expect.poll(() => google.find('cadencePlan', 'real').length).toBe(2);
+  expect(file.content).toBe(fresh);
+});
+
+test.describe('without the internet', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('the app still opens @laptop', async ({ page, context }) => {
+    await openWith(page, POST);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(card(page, 'Post')).toBeVisible();
+    await openPanel(page, 'Menu');
+  });
+});

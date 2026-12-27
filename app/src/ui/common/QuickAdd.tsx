@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { useCanEdit } from '../../state/PlanContext';
 import controls from './controls.module.css';
 
 interface QuickAddProps {
@@ -11,6 +12,9 @@ interface QuickAddProps {
 /** Type and press Enter, as many times as she likes. Tapping away keeps what was typed; Esc drops it. */
 export function QuickAdd({ label, onAdd, onDone }: QuickAddProps) {
   const ref = useRef<HTMLInputElement>(null);
+
+  const canEdit = useCanEdit();
+  if (!canEdit) return null;
 
   const submit = () => {
     const input = ref.current;

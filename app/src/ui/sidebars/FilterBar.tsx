@@ -6,7 +6,7 @@ import { tickedOptions } from '../../domain/grid';
 import { findLive } from '../../domain/records';
 import type { CardField, ViewSettings } from '../../domain/types';
 import { sameSettings } from '../../domain/views';
-import { usePlan } from '../../state/PlanContext';
+import { useCanEdit, usePlan } from '../../state/PlanContext';
 import { ColourDot } from '../common/ColourDot';
 import controls from '../common/controls.module.css';
 import { NameButton } from '../common/NameButton';
@@ -43,7 +43,7 @@ export function FilterBar(props: FilterBarProps) {
   const plan = usePlan();
   const { filterIds, cardFields } = settings;
   const view = viewId ? findLive(plan, 'views', viewId) : undefined;
-  const canUpdate = view !== undefined && !sameSettings(view.settings, settings);
+  const canUpdate = useCanEdit() && view !== undefined && !sameSettings(view.settings, settings);
   const tickCount = (facet: Facet) => tickedOptions(facet, settings).length;
 
   return (

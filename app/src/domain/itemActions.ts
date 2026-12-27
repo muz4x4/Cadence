@@ -260,6 +260,18 @@ export function makeOwnItem(plan: Plan, id: string): Plan {
   return updateRecord(plan, 'items', id, { parentId: null, date, order });
 }
 
+/**
+ * Frees sub-items whose parent has gone, which would otherwise show nowhere. It happens when one
+ * device deletes an item while another is adding to it.
+ */
+export function freeOrphans(plan: Plan): Plan {
+  const orphans = liveRecords(plan, 'items').filter(({ parentId }) => {
+    const parent = parentId && findLive(plan, 'items', parentId);
+    return parentId && (!parent || parent.parentId);
+  });
+  return orphans.reduce((next, { id }) => makeOwnItem(next, id), plan);
+}
+
 export const canHoldSubItems = (item: Pick<Item, 'type' | 'parentId'>): boolean =>
   item.type === 'item' && !item.parentId;
 

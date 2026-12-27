@@ -21,6 +21,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useCanEdit } from '../../state/PlanContext';
 import controls from './controls.module.css';
 import { MOUSE_DRAG, TOUCH_DRAG } from './dragStarts';
 import styles from './SortableList.module.css';
@@ -86,8 +87,9 @@ interface SortableRowProps {
 }
 
 export function SortableRow({ id, name, isCurrent, children, actions, details }: SortableRowProps) {
+  const canEdit = useCanEdit();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id, data: { name } });
+    useSortable({ id, data: { name }, disabled: !canEdit });
   return (
     <li
       ref={setNodeRef}
@@ -96,16 +98,18 @@ export function SortableRow({ id, name, isCurrent, children, actions, details }:
       data-current={isCurrent}
       style={{ transform: CSS.Translate.toString(transform && { ...transform, x: 0 }), transition }}
     >
-      <button
-        ref={setActivatorNodeRef}
-        type="button"
-        className={`${controls.iconButton} ${styles.grip}`}
-        {...attributes}
-        {...listeners}
-        aria-label={`Move ${name}`}
-      >
-        <GripVertical size={14} />
-      </button>
+      {canEdit && (
+        <button
+          ref={setActivatorNodeRef}
+          type="button"
+          className={`${controls.iconButton} ${styles.grip}`}
+          {...attributes}
+          {...listeners}
+          aria-label={`Move ${name}`}
+        >
+          <GripVertical size={14} />
+        </button>
+      )}
       <div className={styles.content} {...listeners}>
         {children}
       </div>

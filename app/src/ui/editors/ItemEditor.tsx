@@ -12,7 +12,7 @@ import {
 } from '../../domain/itemActions';
 import { findLive, newId } from '../../domain/records';
 import type { Plan } from '../../domain/types';
-import { usePlan, useRun } from '../../state/PlanContext';
+import { useCanEdit, usePlan, useRun } from '../../state/PlanContext';
 import controls from '../common/controls.module.css';
 import { Dialog } from '../common/Dialog';
 import { Field } from '../common/Field';
@@ -39,6 +39,7 @@ interface ItemEditorProps {
 export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorProps) {
   const plan = usePlan();
   const run = useRun();
+  const canEdit = useCanEdit();
   /** As it was when the editor opened. */
   const [original] = useState(draft.fields);
   const [fields, setFields] = useState(original);
@@ -79,7 +80,7 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
   };
 
   const saveAndOpen = (itemId: string) => {
-    if (save()) onOpenItem(itemId);
+    if (!canEdit || save()) onOpenItem(itemId);
   };
 
   const saveAsOwnItem = (subItemId: string) => {
@@ -119,44 +120,46 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
           saveAndFinish();
         }}
       >
-        <input
-          ref={titleRef}
-          className={`${controls.input} ${styles.title}`}
-          aria-label="Title"
-          placeholder="Title"
-          value={fields.title}
-          onChange={(event) => change({ title: event.target.value })}
-        />
-
-        <WhenFields fields={fields} parentTitle={parent?.title} onChange={change} />
-
-        <LabelPicker facets={facets} value={fields} onChange={change} />
-
-        {isMilestone && (
-          <label className={styles.checkbox}>
-            <input
-              type="checkbox"
-              checked={fields.showEverywhere || !hasProject}
-              disabled={!hasProject}
-              onChange={(event) => change({ showEverywhere: event.target.checked })}
-            />
-            Show in every view
-          </label>
-        )}
-
-        <Field label="Description">
-          <textarea
-            className={controls.input}
-            rows={3}
-            placeholder="A caption, or a link to Notion"
-            value={fields.description}
-            onChange={(event) => change({ description: event.target.value })}
+        <fieldset className={styles.fields} disabled={!canEdit} aria-label="Details">
+          <input
+            ref={titleRef}
+            className={`${controls.input} ${styles.title}`}
+            aria-label="Title"
+            placeholder="Title"
+            value={fields.title}
+            onChange={(event) => change({ title: event.target.value })}
           />
-        </Field>
+
+          <WhenFields fields={fields} parentTitle={parent?.title} onChange={change} />
+
+          <LabelPicker facets={facets} value={fields} onChange={change} />
+
+          {isMilestone && (
+            <label className={styles.checkbox}>
+              <input
+                type="checkbox"
+                checked={fields.showEverywhere || !hasProject}
+                disabled={!hasProject}
+                onChange={(event) => change({ showEverywhere: event.target.checked })}
+              />
+              Show in every view
+            </label>
+          )}
+
+          <Field label="Description">
+            <textarea
+              className={controls.input}
+              rows={3}
+              placeholder="A caption, or a link to Notion"
+              value={fields.description}
+              onChange={(event) => change({ description: event.target.value })}
+            />
+          </Field>
+        </fieldset>
 
         {id && canHoldSubItems(fields) && <SubItemList parentId={id} onOpen={saveAndOpen} />}
 
-        {id && fields.parentId && (
+        {canEdit && id && fields.parentId && (
           <button
             type="button"
             className={`${controls.button} ${controls.start}`}
@@ -172,28 +175,30 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
           </p>
         )}
 
-        <footer className={styles.footer}>
-          {id && (
-            <>
-              <RemoveButton
-                target={{ collection: 'items', id }}
-                name={original.title}
-                text="Remove"
-                onRemoved={onClose}
-              />
-              <button type="button" className={controls.button} onClick={() => duplicate(id)}>
-                Duplicate
-              </button>
-            </>
-          )}
-          <span className={styles.space} />
-          <button type="button" className={controls.button} onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className={controls.primary}>
-            Save
-          </button>
-        </footer>
+        {canEdit && (
+          <footer className={styles.footer}>
+            {id && (
+              <>
+                <RemoveButton
+                  target={{ collection: 'items', id }}
+                  name={original.title}
+                  text="Remove"
+                  onRemoved={onClose}
+                />
+                <button type="button" className={controls.button} onClick={() => duplicate(id)}>
+                  Duplicate
+                </button>
+              </>
+            )}
+            <span className={styles.space} />
+            <button type="button" className={controls.button} onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className={controls.primary}>
+              Save
+            </button>
+          </footer>
+        )}
       </form>
     </Dialog>
   );

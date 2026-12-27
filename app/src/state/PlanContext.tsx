@@ -22,6 +22,9 @@ export function usePlan(): Plan {
 /** Runs an action on the plan, for example `run((plan) => deleteItem(plan, id))`. */
 export const useRun = () => useStore().run;
 
+/** False while looking at someone else's plan. */
+export const useCanEdit = (): boolean => useStore().canEdit;
+
 export function useSaveFailed(): boolean {
   const store = useStore();
   return useSyncExternalStore(store.subscribe, store.getSaveFailed);

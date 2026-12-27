@@ -81,3 +81,17 @@
     padding-inline: 10px;
   }
 }
+
+/* Groups the boxes so that they can all be turned off at once. It takes no part in the layout. */
+.fields {
+  display: contents;
+}
+
+/* A plan that is only to look at shows no buttons that would change it, and no hints for typing. */
+.fields:disabled button {
+  display: none;
+}
+
+.fields:disabled ::placeholder {
+  color: transparent;
+}

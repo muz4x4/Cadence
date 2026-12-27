@@ -1,0 +1,182 @@
+import { mergePlans } from '../domain/records';
+import type { Plan } from '../domain/types';
+import { DriveError, type DriveFile } from '../google/drive';
+import type { PlanStore } from '../state/planStore';
+import { type PlanFile, UnreadableFileError } from './driveFiles';
+
+export type SyncState =
+  'not connected' | 'sign in' | 'offline' | 'waiting' | 'syncing' | 'synced' | 'problem';
+
+export interface SyncStatus {
+  readonly state: SyncState;
+  /** When this device last knew that it matched Drive. */
+  readonly syncedAt: number | null;
+  /** What to tell her, if something is wrong that signing in won't fix. */
+  readonly problem: string | null;
+}
+
+/** What the sync needs to know about the Google account. */
+export interface Account {
+  readonly isConnected: () => boolean;
+  readonly getToken: () => string | null;
+  readonly isOnline: () => boolean;
+  /** Throws WrongAccountError if she has signed in to a different account from last time. */
+  confirm(): Promise<void>;
+}
+
+export class WrongAccountError extends Error {}
+
+/** How long to leave it after something goes wrong, unless she asks sooner. */
+const RETRY_AFTER_MS = 20_000;
+/** The time on the button needs no more than this. */
+const TIME_STEP_MS = 30_000;
+
+/**
+ * Keeps the plan on this device and the file in Drive the same. It never decides which copy wins:
+ * each record's newer version does. So nothing is lost if a sync stops halfway, or if two devices
+ * write at once. Whichever finds its changes missing from the file puts them back.
+ */
+export class PlanSync {
+  private readonly listeners = new Set<() => void>();
+  private status: SyncStatus = { state: 'not connected', syncedAt: null, problem: null };
+  private running: Promise<void> | null = null;
+  private isAccountConfirmed = false;
+  private fileId: string | null = null;
+  /** What the file held when it was last read or written, and which version that was. */
+  private remote: { readonly plan: Plan; readonly version: string } | null = null;
+  private retryAt = 0;
+
+  constructor(
+    private readonly store: Pick<PlanStore, 'getPlan' | 'join'>,
+    private readonly file: PlanFile,
+    private readonly account: Account,
+  ) {
+    if (account.isConnected()) this.status = { ...this.status, state: 'waiting' };
+  }
+
+  readonly getStatus = (): SyncStatus => this.status;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** Something has changed here, so what's in Drive is now behind. */
+  readonly noteChange = (): void => {
+    if (this.status.state === 'synced' && !this.isUploaded()) this.show('waiting');
+  };
+
+  /** Checks for changes both ways, as often as wanted. Waits a while after a failure. */
+  readonly check = (): Promise<void> => (Date.now() < this.retryAt ? Promise.resolve() : this.sync());
+
+  /** Syncs straight away. One already under way is waited for instead. */
+  readonly sync = (): Promise<void> => {
+    this.running ??= this.syncOnce()
+      .catch((error: unknown) => this.handle(error))
+      .finally(() => {
+        this.running = null;
+      });
+    return this.running;
+  };
+
+  /** Syncs because she asked, and shows that it is happening even if there turns out to be nothing new. */
+  readonly syncNow = (): Promise<void> => {
+    if (this.account.getToken()) this.show('syncing');
+    return this.sync();
+  };
+
+  private async syncOnce(): Promise<void> {
+    if (!this.account.isConnected()) {
+      this.show('not connected');
+      return;
+    }
+    // Signing in again can wait until she is back online.
+    if (!this.account.getToken()) {
+      this.show(this.account.isOnline() ? 'sign in' : 'offline');
+      return;
+    }
+    if (!this.isAccountConfirmed) {
+      await this.account.confirm();
+      this.isAccountConfirmed = true;
+    }
+    await this.download();
+    await this.upload();
+    this.retryAt = 0;
+    if (this.isUploaded()) this.showSynced();
+    else this.show('waiting');
+  }
+
+  private async download(): Promise<void> {
+    const file = this.fileId
+      ? await this.file.check(this.fileId)
+      : await this.file.open(this.store.getPlan());
+    this.fileId = file.id;
+    if (this.remote?.version === versionOf(file)) return;
+    this.show('syncing');
+    const plan = await this.file.read(file.id);
+    this.store.join(plan);
+    this.remote = { plan, version: versionOf(file) };
+  }
+
+  private async upload(): Promise<void> {
+    if (!this.fileId || !this.file.write || this.isUploaded()) return;
+    this.show('syncing');
+    const plan = this.store.getPlan();
+    const file = await this.file.write(this.fileId, plan);
+    this.remote = { plan, version: versionOf(file) };
+  }
+
+  /** Whether Drive has everything that is here. */
+  private isUploaded(): boolean {
+    if (!this.file.write) return true;
+    return this.remote !== null && mergePlans(this.remote.plan, this.store.getPlan()) === this.remote.plan;
+  }
+
+  private handle(error: unknown): void {
+    this.retryAt = Date.now() + RETRY_AFTER_MS;
+    const isMissing = error instanceof DriveError && error.problem === 'missing';
+    if (isMissing && this.file.write) {
+      // Deleted in Drive, perhaps. The next try looks for it again, or makes a new one.
+      this.fileId = null;
+      this.remote = null;
+      this.show('waiting');
+      return;
+    }
+    if (error instanceof DriveError && error.problem === 'signed out') this.show('sign in');
+    else if (error instanceof DriveError && error.problem === 'offline') this.show('offline');
+    else this.show('problem', describe(error));
+  }
+
+  private showSynced(): void {
+    const { state, syncedAt } = this.status;
+    if (state === 'synced' && syncedAt !== null && Date.now() - syncedAt < TIME_STEP_MS) return;
+    this.publish({ state: 'synced', syncedAt: Date.now(), problem: null });
+  }
+
+  private show(state: SyncState, problem: string | null = null): void {
+    if (this.status.state === state && this.status.problem === problem) return;
+    this.publish({ ...this.status, state, problem });
+  }
+
+  private publish(status: SyncStatus): void {
+    this.status = status;
+    for (const listener of this.listeners) listener();
+  }
+}
+
+function describe(error: unknown): string {
+  if (error instanceof WrongAccountError) return error.message;
+  if (error instanceof UnreadableFileError) {
+    return 'The plan in Google Drive couldn’t be read, so nothing is being synced or changed. Close Cadence and open it again to get the latest version. If this stays, tell Muz.';
+  }
+  if (error instanceof DriveError) {
+    return error.problem === 'missing'
+      ? 'The shared plan can’t be found. Its owner may have stopped sharing it.'
+      : `Google Drive said: ${error.message}`;
+  }
+  console.error(error);
+  return 'Something went wrong while syncing. Your plan is safe on this device. Tell Muz.';
+}
+
+/** Drive counts every change. The time is there in case it doesn't tell a viewer the count. */
+const versionOf = ({ version, modifiedTime }: DriveFile): string => `${version} ${modifiedTime}`;

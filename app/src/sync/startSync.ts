@@ -1,0 +1,55 @@
+import type { PlanStore } from '../state/planStore';
+import type { PlanSync } from './planSync';
+import { type Backups, signIn } from './services';
+
+/** Decides when to sync, back up and renew the sign-in, from the clock and what the browser reports. */
+
+const CHECK_EVERY_MS = 2_000;
+const HOUSEKEEPING_EVERY_MS = 60_000;
+/** Renewing the sign-in loads the page again, so it waits until she has paused. */
+const PAUSE_MS = 60_000;
+
+export function startSync(store: PlanStore, sync: PlanSync, backups: Backups | null): void {
+  const backUpOnDevice = () =>
+    backups?.onDevice.takeIfDue(store.getPlan()).catch((error: unknown) => console.warn(error));
+
+  const check = async (syncing: Promise<void>) => {
+    await syncing;
+    if (sync.getStatus().state !== 'synced') return;
+    // The plan itself is safely synced, so a backup that fails can wait for the next one.
+    await backups?.inDrive.takeIfDue(store.getPlan()).catch((error: unknown) => console.warn(error));
+  };
+
+  let lastTouchedAt = 0;
+  for (const event of ['pointerdown', 'keydown', 'wheel', 'touchmove']) {
+    window.addEventListener(event, () => (lastTouchedAt = performance.now()), { passive: true });
+  }
+  const isPaused = () => !isBusy() && performance.now() - lastTouchedAt > PAUSE_MS;
+
+  store.subscribe(sync.noteChange);
+  window.addEventListener('online', () => check(sync.sync()));
+  const onShownOrHidden = () => {
+    // On the way out as well, so that what she has just done isn't left waiting on this device.
+    check(sync.sync());
+    backUpOnDevice();
+    if (!document.hidden) signIn.renewQuietly(() => !isBusy());
+  };
+  document.addEventListener('visibilitychange', onShownOrHidden);
+  setInterval(() => {
+    if (!document.hidden) check(sync.check());
+  }, CHECK_EVERY_MS);
+  setInterval(() => {
+    backUpOnDevice();
+    if (isPaused()) signIn.renewQuietly(isPaused);
+  }, HOUSEKEEPING_EVERY_MS);
+
+  // Before the first sync, so that there is a copy of this device's plan as it was.
+  Promise.resolve(backUpOnDevice()).then(() => check(sync.sync()));
+  signIn.renewQuietly(() => !isBusy());
+  // Asks the browser not to clear the plan when it runs short of space.
+  navigator.storage?.persist?.();
+}
+
+/** Whether leaving the page now would interrupt her. */
+const isBusy = (): boolean =>
+  document.hidden || document.querySelector('dialog[open], input:focus, textarea:focus') !== null;

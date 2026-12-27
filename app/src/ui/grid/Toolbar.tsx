@@ -6,6 +6,7 @@ import { useHistory } from '../../state/PlanContext';
 import type { Panel } from '../../state/useViewState';
 import controls from '../common/controls.module.css';
 import { PanelButton } from '../common/PanelButton';
+import { SyncButton } from '../sync/SyncButton';
 import { DateJump } from './DateJump';
 import styles from './Toolbar.module.css';
 
@@ -21,11 +22,12 @@ interface ToolbarProps {
   onChange: (changes: Partial<ViewSettings>) => void;
   onGoToDate: (date: IsoDate) => void;
   onOpenPanel: (panel: Panel) => void;
+  onOpenPlanAndDrive: () => void;
 }
 
 export function Toolbar(props: ToolbarProps) {
   const { settings, facets, firstDate, today, openPanels, inboxCount } = props;
-  const { onChange, onGoToDate, onOpenPanel } = props;
+  const { onChange, onGoToDate, onOpenPanel, onOpenPlanAndDrive } = props;
   const { canUndo, canRedo, undo, redo } = useHistory();
   const activeFilters = facets.flatMap((facet) => tickedOptions(facet, settings)).length;
 
@@ -62,6 +64,7 @@ export function Toolbar(props: ToolbarProps) {
       <DateJump date={firstDate} today={today} onPick={onGoToDate} />
 
       <div className={styles.space} />
+      <SyncButton onOpenDetails={onOpenPlanAndDrive} />
       <button
         type="button"
         className={controls.iconButton}

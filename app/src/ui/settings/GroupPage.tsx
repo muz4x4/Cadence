@@ -1,4 +1,3 @@
-import { ChevronLeft } from 'lucide-react';
 import { useState } from 'react';
 import { labelsIn } from '../../domain/facets';
 import { addLabel, moveInList } from '../../domain/listActions';
@@ -6,10 +5,10 @@ import { newId, updateRecord } from '../../domain/records';
 import type { Group } from '../../domain/types';
 import { usePlan, useRun } from '../../state/PlanContext';
 import { CommitInput } from '../common/CommitInput';
-import controls from '../common/controls.module.css';
 import { leaveBox } from '../common/leaveBox';
 import { QuickAdd } from '../common/QuickAdd';
 import { SortableList } from '../common/SortableList';
+import { BackButton } from './BackButton';
 import { LabelRow } from './LabelRow';
 import styles from './Settings.module.css';
 
@@ -22,10 +21,7 @@ export function GroupPage({ group, onBack }: { group: Group; onBack: () => void 
 
   return (
     <>
-      <button type="button" className={`${controls.button} ${controls.start}`} onClick={onBack}>
-        <ChevronLeft size={16} />
-        All settings
-      </button>
+      <BackButton onBack={onBack} />
       <section className={styles.section}>
         <h3>Group name</h3>
         <CommitInput
