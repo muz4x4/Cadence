@@ -1,21 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { columnOf } from './columns';
-import { subItemsOf } from './grid';
+import { inboxItems, subItemsOf } from './grid';
 import {
   addSubItem,
   BLANK_ITEM,
   deleteItem,
   duplicateItem,
   editItem,
+  makeOwnItem,
+  moveInside,
   moveOnGrid,
   moveToInbox,
   placeOnGrid,
   problemWith,
+  reorderItem,
+  type Stretch,
   separateRow,
-  setParent,
+  stretchItem,
   updateItem,
 } from './itemActions';
-import { findLive, liveRecords } from './records';
+import { byPosition } from './order';
+import { findLive, liveRecords, updateRecord } from './records';
 import { testPlan } from './testPlan';
 import type { Item, Plan, TimeScale } from './types';
 
@@ -134,19 +139,22 @@ describe('sub-items', () => {
 
   it('are deleted and duplicated with their parent', () => {
     const copied = duplicateItem(plan, 'email', 'copy');
-    expect(subItemsOf(copied, 'copy').map((sub) => sub.title)).toEqual(['undated', 'section']);
+    expect(subItemsOf(copied, 'copy').map((sub) => sub.title)).toEqual(['section', 'undated']);
     expect(liveRecords(deleteItem(plan, 'email'), 'items').map(({ id }) => id)).toEqual(['other']);
   });
 
   it('go one level deep', () => {
-    expect(setParent(plan, 'email', 'other')).toBe(plan);
-    expect(setParent(plan, 'other', 'section')).toBe(plan);
-    expect(setParent(plan, 'other', 'other')).toBe(plan);
-    expect(item(setParent(plan, 'section', 'other'), 'section').parentId).toBe('other');
-    expect(item(setParent(plan, 'undated', null), 'undated')).toMatchObject({
+    expect(moveInside(plan, 'email', 'other')).toBe(plan);
+    expect(moveInside(plan, 'other', 'section')).toBe(plan);
+    expect(moveInside(plan, 'other', 'other')).toBe(plan);
+    expect(moveInside(plan, 'section', 'undated')).toBe(plan);
+    expect(item(moveInside(plan, 'section', 'other'), 'section').parentId).toBe('other');
+    expect(item(makeOwnItem(plan, 'undated'), 'undated')).toMatchObject({
       parentId: null,
       date: THURSDAY,
+      order: null,
     });
+    expect(makeOwnItem(plan, 'other')).toBe(plan);
   });
 
   it('start with their parent’s labels', () => {
@@ -161,6 +169,108 @@ describe('sub-items', () => {
   it('go to the inbox with their parent', () => {
     expect(item(moveToInbox(plan, 'email'), 'section').date).toBeNull();
   });
+
+  it('take the labels and dates of the item they move into, and go last in it', () => {
+    const two = testPlan({
+      from: { date: THURSDAY, labelIds: ['mackenzie', 'email'], projectIds: ['carols'] },
+      to: { date: '2027-02-18', labelIds: ['ormeau', 'email'], projectIds: ['appeal'] },
+      first: { parentId: 'to' },
+      section: {
+        parentId: 'from',
+        date: '2027-02-09',
+        labelIds: ['mackenzie', 'email', 'facebook'],
+        projectIds: ['carols'],
+      },
+    });
+    const moved = moveInside(two, 'section', 'to');
+    expect(item(moved, 'section')).toMatchObject({
+      parentId: 'to',
+      date: '2027-02-16',
+      labelIds: ['email', 'facebook', 'ormeau'],
+      projectIds: ['appeal'],
+    });
+    expect(subItemsOf(moved, 'to').map(({ id }) => id)).toEqual(['first', 'section']);
+    expect(subItemsOf(moved, 'from')).toEqual([]);
+  });
+
+  it('that are archived still follow their parent, and are deleted with it', () => {
+    const archived = updateRecord(plan, 'items', 'section', { archived: true });
+    expect(subItemsOf(archived, 'email').map(({ id }) => id)).toEqual(['undated']);
+    expect(item(move(archived, 'email', { columns: 1 }), 'section').date).toBe('2027-02-16');
+    expect(findLive(deleteItem(archived, 'email'), 'items', 'section')).toBeUndefined();
+  });
+
+  it('keep the order they were added in', () => {
+    const added = ['Zebra', 'Apple'].reduce((next, title) => addSubItem(next, title, 'other', title), plan);
+    expect(subItemsOf(added, 'other').map(({ title }) => title)).toEqual(['Zebra', 'Apple']);
+  });
+});
+
+describe('stretchItem', () => {
+  const plan = testPlan({
+    post: { date: THURSDAY },
+    span: { date: '2027-02-12', endDate: '2027-02-16', labelIds: ['logan'] },
+    evening: { type: 'event', date: THURSDAY, endDate: '2027-02-12', time: '18:00', endTime: '14:00' },
+    part: { parentId: 'span', date: '2027-02-13' },
+  });
+  const stretch = (id: string, edge: Stretch['edge'], columns: number, scale: Stretch['scale'] = 'day') =>
+    item(stretchItem(plan, { itemId: id, edge, columns, scale }), id);
+
+  it.each<[string, Parameters<typeof stretch>, string, string | null]>([
+    ['a one-day post to three days', ['post', 'end', 2], THURSDAY, '2027-02-13'],
+    ['its start two days back', ['post', 'start', -2], '2027-02-09', THURSDAY],
+    ['the end by a week, keeping its weekday', ['span', 'end', 1, 'week'], '2027-02-12', '2027-02-23'],
+    ['the end by a month, keeping its weekday', ['span', 'end', 1, 'month'], '2027-02-12', '2027-03-16'],
+    ['the end past the start, to one day', ['span', 'end', -9], '2027-02-12', null],
+    ['the start past the end, to one day', ['span', 'start', 2, 'week'], '2027-02-16', null],
+  ])('moves %s', (_, [id, edge, columns, scale], date, endDate) => {
+    expect(stretch(id, edge, columns, scale)).toMatchObject({ date, endDate });
+  });
+
+  it('drops an end time that would come before the start on the same day', () => {
+    expect(stretch('evening', 'end', 1).endTime).toBe('14:00');
+    expect(stretch('evening', 'end', -1)).toMatchObject({ endDate: null, time: '18:00', endTime: null });
+  });
+
+  it('leaves the sub-items where they are', () => {
+    const stretched = stretchItem(plan, { itemId: 'span', edge: 'start', columns: -3, scale: 'day' });
+    expect(item(stretched, 'part')).toBe(item(plan, 'part'));
+  });
+
+  it('stays within the years the app covers', () => {
+    const change = { itemId: 'post', edge: 'end', columns: 1200, scale: 'month' } as const;
+    expect(stretchItem(plan, change)).toBe(plan);
+  });
+});
+
+describe('an order set by hand', () => {
+  const plan = testPlan({
+    a: { date: '2027-02-08', labelIds: ['mackenzie'] },
+    b: { date: THURSDAY, labelIds: ['mackenzie'] },
+  });
+  const listed = (from: Plan) => [item(from, 'a'), item(from, 'b')].sort(byPosition).map(({ id }) => id);
+  const reordered = reorderItem(plan, [item(plan, 'a'), item(plan, 'b')], 'b', 'a');
+
+  it('puts one before another without changing its date', () => {
+    expect(listed(plan)).toEqual(['a', 'b']);
+    expect(listed(reordered)).toEqual(['b', 'a']);
+    expect(item(reordered, 'b').date).toBe(THURSDAY);
+  });
+
+  it('is kept in another row, and dropped on another date', () => {
+    expect(item(move(reordered, 'b', { toRow: 'logan' }), 'b').order).not.toBeNull();
+    expect(item(updateItem(reordered, 'b', { title: 'New' }), 'b').order).not.toBeNull();
+    expect(item(move(reordered, 'b', { columns: 1 }), 'b').order).toBeNull();
+    expect(item(updateItem(reordered, 'b', { time: '09:00' }), 'b').order).toBeNull();
+  });
+});
+
+it('puts the newest idea at the top of the inbox', () => {
+  const plan = testPlan({ first: {}, second: {}, post: { date: THURSDAY } });
+  const ids = (from: Plan) => inboxItems(from).map(({ id }) => id);
+  expect(ids(plan)).toEqual(['second', 'first']);
+  expect(ids(moveToInbox(plan, 'post'))).toEqual(['post', 'second', 'first']);
+  expect(ids(updateItem(plan, 'first', { title: 'Renamed' }))).toEqual(['second', 'first']);
 });
 
 it('separates one campus of a shared item that was dragged', () => {
@@ -168,11 +278,10 @@ it('separates one campus of a shared item that was dragged', () => {
     post: { date: THURSDAY, labelIds: ['facebook', 'mackenzie', 'ormeau'] },
     part: { parentId: 'post', date: THURSDAY, labelIds: ['mackenzie', 'ormeau'] },
   });
-  const separated = separateRow(move(plan, 'post', { columns: 1 }), {
+  const separated = separateRow(move(plan, 'post', { columns: 1 }), plan, {
     itemId: 'post',
     rowsBy: 'campuses',
     rowId: 'mackenzie',
-    oldDate: THURSDAY,
   });
   expect(item(separated, 'post')).toMatchObject({ date: THURSDAY, labelIds: ['facebook', 'ormeau'] });
   expect(item(separated, 'part')).toMatchObject({ date: THURSDAY, labelIds: ['ormeau'] });
@@ -182,6 +291,29 @@ it('separates one campus of a shared item that was dragged', () => {
   expect(subItemsOf(separated, copy?.id ?? '')).toMatchObject([
     { date: '2027-02-18', labelIds: ['mackenzie'] },
   ]);
+});
+
+it('puts back what a stretch did to the other rows when it is separated', () => {
+  const plan = testPlan({
+    post: { date: THURSDAY, labelIds: ['mackenzie', 'ormeau'] },
+    part: { parentId: 'post', date: THURSDAY },
+  });
+  const stretch: Stretch = { itemId: 'post', edge: 'start', columns: -1, scale: 'week' };
+  const separated = separateRow(stretchItem(plan, stretch), plan, {
+    itemId: 'post',
+    rowsBy: 'campuses',
+    rowId: 'mackenzie',
+  });
+  expect(item(separated, 'post')).toMatchObject({ date: THURSDAY, endDate: null, labelIds: ['ormeau'] });
+  expect(item(separated, 'part').date).toBe(THURSDAY);
+  const copy = liveRecords(separated, 'items').find(({ id, title }) => title === 'post' && id !== 'post');
+  expect(copy).toMatchObject({ date: '2027-02-04', endDate: THURSDAY, labelIds: ['mackenzie'] });
+});
+
+it('keeps an idea’s place in the inbox when only its time changes', () => {
+  const plan = testPlan({ first: {}, second: {} });
+  const { order } = item(plan, 'first');
+  expect(item(updateItem(plan, 'first', { time: '10:00' }), 'first').order).toBe(order);
 });
 
 it('marks every change with a later time, and keeps deleted items as marks', () => {
@@ -199,6 +331,15 @@ it('says why an item can’t be saved', () => {
   expect(problemWith({ ...fields, type: 'event', date: THURSDAY })).toMatch(/time/);
   expect(problemWith({ ...fields, type: 'milestone' })).toMatch(/date/);
   expect(problemWith({ ...fields, date: THURSDAY, endDate: '2027-02-10' })).toMatch(/end date/);
+  expect(problemWith({ ...fields, date: THURSDAY, endTime: '18:00' })).toMatch(/start time/);
+});
+
+it('checks an end time against the start only when both are on one day', () => {
+  const evening = { ...BLANK_ITEM, title: 'Carols', date: THURSDAY, time: '18:00' };
+  expect(problemWith({ ...evening, endTime: '20:00' })).toBeNull();
+  expect(problemWith({ ...evening, endTime: '18:00' })).toMatch(/end time/);
+  expect(problemWith({ ...evening, endDate: THURSDAY, endTime: '14:00' })).toMatch(/end time/);
+  expect(problemWith({ ...evening, endDate: '2027-02-12', endTime: '14:00' })).toBeNull();
 });
 
 it('keeps events and milestones out of the inbox', () => {

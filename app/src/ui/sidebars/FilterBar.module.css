@@ -1,12 +1,21 @@
 .actions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
-  justify-items: start;
+}
+
+.actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .update {
-  padding-block: 6px;
-  white-space: normal;
+  grid-column: 1 / -1;
+}
+
+.update span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .heading {

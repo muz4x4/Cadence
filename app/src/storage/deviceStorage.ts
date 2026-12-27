@@ -11,7 +11,7 @@ export interface DeviceState {
 
 export type Panel = 'menu' | 'filters' | 'inbox';
 
-const KEY = 'cadence.next.device';
+const KEY = 'cadence.grid.device';
 
 const isDeviceState = hasShape<DeviceState>({
   settings: isViewSettings,

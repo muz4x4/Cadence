@@ -1,28 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { FIRST_DATE, LAST_DATE } from '../../domain/dates';
 import { listFacets, optionsOf, PROJECTS } from '../../domain/facets';
-import { possibleParents, subItemsOf } from '../../domain/grid';
 import {
   addItem,
-  addSubItem,
+  canHoldSubItems,
   changesBetween,
-  deleteItem,
   duplicateItem,
   editItem,
   type ItemFields,
+  makeOwnItem,
   problemWith,
 } from '../../domain/itemActions';
 import { findLive, newId } from '../../domain/records';
 import type { Plan } from '../../domain/types';
 import { usePlan, useRun } from '../../state/PlanContext';
-import { ConfirmButton } from '../common/ConfirmButton';
 import controls from '../common/controls.module.css';
 import { Dialog } from '../common/Dialog';
+import { Field } from '../common/Field';
 import { ITEM_TYPE_NAMES } from '../common/itemTypes';
-import { QuickAdd } from '../common/QuickAdd';
-import { Chips } from './Chips';
+import { RemoveButton } from '../common/RemoveButton';
 import styles from './Editors.module.css';
-import { Field } from './Field';
+import { LabelPicker } from './LabelPicker';
+import { SubItemList } from './SubItemList';
+import { WhenFields } from './WhenFields';
 
 export interface ItemDraft {
   /** Null for a new item, which isn't in the plan until it is saved. */
@@ -50,10 +49,7 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
   const { type } = fields;
   const isMilestone = type === 'milestone';
   const parent = fields.parentId ? findLive(plan, 'items', fields.parentId) : undefined;
-  const subItems = id ? subItemsOf(plan, id) : [];
-  const facets = listFacets(plan).filter(
-    (facet) => facet.options.length > 0 && (!isMilestone || facet.id === PROJECTS),
-  );
+  const facets = listFacets(plan).filter((facet) => !isMilestone || facet.id === PROJECTS);
   const hasProject = facets.some((facet) => facet.id === PROJECTS && optionsOf(fields, facet).length > 0);
 
   useEffect(() => {
@@ -66,24 +62,32 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
   };
 
   /** Saves and returns the resulting plan, or says what is wrong and returns undefined. */
-  const save = (edited: ItemFields = fields): { plan: Plan; itemId: string } | undefined => {
-    const found = problemWith(edited);
+  const save = (): { plan: Plan; itemId: string } | undefined => {
+    const found = problemWith(fields);
     setProblem(found);
     if (found) return undefined;
     const itemId = id ?? newId();
     const saved = run((current) =>
-      id ? editItem(current, id, original, edited) : addItem(current, itemId, edited),
+      id ? editItem(current, id, original, fields) : addItem(current, itemId, fields),
     );
     return { plan: saved, itemId };
   };
 
-  const saveAndFinish = (edited?: ItemFields) => {
-    const saved = save(edited);
+  const saveAndFinish = () => {
+    const saved = save();
     if (saved) onSaved(saved.plan, saved.itemId);
   };
 
   const saveAndOpen = (itemId: string) => {
     if (save()) onOpenItem(itemId);
+  };
+
+  const saveAsOwnItem = (subItemId: string) => {
+    if (save())
+      onSaved(
+        run((current) => makeOwnItem(current, subItemId)),
+        subItemId,
+      );
   };
 
   const duplicate = (originalId: string) => {
@@ -124,44 +128,9 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
           onChange={(event) => change({ title: event.target.value })}
         />
 
-        <div className={styles.columns}>
-          <Field label="Date" hint={parent && !fields.date ? `Same day as ${parent.title}` : undefined}>
-            <input
-              type="date"
-              min={FIRST_DATE}
-              max={LAST_DATE}
-              className={controls.input}
-              value={fields.date ?? ''}
-              onChange={(event) => change({ date: event.target.value || null })}
-            />
-          </Field>
-          {!isMilestone && (
-            <>
-              <Field label="End date">
-                <input
-                  type="date"
-                  min={FIRST_DATE}
-                  max={LAST_DATE}
-                  className={controls.input}
-                  value={fields.endDate ?? ''}
-                  onChange={(event) => change({ endDate: event.target.value || null })}
-                />
-              </Field>
-              <Field label="Time">
-                <input
-                  type="time"
-                  className={controls.input}
-                  value={fields.time ?? ''}
-                  onChange={(event) => change({ time: event.target.value || null })}
-                />
-              </Field>
-            </>
-          )}
-        </div>
+        <WhenFields fields={fields} parentTitle={parent?.title} onChange={change} />
 
-        {facets.map((facet) => (
-          <Chips key={facet.id} facet={facet} fields={fields} onChange={change} />
-        ))}
+        <LabelPicker facets={facets} value={fields} onChange={change} />
 
         {isMilestone && (
           <label className={styles.checkbox}>
@@ -185,47 +154,13 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
           />
         </Field>
 
-        {id && type === 'item' && !fields.parentId && (
-          <section className={styles.section} aria-label="Sub-items">
-            <h3>Sub-items</h3>
-            {subItems.map((subItem) => (
-              <button
-                key={subItem.id}
-                type="button"
-                className={`${controls.button} ${styles.subItem}`}
-                onClick={() => saveAndOpen(subItem.id)}
-              >
-                {subItem.title}
-              </button>
-            ))}
-            <QuickAdd
-              label="Add a sub-item"
-              onAdd={(title) => run((current) => addSubItem(current, newId(), id, title))}
-            />
-          </section>
-        )}
+        {id && canHoldSubItems(fields) && <SubItemList parentId={id} onOpen={saveAndOpen} />}
 
-        {id && type === 'item' && subItems.length === 0 && (
-          <Field label="Inside">
-            <select
-              className={controls.input}
-              value={fields.parentId ?? ''}
-              onChange={(event) => change({ parentId: event.target.value || null })}
-            >
-              <option value="">None</option>
-              {possibleParents(plan, id).map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.title}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        {id && original.parentId && fields.parentId && (
+        {id && fields.parentId && (
           <button
             type="button"
-            className={`${controls.button} ${styles.start}`}
-            onClick={() => saveAndFinish({ ...fields, parentId: null })}
+            className={`${controls.button} ${controls.start}`}
+            onClick={() => saveAsOwnItem(id)}
           >
             Make it its own item
           </button>
@@ -240,16 +175,12 @@ export function ItemEditor({ draft, onClose, onOpenItem, onSaved }: ItemEditorPr
         <footer className={styles.footer}>
           {id && (
             <>
-              <ConfirmButton
-                className={controls.danger}
-                question={subItems.length ? 'Delete it and its sub-items?' : 'Delete it?'}
-                onConfirm={() => {
-                  run((current) => deleteItem(current, id));
-                  onClose();
-                }}
-              >
-                Delete
-              </ConfirmButton>
+              <RemoveButton
+                target={{ collection: 'items', id }}
+                name={original.title}
+                text="Remove"
+                onRemoved={onClose}
+              />
               <button type="button" className={controls.button} onClick={() => duplicate(id)}>
                 Duplicate
               </button>

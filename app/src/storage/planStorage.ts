@@ -16,7 +16,7 @@ import {
 } from './checks';
 
 /** Keeps the plan on this device. The key is this app's own: the first Cadence uses others. */
-const KEY = 'cadence.next.plan';
+const KEY = 'cadence.grid.plan';
 
 export type LoadResult =
   | { readonly status: 'empty' }
@@ -51,41 +51,43 @@ export function parsePlan(text: string): Plan | null {
   }
 }
 
-const synced = { id: isString, updatedAt: isNumber, deletedAt: orNull(isNumber) };
+const archivable = { id: isString, updatedAt: isNumber, deletedAt: orNull(isNumber), archived: isBoolean };
+const listed = { ...archivable, order: isNumber };
 
 const RECORD_CHECKS: Record<Collection, Check> = {
-  groups: hasShape<Group>({ ...synced, name: isString }),
+  groups: hasShape<Group>({ ...listed, name: isString, isPriorities: isBoolean }),
   labels: hasShape<Label>({
-    ...synced,
+    ...listed,
     groupId: isString,
     name: isString,
     description: isString,
     colour: isColour,
-    order: isNumber,
+    meansDone: isBoolean,
   }),
   projects: hasShape<Project>({
-    ...synced,
+    ...listed,
     name: isString,
     colour: isColour,
     start: orNull(isDate),
     end: orNull(isDate),
-    archived: isBoolean,
   }),
   items: hasShape<Item>({
-    ...synced,
+    ...archivable,
     type: oneOf('item', 'event', 'milestone'),
     title: isString,
     description: isString,
     date: orNull(isDate),
     endDate: orNull(isDate),
     time: orNull(isString),
+    endTime: orNull(isString),
+    order: orNull(isNumber),
     labelIds: isListOf(isString),
     projectIds: isListOf(isString),
     parentId: orNull(isString),
     showEverywhere: isBoolean,
   }),
   views: hasShape<SavedView>({
-    ...synced,
+    ...listed,
     name: isString,
     starred: isBoolean,
     settings: isViewSettings,

@@ -25,15 +25,16 @@ The iPad and iPhone browser tests use WebKit. Without it, run `TOUCH_BROWSER=chr
 | `src/ui`      | The screens                                                                              |
 | `src/sample`  | Made-up starting data                                                                    |
 
-`domain` never imports from the other folders, and Biome fails the build if it does. The screens change the plan only by running a domain action, such as `run((plan) => deleteItem(plan, id))`. Anything else can use the same actions later, without the screens.
+`domain` never imports from the other folders, and `npm run lint` fails if it does. The screens change the plan only by running a domain action, such as `run((plan) => deleteItem(plan, id))`. Anything else can use the same actions later, without the screens.
 
 ## Rules for the data
 
 - Every record has its own `updatedAt`, and only `domain/records.ts` sets it. Sync will merge record by record.
-- A delete sets `deletedAt`. Records are never removed.
+- A delete sets `deletedAt`. Records are never removed. Archiving sets `archived`, and Settings brings those back.
+- Undo (`domain/history.ts`) puts back only the fields each action changed, so it can't lose a change made in another tab.
 - If the saved plan can't be read, the app stops and says so. It never overwrites it.
 - A change to the shape of the data needs a new `schemaVersion` and a step that converts older plans.
-- Storage keys start with `cadence.next.`. The first Cadence shares the same browser storage under its own keys.
+- Storage keys start with `cadence.grid.`. The first Cadence shares the same browser storage under its own keys.
 
 ## Releasing
 
@@ -41,4 +42,4 @@ The iPad and iPhone browser tests use WebKit. Without it, run `TOUCH_BROWSER=chr
 
 ## Not built yet
 
-Sync, backups and undo come next, and no real plan goes in until they work. After that: repeating dates, copying a campus's plan, then the calendar, cards, list and timeline views.
+Sync and backups come next, and no real plan goes in until they work. After that: repeating dates, copying a campus's plan, then the calendar, cards, list and timeline views.

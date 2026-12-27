@@ -1,10 +1,12 @@
-import { Inbox, PanelLeft, SlidersHorizontal } from 'lucide-react';
+import { Inbox, PanelLeft, Redo2, SlidersHorizontal, Undo2 } from 'lucide-react';
 import type { Facet } from '../../domain/facets';
+import { tickedOptions } from '../../domain/grid';
 import type { IsoDate, TimeScale, ViewSettings } from '../../domain/types';
+import { useHistory } from '../../state/PlanContext';
 import type { Panel } from '../../state/useViewState';
 import controls from '../common/controls.module.css';
+import { PanelButton } from '../common/PanelButton';
 import { DateJump } from './DateJump';
-import { FacetPicker } from './FacetPicker';
 import styles from './Toolbar.module.css';
 
 const SCALES: readonly TimeScale[] = ['day', 'week', 'month', 'year'];
@@ -12,7 +14,6 @@ const SCALES: readonly TimeScale[] = ['day', 'week', 'month', 'year'];
 interface ToolbarProps {
   settings: ViewSettings;
   facets: readonly Facet[];
-  colourFacet: Facet;
   firstDate: IsoDate;
   today: IsoDate;
   openPanels: readonly Panel[];
@@ -23,11 +24,10 @@ interface ToolbarProps {
 }
 
 export function Toolbar(props: ToolbarProps) {
-  const { settings, facets, colourFacet, firstDate, today, openPanels, inboxCount } = props;
+  const { settings, facets, firstDate, today, openPanels, inboxCount } = props;
   const { onChange, onGoToDate, onOpenPanel } = props;
-  const activeFilters = facets
-    .flatMap((facet) => facet.options)
-    .filter((option) => settings.filterIds.includes(option.id)).length;
+  const { canUndo, canRedo, undo, redo } = useHistory();
+  const activeFilters = facets.flatMap((facet) => tickedOptions(facet, settings)).length;
 
   return (
     <header className={styles.toolbar}>
@@ -62,12 +62,26 @@ export function Toolbar(props: ToolbarProps) {
       <DateJump date={firstDate} today={today} onPick={onGoToDate} />
 
       <div className={styles.space} />
-      <FacetPicker
-        label="Colour"
-        facets={facets}
-        value={colourFacet}
-        onPick={(colourBy) => onChange({ colourBy })}
-      />
+      <button
+        type="button"
+        className={controls.iconButton}
+        aria-label="Undo"
+        title="Undo"
+        disabled={!canUndo}
+        onClick={undo}
+      >
+        <Undo2 size={18} />
+      </button>
+      <button
+        type="button"
+        className={controls.iconButton}
+        aria-label="Redo"
+        title="Redo"
+        disabled={!canRedo}
+        onClick={redo}
+      >
+        <Redo2 size={18} />
+      </button>
       <PanelButton
         panel="inbox"
         label="Inbox"
@@ -78,31 +92,5 @@ export function Toolbar(props: ToolbarProps) {
         <Inbox size={18} />
       </PanelButton>
     </header>
-  );
-}
-
-/** Opens a sidebar. An open one has its own close button. */
-interface PanelButtonProps {
-  panel: Panel;
-  label: string;
-  count?: number;
-  openPanels: readonly Panel[];
-  onOpen: (panel: Panel) => void;
-  children: React.ReactNode;
-}
-
-function PanelButton({ panel, label, count = 0, openPanels, onOpen, children }: PanelButtonProps) {
-  if (openPanels.includes(panel)) return null;
-  return (
-    <button
-      type="button"
-      className={`${controls.iconButton} ${styles.panelButton}`}
-      aria-label={label}
-      title={label}
-      onClick={() => onOpen(panel)}
-    >
-      {children}
-      {count > 0 && <span className={styles.badge}>{count}</span>}
-    </button>
   );
 }

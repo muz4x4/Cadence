@@ -22,6 +22,8 @@ export interface Columns {
   readonly totalWidth: number;
   /** The columns in view, and a few either side. */
   readonly range: ColumnRange;
+  /** Only the columns in view. */
+  readonly inView: ColumnRange;
   /** The first day in view. */
   readonly firstDate: IsoDate;
   /** Pixels from the start of the grid to the start of a column. */
@@ -84,10 +86,13 @@ export function useColumns(
     [first, columnsInView, start, end],
   );
 
+  const inView = useMemo(() => ({ first, last: first + columnsInView - 2 }), [first, columnsInView]);
+
   return {
     width,
     totalWidth: (end - start + 1) * width,
     range,
+    inView,
     firstDate,
     offsetOf: (column) => (column - start) * width,
     scrollToDate,

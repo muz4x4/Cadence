@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { columnOf } from '../domain/columns';
+import { buildTiles } from '../domain/dashboard';
 import { listFacets } from '../domain/facets';
-import { buildRows, inboxItems } from '../domain/grid';
+import { buildRows, columnsOf, inboxItems } from '../domain/grid';
 import { problemWith } from '../domain/itemActions';
 import { liveRecords } from '../domain/records';
 import { defaultView } from '../domain/views';
@@ -46,11 +47,31 @@ describe.each(['2026-12-21', '2027-02-11', '2026-12-27', '2028-02-29'])('the sam
   it('fills this week without crowding it, and leaves ideas in the inbox', () => {
     const week = columnOf(today, 'week');
     const rows = buildRows(plan, defaultView(plan), { first: week, last: week });
-    for (const { option, cells } of rows.filter((row) => row.option)) {
-      const cards = cells.get(week)?.length ?? 0;
+    for (const { option, bars, cells } of rows.filter((row) => row.option)) {
+      const cards = (cells.get(week)?.length ?? 0) + bars.length;
       expect(cards, option?.name).toBeGreaterThanOrEqual(2);
       expect(cards, option?.name).toBeLessThanOrEqual(5);
     }
     expect(inboxItems(plan)).toHaveLength(8);
+  });
+
+  it('has items that run across days, weeks and months', () => {
+    for (const scale of ['day', 'week', 'month'] as const) {
+      const crossing = items.filter((item) => {
+        const columns = columnsOf(item, scale);
+        return columns && columns.last > columns.first;
+      });
+      expect(crossing.length, scale).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('gives the campus dashboard late, urgent and high priority items, unevenly spread', () => {
+    const tiles = buildTiles(plan, plan.labels['sample-label-logan']?.groupId ?? '', today);
+    expect(tiles[0]).toMatchObject({ label: { name: 'Logan' } });
+    expect(tiles[0]?.lateCount).toBeGreaterThan(0);
+    expect(tiles.some(({ urgentCount }) => urgentCount > 0)).toBe(true);
+    expect(tiles.some(({ pressing }) => pressing.some(({ isHigh }) => isHigh))).toBe(true);
+    expect(tiles.some(({ withoutStatusCount }) => withoutStatusCount > 0)).toBe(true);
+    expect(tiles.at(-1)).toMatchObject({ lateCount: 0, urgentCount: 0 });
   });
 });

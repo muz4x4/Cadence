@@ -1,16 +1,17 @@
 import { Bookmark } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ColourId } from '../../domain/colours';
-import { type Facet, listFacets } from '../../domain/facets';
+import type { Facet } from '../../domain/facets';
+import { tickedOptions } from '../../domain/grid';
 import { findLive } from '../../domain/records';
 import type { CardField, ViewSettings } from '../../domain/types';
 import { sameSettings } from '../../domain/views';
 import { usePlan } from '../../state/PlanContext';
 import { ColourDot } from '../common/ColourDot';
 import controls from '../common/controls.module.css';
+import { NameButton } from '../common/NameButton';
 import styles from './FilterBar.module.css';
 import { Fold } from './Fold';
-import { NameButton } from './NameButton';
 import { Sidebar } from './Sidebar';
 
 const CARD_FIELDS: readonly { readonly id: CardField; readonly name: string }[] = [
@@ -22,20 +23,28 @@ const CARD_FIELDS: readonly { readonly id: CardField; readonly name: string }[] 
 
 interface FilterBarProps {
   settings: ViewSettings;
+  facets: readonly Facet[];
   viewId: string | null;
+  openFolds: ReadonlySet<string>;
+  onToggleFold: (id: string) => void;
   onChange: (changes: Partial<ViewSettings>) => void;
   onSaveView: (name: string) => void;
   onUpdateView: () => void;
   onClose: () => void;
 }
 
-/** Which items to show, what their cards show, and saving the result as a view. */
-export function FilterBar({ settings, viewId, onChange, onSaveView, onUpdateView, onClose }: FilterBarProps) {
+/**
+ * Which items to show, what they show, and saving the result as a view. Buttons that don't apply are
+ * greyed rather than hidden, so nothing moves when she ticks a box.
+ */
+export function FilterBar(props: FilterBarProps) {
+  const { settings, facets, viewId, openFolds, onToggleFold, onChange, onSaveView, onUpdateView, onClose } =
+    props;
   const plan = usePlan();
-  const facets = listFacets(plan, settings.filterIds);
   const { filterIds, cardFields } = settings;
   const view = viewId ? findLive(plan, 'views', viewId) : undefined;
-  const isTicked = (facet: Facet) => facet.options.some((option) => filterIds.includes(option.id));
+  const canUpdate = view !== undefined && !sameSettings(view.settings, settings);
+  const tickCount = (facet: Facet) => tickedOptions(facet, settings).length;
 
   return (
     <Sidebar title="Filters" side="left" onClose={onClose}>
@@ -44,23 +53,36 @@ export function FilterBar({ settings, viewId, onChange, onSaveView, onUpdateView
           <Bookmark size={16} />
           Save view
         </NameButton>
-        {view && !sameSettings(view.settings, settings) && (
-          <button type="button" className={`${controls.button} ${styles.update}`} onClick={onUpdateView}>
-            Save changes to {view.name}
-          </button>
-        )}
-        {facets.some(isTicked) && (
-          <button type="button" className={controls.button} onClick={() => onChange({ filterIds: [] })}>
-            Clear filters
-          </button>
-        )}
+        <button
+          type="button"
+          className={controls.button}
+          aria-label="Clear filters"
+          disabled={!facets.some(tickCount)}
+          onClick={() => onChange({ filterIds: [] })}
+        >
+          Clear
+        </button>
+        <button
+          type="button"
+          className={`${controls.button} ${styles.update}`}
+          disabled={!canUpdate}
+          onClick={onUpdateView}
+        >
+          <span>{view ? `Update ${view.name}` : 'Update view'}</span>
+        </button>
       </div>
 
       <div>
-        {facets.map((facet, index) => (
-          <Fold key={facet.id} title={facet.name} startOpen={index === 0 || isTicked(facet)}>
+        {facets.map((facet) => (
+          <Fold
+            key={facet.id}
+            title={facet.name}
+            count={tickCount(facet)}
+            isOpen={openFolds.has(`filters ${facet.id}`)}
+            onToggle={() => onToggleFold(`filters ${facet.id}`)}
+          >
             <Checkbox
-              checked={!isTicked(facet)}
+              checked={!tickCount(facet)}
               onToggle={() => onChange({ filterIds: withoutOptions(filterIds, facet) })}
             >
               All
@@ -80,7 +102,7 @@ export function FilterBar({ settings, viewId, onChange, onSaveView, onUpdateView
       </div>
 
       <section>
-        <h3 className={styles.heading}>Show on cards</h3>
+        <h3 className={styles.heading}>Show on items</h3>
         <Checkbox checked>Title</Checkbox>
         {CARD_FIELDS.map(({ id, name }) => (
           <Checkbox

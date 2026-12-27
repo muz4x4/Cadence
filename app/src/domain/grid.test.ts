@@ -18,6 +18,21 @@ function shown(plan: Plan, settings: ViewSettings = weekView) {
   );
 }
 
+/** The joined items as { row name: bars }, in weeks from the test week. */
+function bars(plan: Plan) {
+  return Object.fromEntries(
+    buildRows(plan, weekView, RANGE).map((row) => [
+      row.option?.name ?? 'Unassigned',
+      row.bars.map(({ item, from, to, lane }) => ({
+        title: item.title,
+        from: from - WEEK,
+        to: to - WEEK,
+        lane,
+      })),
+    ]),
+  );
+}
+
 describe('buildRows', () => {
   it('shows an item in every row it is labelled for, and Unassigned last', () => {
     const plan = testPlan({
@@ -33,13 +48,47 @@ describe('buildRows', () => {
     expect(Object.keys(shown(plan)).at(-1)).toBe('Unassigned');
   });
 
-  it('shows a span in every week it touches, even one that started long ago', () => {
+  it('joins a span across every week it touches, even one that started long ago', () => {
     const plan = testPlan({
       span: { date: '2027-02-14', endDate: '2027-02-22', labelIds: ['ormeau'] },
       long: { date: '2020-01-01', endDate: '2027-01-12', labelIds: ['logan'] },
     });
-    expect(shown(plan).Ormeau).toEqual({ 0: ['span'], 1: ['span'], 2: ['span'] });
-    expect(shown(plan).Logan).toEqual({ [-5]: ['long'], [-4]: ['long'] });
+    expect(bars(plan).Ormeau).toEqual([{ title: 'span', from: 0, to: 2, lane: 0 }]);
+    expect(bars(plan).Logan).toMatchObject([{ title: 'long', to: -4 }]);
+    expect(shown(plan)).toMatchObject({ Ormeau: {}, Logan: {} });
+  });
+
+  it('joins only what crosses columns: three days in one week are a bar by day, a card by week', () => {
+    const plan = testPlan({ camp: { date: '2027-02-10', endDate: '2027-02-12', labelIds: ['logan'] } });
+    expect(shown(plan).Logan).toEqual({ 0: ['camp'] });
+    expect(bars(plan).Logan).toEqual([]);
+    const day = columnOf('2027-02-10', 'day');
+    const byDay = buildRows(plan, { ...weekView, scale: 'day' }, { first: day, last: day });
+    expect(byDay.find((row) => row.option?.id === 'logan')?.bars).toMatchObject([{ from: day, to: day + 2 }]);
+  });
+
+  it('gives overlapping bars lanes of their own, and reuses a lane once it is free', () => {
+    const span = (date: string, endDate: string) => ({ date, endDate, labelIds: ['logan'] });
+    const plan = testPlan({
+      a: span('2027-02-08', '2027-02-16'),
+      b: span('2027-02-15', '2027-02-28'),
+      c: span('2027-02-22', '2027-03-07'),
+      same: { ...span('2027-02-08', '2027-02-16'), labelIds: ['ormeau'] },
+    });
+    expect(bars(plan).Logan?.map(({ title, lane }) => [title, lane])).toEqual([
+      ['a', 0],
+      ['b', 1],
+      ['c', 0],
+    ]);
+    expect(bars(plan).Ormeau).toMatchObject([{ lane: 0 }]);
+  });
+
+  it('leaves out what falls wholly outside the columns drawn', () => {
+    const plan = testPlan({
+      before: { date: '2026-01-01', endDate: '2026-02-01', labelIds: ['logan'] },
+      after: { date: '2028-01-01', labelIds: ['logan'] },
+    });
+    expect([bars(plan).Logan, shown(plan).Logan]).toEqual([[], {}]);
   });
 
   it('matches any tick within a group and every group across them', () => {
@@ -78,6 +127,22 @@ describe('buildRows', () => {
     expect(shown(archived, settings).Unassigned).toEqual({ 0: ['a'] });
     expect(isShown(archived, settings, 'a')).toBe(true);
   });
+});
+
+it('hides archived items, labels and groups, and brings back a ticked label', () => {
+  const plan = testPlan({
+    kept: { date: '2027-02-11', labelIds: ['logan'] },
+    away: { date: '2027-02-11', labelIds: ['mackenzie'] },
+  });
+  const put = (collection: 'items' | 'labels' | 'groups', id: string) =>
+    updateRecord(plan, collection, id, { archived: true });
+
+  expect(shown(put('items', 'away')).Mackenzie).toEqual({});
+  const noLogan = put('labels', 'logan');
+  expect(Object.keys(shown(noLogan))).toEqual(['Mackenzie', 'Ormeau', 'Unassigned']);
+  expect(shown(noLogan).Unassigned).toEqual({ 0: ['kept'] });
+  expect(shown(noLogan, { ...weekView, filterIds: ['logan'] })).toEqual({ Logan: { 0: ['kept'] } });
+  expect(Object.keys(shown(put('groups', 'campuses')))).toEqual(['Facebook', 'Email', 'Unassigned']);
 });
 
 it('keeps undated items in the inbox and out of the grid', () => {

@@ -5,7 +5,6 @@ interface ConfirmButtonProps {
   className: string | undefined;
   /** What the second press says. */
   question: string;
-  label?: string;
   onConfirm: () => void;
   children: ReactNode;
 }
@@ -14,8 +13,8 @@ interface ConfirmButtonProps {
 const DOUBLE_TAP_MS = 500;
 const ASKS_FOR_MS = 5000;
 
-/** Asks once more before doing something that can't be undone. */
-export function ConfirmButton({ className, question, label, onConfirm, children }: ConfirmButtonProps) {
+/** Asks once more before a big change. */
+export function ConfirmButton({ className, question, onConfirm, children }: ConfirmButtonProps) {
   /** When she first pressed it, or null if she hasn't. */
   const [askedAt, setAskedAt] = useState<number | null>(null);
   const isAsking = askedAt !== null;
@@ -30,7 +29,6 @@ export function ConfirmButton({ className, question, label, onConfirm, children 
     <button
       type="button"
       className={`${className} ${isAsking ? styles.asking : ''}`}
-      aria-label={isAsking ? question : label}
       onClick={({ timeStamp }) => {
         if (askedAt === null) setAskedAt(timeStamp);
         else if (timeStamp - askedAt > DOUBLE_TAP_MS) onConfirm();

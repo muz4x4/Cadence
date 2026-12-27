@@ -8,6 +8,8 @@ export interface CardSettings {
   readonly facets: readonly Facet[];
   readonly colourFacet: Facet;
   readonly cardFields: readonly CardField[];
+  /** Whether cards say their day even with dates turned off, as a column holds more than one. */
+  readonly showDays: boolean;
   /** Items whose sub-items are unfolded. */
   readonly unfoldedIds: ReadonlySet<string>;
   readonly onToggleFold: (itemId: string) => void;

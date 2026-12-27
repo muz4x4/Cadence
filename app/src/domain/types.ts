@@ -13,31 +13,43 @@ export interface SyncedRecord {
   readonly deletedAt: number | null;
 }
 
-/** A set of labels Kate makes up, such as Campuses or Channels. */
-export interface Group extends SyncedRecord {
-  readonly name: string;
+/** Anything she can put away without deleting it. */
+interface Archivable extends SyncedRecord {
+  readonly archived: boolean;
 }
 
-export interface Label extends SyncedRecord {
+/** Anything kept in a list she can drag into her own order. */
+interface Listed extends Archivable {
+  /** Position in its list, lowest first. */
+  readonly order: number;
+}
+
+/** A set of labels Kate makes up, such as Campuses or Channels. */
+export interface Group extends Listed {
+  readonly name: string;
+  /** The one group whose first label means "high priority" on the dashboards. */
+  readonly isPriorities: boolean;
+}
+
+export interface Label extends Listed {
   readonly groupId: string;
   readonly name: string;
   readonly description: string;
   readonly colour: ColourId;
-  /** Position in its group, lowest first. */
-  readonly order: number;
+  /** The one label that means an item is finished. Its group is the statuses. */
+  readonly meansDone: boolean;
 }
 
-export interface Project extends SyncedRecord {
+export interface Project extends Listed {
   readonly name: string;
   readonly colour: ColourId;
   readonly start: IsoDate | null;
   readonly end: IsoDate | null;
-  readonly archived: boolean;
 }
 
 export type ItemType = 'item' | 'event' | 'milestone';
 
-export interface Item extends SyncedRecord {
+export interface Item extends Archivable {
   readonly type: ItemType;
   readonly title: string;
   readonly description: string;
@@ -46,12 +58,16 @@ export interface Item extends SyncedRecord {
   readonly endDate: IsoDate | null;
   /** 'HH:MM', 24 hour. */
   readonly time: string | null;
+  /** On the last day, or on the only one. */
+  readonly endTime: string | null;
   readonly labelIds: readonly string[];
   readonly projectIds: readonly string[];
   /** Set on a sub-item. Sub-items go one level deep. */
   readonly parentId: string | null;
   /** Milestones only: show it in every view, not only when looking at its project. */
   readonly showEverywhere: boolean;
+  /** Where she has dragged it to among its neighbours, or null to go by its date: see order.ts. */
+  readonly order: number | null;
 }
 
 export type TimeScale = 'day' | 'week' | 'month' | 'year';
@@ -69,7 +85,7 @@ export interface ViewSettings {
   readonly cardFields: readonly CardField[];
 }
 
-export interface SavedView extends SyncedRecord {
+export interface SavedView extends Listed {
   readonly name: string;
   readonly starred: boolean;
   readonly settings: ViewSettings;

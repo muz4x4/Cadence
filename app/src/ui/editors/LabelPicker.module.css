@@ -1,0 +1,109 @@
+.picker {
+  display: grid;
+  gap: 10px;
+}
+
+.tags,
+.groups,
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 26px;
+  padding-left: 10px;
+  border-radius: 99px;
+  background: var(--solid);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.tag button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  opacity: 0.8;
+}
+
+.tag button:hover {
+  opacity: 1;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--surface-press);
+  font-weight: 550;
+}
+
+.group[aria-expanded='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.group small {
+  min-width: 18px;
+  border-radius: 99px;
+  background: var(--surface);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.options {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.option {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--tint);
+}
+
+/* No change of weight here: a wider label would push the others along. */
+.option[aria-pressed='true'] {
+  background: var(--solid);
+  color: #fff;
+}
+
+.new {
+  min-height: 30px;
+  border-style: dashed;
+  border-radius: 99px;
+  color: var(--ink-soft);
+}
+
+@media (pointer: coarse) {
+  .group,
+  .option,
+  .new {
+    min-height: 40px;
+  }
+
+  .tag {
+    min-height: 34px;
+  }
+
+  .tag button {
+    width: 40px;
+    height: 34px;
+  }
+}

@@ -1,0 +1,61 @@
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.section h3 {
+  font-size: 14px;
+}
+
+.section p,
+.section small {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 8px;
+}
+
+.line:hover,
+.line[aria-expanded='true'] {
+  background: var(--surface-press);
+}
+
+.line svg {
+  flex: none;
+  color: var(--ink-soft);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.labelFields {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+}
+
+.archived {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 3px;
+}
+
+@media (pointer: coarse) {
+  .line {
+    min-height: 40px;
+  }
+}

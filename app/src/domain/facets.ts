@@ -1,5 +1,6 @@
 import type { ColourId } from './colours';
-import { liveRecords } from './records';
+import { byOrder } from './order';
+import { activeRecords, liveRecords } from './records';
 import type { Item, Label, Plan } from './types';
 
 /**
@@ -25,25 +26,26 @@ export const PROJECTS = 'projects';
 /** A row's id: an option's id, or null for the Unassigned row. */
 export type RowId = string | null;
 
-/** The label groups, then the projects. Archived projects are left out unless their ids are given. */
-export function listFacets(plan: Plan, includeArchivedIds: readonly string[] = []): Facet[] {
-  const groups = liveRecords(plan, 'groups').map((group) => ({
-    id: group.id,
-    name: group.name,
-    options: labelsIn(plan, group.id),
-  }));
+/**
+ * The label groups, then the projects. Archived labels and projects are left out unless they are
+ * ticked, so a view saved for last year's Carols keeps working.
+ */
+export function listFacets(plan: Plan, tickedIds: readonly string[] = []): Facet[] {
+  const groups = activeRecords(plan, 'groups')
+    .sort(byOrder)
+    .map(({ id, name }) => ({ id, name, options: labelsIn(plan, id, tickedIds) }));
   const projects = liveRecords(plan, 'projects')
-    .filter((project) => !project.archived || includeArchivedIds.includes(project.id))
-    .sort((a, b) => (a.start ?? '9999').localeCompare(b.start ?? '9999') || a.name.localeCompare(b.name))
+    .filter((project) => !project.archived || tickedIds.includes(project.id))
+    .sort(byOrder)
     .map(({ id, name, colour }) => ({ id, name, colour, description: '' }));
   return [...groups, { id: PROJECTS, name: 'Projects', options: projects }];
 }
 
-/** A group's labels, in Kate's order. */
-export const labelsIn = (plan: Plan, groupId: string): Label[] =>
+/** A group's labels, in Kate's order. Archived ones are left out unless they are ticked. */
+export const labelsIn = (plan: Plan, groupId: string, tickedIds: readonly string[] = []): Label[] =>
   liveRecords(plan, 'labels')
-    .filter((label) => label.groupId === groupId)
-    .sort((a, b) => a.order - b.order);
+    .filter((label) => label.groupId === groupId && (!label.archived || tickedIds.includes(label.id)))
+    .sort(byOrder);
 
 /** The chosen facet, or the first one if it has since been deleted. */
 export function pickFacet(facets: readonly Facet[], id: string): Facet {

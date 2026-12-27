@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Plan, SavedView, ViewSettings } from '../domain/types';
-import { defaultView } from '../domain/views';
+import { defaultView, withoutDeleted } from '../domain/views';
 import { type DeviceState, loadDeviceState, type Panel, saveDeviceState } from '../storage/deviceStorage';
 
 export type { Panel };
@@ -14,6 +14,8 @@ export function useViewState(plan: Plan) {
     () => loadDeviceState() ?? { settings: defaultView(plan), viewId: null, openPanels: firstPanels() },
   );
   useEffect(() => saveDeviceState(state), [state]);
+
+  const settings = useMemo(() => withoutDeleted(plan, state.settings), [plan, state.settings]);
 
   const changeSettings = useCallback(
     (changes: Partial<ViewSettings>) =>
@@ -49,7 +51,7 @@ export function useViewState(plan: Plan) {
     if (isNarrow()) setState((now) => ({ ...now, openPanels: [] }));
   }, []);
 
-  return { ...state, changeSettings, openView, showOnly, togglePanel, uncoverGrid };
+  return { ...state, settings, changeSettings, openView, showOnly, togglePanel, uncoverGrid };
 }
 
 const isNarrow = () => window.matchMedia(NARROW).matches;
