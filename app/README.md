@@ -1,6 +1,6 @@
 # Cadence: the code
 
-A planning app for communications teams. Time runs across the top, a group of labels makes the rows, and each card is a post, email, event or other item. TypeScript, React and Vite, with no server.
+Multi-campus communications management. Time runs across the top, a group of labels makes the rows, and each card is a post, email, event or other item. TypeScript, React and Vite, with no server.
 
 ## Commands
 

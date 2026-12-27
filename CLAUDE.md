@@ -1,6 +1,6 @@
 # Cadence
 
-Planning app for communications teams that work across several campuses. TypeScript and React, with no server. GitHub Pages serves the top folder of `main` at https://muz4x4.github.io/Cadence/, so every merge to `main` is live.
+Multi-campus communications management, for any organisation with more than one campus. TypeScript and React, with no server. GitHub Pages serves the top folder of `main` at https://muz4x4.github.io/Cadence/, so every merge to `main` is live.
 
 ## Where things are
 - `app/` is the source. `app/README.md` explains the code.

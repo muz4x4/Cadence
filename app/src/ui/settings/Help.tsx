@@ -15,6 +15,10 @@ export function Help() {
 
   return (
     <div>
+      <p className={styles.about}>
+        <b>Multi-campus communications management.</b> Plan posts, emails, events and projects on one
+        timeline, for any organisation with more than one campus.
+      </p>
       {topic(
         'Getting started',
         <>

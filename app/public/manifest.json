@@ -1,6 +1,7 @@
 {
   "name": "Cadence",
   "short_name": "Cadence",
+  "description": "Multi-campus communications management",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
