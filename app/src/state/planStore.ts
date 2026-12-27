@@ -1,6 +1,6 @@
 import { redoStep, type Step, stepBetween, undoStep } from '../domain/history';
 import { freeOrphans } from '../domain/itemActions';
-import { mergePlans, withoutUntouched } from '../domain/records';
+import { mergePlans, withoutCleared, withoutOldDeletes, withoutUntouched } from '../domain/records';
 import type { Plan } from '../domain/types';
 
 /** A change to the plan: one of the domain actions with its details filled in. */
@@ -20,7 +20,7 @@ export class PlanStore {
 
   constructor(
     private plan: Plan,
-    private readonly save: (plan: Plan) => void,
+    private readonly save: (plan: Plan) => Promise<void>,
     /** False for someone else's plan. Nothing done here can then change it. */
     readonly canEdit = true,
   ) {}
@@ -70,23 +70,41 @@ export class PlanStore {
     else this.keep(joined);
   };
 
-  /** Joins in a plan that came from another device. Someone else's plan is simply shown as it is. */
-  readonly join = (remote: Plan): void => {
-    this.keep(this.canEdit ? freeOrphans(mergePlans(remote, withoutUntouched(this.plan))) : remote);
+  /**
+   * Joins in a plan that came from another device. Someone else's plan is simply shown as it is.
+   * `lastSyncedAt` is when the plan here last matched the other, if it ever has.
+   */
+  readonly join = (remote: Plan, lastSyncedAt: number | null): void => {
+    if (!this.canEdit) {
+      this.keep(remote);
+      return;
+    }
+    const changed = withoutUntouched(this.plan);
+    const mine = lastSyncedAt === null ? changed : withoutCleared(changed, remote, lastSyncedAt);
+    this.keep(freeOrphans(withoutOldDeletes(mergePlans(remote, mine))));
   };
 
-  private keep(plan: Plan): void {
-    try {
-      this.save(plan);
-      this.saveFailed = false;
-    } catch {
-      this.saveFailed = true;
-    }
+  /** Shows a plan at once, then says so if it turns out that it couldn't be saved. */
+  private async keep(plan: Plan): Promise<void> {
     this.show(plan);
+    let failed = false;
+    try {
+      await this.save(plan);
+    } catch (error) {
+      console.warn(error);
+      failed = true;
+    }
+    if (failed === this.saveFailed) return;
+    this.saveFailed = failed;
+    this.tellListeners();
   }
 
   private show(plan: Plan): void {
     this.plan = plan;
+    this.tellListeners();
+  }
+
+  private tellListeners(): void {
     for (const listener of this.listeners) listener();
   }
 }

@@ -7,12 +7,12 @@ import {
   card,
   closePanel,
   drag,
+  OLD_PLAN_KEY,
   openItem,
   openPanel,
   openSettings,
   openWith,
   openWithSaved,
-  PLAN_KEY,
   panel,
   row,
   savedItems,
@@ -60,7 +60,7 @@ test.describe('a group’s dashboard', () => {
     let plan = addGroup(testPlan(items), 'status', 'Status');
     plan = addLabel(plan, 'to write', 'status', 'To write');
     plan = chooseDoneLabel(addLabel(plan, 'done', 'status', 'Done'), 'done');
-    await openWithSaved(page, { [PLAN_KEY]: JSON.stringify(plan) });
+    await openWithSaved(page, { [OLD_PLAN_KEY]: JSON.stringify(plan) });
   }
 
   async function openDashboard(page: Page, group: string): Promise<Locator> {

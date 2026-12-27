@@ -4,6 +4,7 @@ import { Drive } from '../google/drive';
 import { pickSharedFile } from '../google/picker';
 import { GoogleSignIn } from '../google/signIn';
 import type { PlanStore } from '../state/planStore';
+import { forgetLastSynced, loadLastSynced, saveLastSynced } from '../storage/lastSynced';
 import { savePlanKind } from '../storage/planKind';
 import { loadPlan, savePlan } from '../storage/planStorage';
 import { loadSharedPlan, saveSharedPlan } from '../storage/sharedPlan';
@@ -12,7 +13,7 @@ import { DriveBackups } from './driveBackups';
 import { ownPlanFile, type PlanFile, sharedPlanFile } from './driveFiles';
 import { DRIVE_SCOPE, GOOGLE_PROJECT } from './googleProject';
 import { readPlanFile } from './planFile';
-import { type Account, PlanSync, WrongAccountError } from './planSync';
+import { type Account, PlanSync, type SyncMemory, WrongAccountError } from './planSync';
 
 /** Puts the parts of syncing and backing up together for the plan that is open. */
 
@@ -74,7 +75,13 @@ const planFile = (kind: PlanKind): PlanFile =>
   kind === 'shared' ? sharedPlanFile(drive, loadSharedPlan()?.fileId ?? '') : ownPlanFile(drive, kind);
 
 export const createSync = (kind: PlanKind, store: PlanStore): PlanSync =>
-  new PlanSync(store, planFile(kind), account);
+  new PlanSync(store, planFile(kind), account, memoryOf(kind));
+
+/** Someone else's plan is shown just as it is in Drive, so there is nothing to remember. */
+const memoryOf = (kind: PlanKind): SyncMemory =>
+  kind === 'shared'
+    ? { load: () => null, save: () => {} }
+    : { load: () => loadLastSynced(kind), save: (at) => saveLastSynced(kind, at) };
 
 /** The plan as it is in Drive, for when this device's copy can't be read. */
 export async function readFromDrive(kind: PlanKind): Promise<Plan | null> {
@@ -85,7 +92,7 @@ export async function readFromDrive(kind: PlanKind): Promise<Plan | null> {
 
 /** Whether anything has been done to this account's real plan, here or on another device. */
 export async function isRealPlanUsed(): Promise<boolean> {
-  const here = loadPlan('real');
+  const here = await loadPlan('real');
   if (here.status === 'unreadable' || (here.status === 'loaded' && !isUntouched(here.plan))) return true;
   if (!signIn.getToken()) return false;
   const plan = await readFromDrive('real');
@@ -100,6 +107,7 @@ export function switchPlan(kind: PlanKind): void {
 
 export function disconnect(): void {
   signIn.disconnect();
+  forgetLastSynced();
   window.location.reload();
 }
 
@@ -118,7 +126,7 @@ export async function openSharedPlan(): Promise<void> {
   });
   if (!fileId) return;
   const file = await drive.getFile(fileId);
-  savePlan('shared', await sharedPlanFile(drive, fileId).read(fileId));
+  await savePlan('shared', await sharedPlanFile(drive, fileId).read(fileId));
   saveSharedPlan({ fileId, owner: file.owners?.[0]?.displayName ?? 'Someone' });
   switchPlan('shared');
 }

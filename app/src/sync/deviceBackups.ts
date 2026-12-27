@@ -1,6 +1,7 @@
 import { agedOut } from '../domain/backups';
 import type { OwnPlanKind, Plan } from '../domain/types';
 import { readPlan } from '../storage/planStorage';
+import { Table } from '../storage/table';
 
 /** Backups kept in this browser, taken by themselves as she works. */
 
@@ -13,10 +14,10 @@ export interface DeviceBackup {
   readonly plan: Plan;
 }
 
-const DATABASE = 'cadence.grid.backups';
-const TABLE = 'backups';
 const EVERY_MS = 5 * 60_000;
 const KEEP_BEFORE_REPLACING = 5;
+
+const table = new Table<DeviceBackup>('cadence.grid.backups', 'backups', 'id');
 
 export class DeviceBackups {
   private latest: DeviceBackup | undefined;
@@ -25,7 +26,7 @@ export class DeviceBackups {
 
   /** Newest first. */
   async list(): Promise<DeviceBackup[]> {
-    const all = await inTable<DeviceBackup[]>('readonly', (table) => table.getAll());
+    const all = await table.getAll();
     return all.filter(({ kind }) => kind === this.kind).sort((a, b) => b.takenAt - a.takenAt);
   }
 
@@ -52,7 +53,7 @@ export class DeviceBackups {
       isBeforeReplacing,
       plan,
     };
-    await inTable('readwrite', (table) => table.put(backup));
+    await table.put(backup);
     this.latest = backup;
     await this.clearOut(takenAt);
   }
@@ -66,48 +67,6 @@ export class DeviceBackups {
       ),
       ...backups.filter((backup) => backup.isBeforeReplacing).slice(KEEP_BEFORE_REPLACING),
     ];
-    for (const { id } of finished) await inTable('readwrite', (table) => table.delete(id));
-  }
-}
-
-let opening: Promise<IDBDatabase> | null = null;
-
-function openDatabase(): Promise<IDBDatabase> {
-  opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(TABLE, { keyPath: 'id' });
-    request.onsuccess = () => {
-      // Phones can close it while the app is in the background.
-      request.result.onclose = () => {
-        opening = null;
-      };
-      resolve(request.result);
-    };
-    request.onerror = () => reject(request.error);
-  }).catch((error: unknown) => {
-    opening = null;
-    throw error;
-  });
-  return opening;
-}
-
-/** Runs one request, and waits until what it wrote is safely stored. */
-async function inTable<T>(mode: IDBTransactionMode, ask: (table: IDBObjectStore) => IDBRequest): Promise<T> {
-  const transaction = await startTransaction(mode);
-  return new Promise((resolve, reject) => {
-    const request = ask(transaction.objectStore(TABLE));
-    transaction.oncomplete = () => resolve(request.result);
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error);
-  });
-}
-
-async function startTransaction(mode: IDBTransactionMode): Promise<IDBTransaction> {
-  try {
-    return (await openDatabase()).transaction(TABLE, mode);
-  } catch {
-    // It may have been closed without saying so. Opening it afresh is worth one more try.
-    opening = null;
-    return (await openDatabase()).transaction(TABLE, mode);
+    for (const { id } of finished) await table.delete(id);
   }
 }

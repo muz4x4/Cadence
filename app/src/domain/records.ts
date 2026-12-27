@@ -125,16 +125,42 @@ export const asUntouched = (plan: Plan): Plan =>
 export const withoutUntouched = (plan: Plan): Plan =>
   mapTables(plan, (records) => records.filter((record) => record.updatedAt !== UNTOUCHED));
 
+/** How long a deleted record is kept, so that every device hears that it has gone. */
+const KEEP_DELETED_MS = 365 * 86_400_000;
+
+const isOldDelete = ({ deletedAt, updatedAt }: SyncedRecord): boolean =>
+  deletedAt !== null && timeNow() - updatedAt > KEEP_DELETED_MS;
+
+/** Clears out what was deleted long ago. Returns the plan itself if there is nothing to clear. */
+export const withoutOldDeletes = (plan: Plan): Plan =>
+  COLLECTIONS.some((collection) => Object.values<SyncedRecord>(plan[collection]).some(isOldDelete))
+    ? mapTables(plan, (records) => records.filter((record) => !isOldDelete(record)))
+    : plan;
+
+/**
+ * For a device that hasn't synced for so long that deletes have been cleared since. Whatever it had synced
+ * by then, and `remote` no longer has, was deleted. What she has changed on it since then stays.
+ */
+export function withoutCleared(plan: Plan, remote: Plan, lastSyncedAt: number): Plan {
+  if (timeNow() - lastSyncedAt <= KEEP_DELETED_MS) return plan;
+  return mapTables(plan, (records, collection) =>
+    records.filter(({ id, updatedAt }) => remote[collection][id] || updatedAt > lastSyncedAt),
+  );
+}
+
 /** Whether nothing has been done to a plan on any device. */
 export const isUntouched = (plan: Plan): boolean =>
   COLLECTIONS.every((collection) =>
     Object.values<SyncedRecord>(plan[collection]).every((record) => record.updatedAt === UNTOUCHED),
   );
 
-function mapTables(plan: Plan, change: (records: SyncedRecord[]) => SyncedRecord[]): Plan {
+function mapTables(
+  plan: Plan,
+  change: (records: SyncedRecord[], collection: Collection) => SyncedRecord[],
+): Plan {
   let next = plan;
   for (const collection of COLLECTIONS) {
-    next = { ...next, [collection]: byId(change(Object.values<SyncedRecord>(plan[collection]))) };
+    next = { ...next, [collection]: byId(change(Object.values<SyncedRecord>(plan[collection]), collection)) };
   }
   return next;
 }

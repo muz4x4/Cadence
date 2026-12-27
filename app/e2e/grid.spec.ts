@@ -1,18 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { testPlan } from '../src/domain/testPlan';
 import {
   addToCell,
   card,
   cell,
   closePanel,
   drag,
+  OLD_PLAN_KEY,
   openItem,
   openPanel,
   openSettings,
   openWith,
   openWithSaved,
-  PLAN_KEY,
+  overwriteSavedPlan,
   row,
   savedItems,
+  savedPlan,
   THURSDAY,
   tick,
   unfold,
@@ -139,20 +142,82 @@ test('keeps changes after a reload', async ({ page }) => {
 });
 
 test('stops, and changes nothing, when the saved plan can’t be read', async ({ page }) => {
-  const damaged = '{"schemaVersion":1,"items":';
-  await openWithSaved(page, { [PLAN_KEY]: damaged });
+  await openWith(page);
+  const damaged = { schemaVersion: 1, items: {} };
+  await overwriteSavedPlan(page, damaged);
   await expect(page.getByRole('heading', { name: 'Your plan couldn’t be opened' })).toBeVisible();
-  expect(await page.evaluate((key) => localStorage.getItem(key), PLAN_KEY)).toBe(damaged);
+  expect(await savedPlan(page)).toEqual(damaged);
 });
 
 test('stops when another tab saves a plan this version can’t read', async ({ page, context }) => {
   await openWith(page);
-  const newer = '{"schemaVersion":2}';
+  const newer = { schemaVersion: 2 };
   const other = await context.newPage();
   await other.goto('/manifest.json');
-  await other.evaluate(([key, value]) => localStorage.setItem(key, value), [PLAN_KEY, newer] as const);
+  await overwriteSavedPlan(other, newer);
   await expect(page.getByRole('heading', { name: 'Your plan couldn’t be opened' })).toBeVisible();
-  expect(await page.evaluate((key) => localStorage.getItem(key), PLAN_KEY)).toBe(newer);
+  expect(await savedPlan(page)).toEqual(newer);
+});
+
+test('shows a change made in another tab', async ({ page, context }) => {
+  await openWith(page);
+  const other = await context.newPage();
+  await other.goto('/');
+  await addToCell(other, 'Logan', '8 Feb', ['From the other tab']);
+  await expect(card(page, 'From the other tab')).toBeVisible();
+});
+
+test('keeps a change even if the page is loaded again straight after it', async ({ page }) => {
+  await openWith(page);
+  await page.getByRole('button', { name: 'Add to Logan, 8 Feb', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name, then Enter' }).fill('Last moment');
+  await page.evaluate(() => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    window.location.reload();
+  });
+  await expect(card(page, 'Last moment')).toBeVisible();
+});
+
+test.describe('a plan from before version 0.6.0', () => {
+  const oldText = (page: Page) => page.evaluate((key) => localStorage.getItem(key), OLD_PLAN_KEY);
+
+  test('is moved to the new storage', async ({ page }) => {
+    await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+    await expect(card(page, 'Post')).toBeVisible();
+    expect(await savedItems(page, 'Post')).toHaveLength(1);
+    expect(await oldText(page)).toBeNull();
+    await page.reload();
+    await expect(card(page, 'Post')).toBeVisible();
+  });
+
+  test('is joined in if an old page went on saving it', async ({ page }) => {
+    await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+    await addToCell(page, 'Logan', '8 Feb', ['Added since']);
+    const old = JSON.stringify(testPlan({ 'On the old page': { date: THURSDAY, labelIds: ['mackenzie'] } }));
+    await page.evaluate(([key, text]) => localStorage.setItem(key, text), [OLD_PLAN_KEY, old] as const);
+    await page.reload();
+    for (const title of ['Post', 'Added since', 'On the old page']) {
+      await expect(card(page, title)).toBeVisible();
+    }
+  });
+
+  test('is left where it is if it can’t be read', async ({ page }) => {
+    const damaged = '{"schemaVersion":1,"items":';
+    await openWithSaved(page, { [OLD_PLAN_KEY]: damaged });
+    await expect(page.getByRole('heading', { name: 'Your plan couldn’t be opened' })).toBeVisible();
+    expect(await oldText(page)).toBe(damaged);
+  });
+});
+
+test('shows no other plan when the browser won’t open its storage', async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new Error('Not now');
+    };
+  });
+  await openWith(page, { Post: { date: THURSDAY, labelIds: ['mackenzie'] } });
+  await expect(page.getByRole('heading', { name: 'Your plan can’t be reached' })).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), OLD_PLAN_KEY)).toContain('Post');
 });
 
 test('starts afresh when what it remembers of the last view is damaged', async ({ page }) => {

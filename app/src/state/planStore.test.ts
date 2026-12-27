@@ -23,12 +23,12 @@ it('does not save when nothing changed', () => {
   expect(save).not.toHaveBeenCalled();
 });
 
-it('keeps the change on screen and reports it when saving fails', () => {
-  const store = new PlanStore(plan, () => {
+it('keeps the change on screen and reports it when saving fails', async () => {
+  const store = new PlanStore(plan, async () => {
     throw new Error('full');
   });
   store.run((current) => deleteItem(current, 'post'));
-  expect(store.getSaveFailed()).toBe(true);
+  await vi.waitFor(() => expect(store.getSaveFailed()).toBe(true));
   expect(store.getPlan().items.post?.deletedAt).not.toBeNull();
 });
 
@@ -41,18 +41,19 @@ it('shows a plan saved by another tab', () => {
   expect(save).not.toHaveBeenCalled();
 });
 
-it('joins unsaved changes with a plan saved by another tab', () => {
+it('joins unsaved changes with a plan saved by another tab', async () => {
   const both = testPlan({ mine: {}, theirs: {} });
   const save = vi.fn().mockImplementationOnce(() => {
     throw new Error('full');
   });
   const store = new PlanStore(both, save);
   store.run((current) => updateItem(current, 'mine', { title: 'My change' }));
+  await vi.waitFor(() => expect(store.getSaveFailed()).toBe(true));
   store.receive(updateItem(both, 'theirs', { title: 'Their change' }));
 
   expect(findLive(store.getPlan(), 'items', 'mine')?.title).toBe('My change');
   expect(findLive(store.getPlan(), 'items', 'theirs')?.title).toBe('Their change');
-  expect(store.getSaveFailed()).toBe(false);
+  await vi.waitFor(() => expect(store.getSaveFailed()).toBe(false));
   expect(save).toHaveBeenLastCalledWith(store.getPlan());
 });
 
@@ -133,15 +134,14 @@ describe('undo and redo', () => {
     expect(titleOf(store, 'new')).toBe('New');
   });
 
-  it('works on a change that couldn’t be saved', () => {
-    const save = vi.fn().mockImplementationOnce(() => {
-      throw new Error('full');
-    });
+  it('works on a change that couldn’t be saved', async () => {
+    const save = vi.fn().mockRejectedValueOnce(new Error('full'));
     const store = new PlanStore(plan, save);
     store.run(rename('Unsaved'));
+    await vi.waitFor(() => expect(store.getSaveFailed()).toBe(true));
     store.undo();
     expect(titleOf(store)).toBe('post');
-    expect(store.getSaveFailed()).toBe(false);
+    await vi.waitFor(() => expect(store.getSaveFailed()).toBe(false));
   });
 
   it('brings back everything after the whole plan is replaced', () => {

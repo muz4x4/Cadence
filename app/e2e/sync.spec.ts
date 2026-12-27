@@ -12,7 +12,7 @@ import {
   openSettings,
   openWith,
   openWithSaved,
-  PLAN_KEY,
+  overwriteSavedPlan,
   row,
   savedItems,
   THURSDAY,
@@ -256,8 +256,7 @@ test.describe('backups', () => {
     await openWith(page, POST);
     await openPlanAndDrive(page);
     await expect(page.getByRole('button', { name: /^Restore \d/ })).toHaveCount(1);
-    await page.evaluate((key) => localStorage.setItem(key, '{"schemaVersion":1,'), PLAN_KEY);
-    await page.reload();
+    await overwriteSavedPlan(page, { schemaVersion: 1 });
     await expect(page.getByRole('heading', { name: 'Your plan couldn’t be opened' })).toBeVisible();
     await page.getByRole('button', { name: /^Restore \d/ }).click();
     await page.getByRole('button', { name: 'Restore this backup' }).click();
@@ -270,8 +269,7 @@ test('gets a plan that can’t be read back from Google Drive', async ({ page })
   await openWith(page, POST);
   await connectDrive(page);
   const before = google.planIn('demo');
-  await page.evaluate((key) => localStorage.setItem(key, 'damaged'), PLAN_KEY);
-  await page.reload();
+  await overwriteSavedPlan(page, 'damaged');
   await page.getByRole('button', { name: 'Get it from Google Drive' }).click();
   await expect(card(page, 'Post')).toBeVisible();
   await synced(page);
