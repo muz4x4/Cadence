@@ -106,3 +106,10 @@ export type Tables = {
 
 /** Everything Kate has entered, with each collection's records kept by id. */
 export type Plan = Tables & { readonly schemaVersion: 1 };
+
+/**
+ * Which plan is open: one to practise in, her real one, or a view of someone else's. They are kept
+ * apart everywhere: in the browser, in Drive and in the backups.
+ */
+export type PlanKind = OwnPlanKind | 'shared';
+export type OwnPlanKind = 'demo' | 'real';

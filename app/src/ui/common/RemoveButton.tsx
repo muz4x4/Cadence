@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { type Collection, findLive } from '../../domain/records';
 import { archive, countUses, type RecordRef, remove } from '../../domain/removal';
-import { usePlan, useRun } from '../../state/PlanContext';
+import { useCanEdit, usePlan, useRun } from '../../state/PlanContext';
 import controls from './controls.module.css';
 import { Dialog } from './Dialog';
 
@@ -24,6 +24,9 @@ export function RemoveButton({ target, name, onRemoved, text }: RemoveButtonProp
   const isArchived = findLive(usePlan(), target.collection, target.id)?.archived === true;
   const verb = isArchived ? 'Delete' : 'Remove';
   const [isAsking, setIsAsking] = useState(false);
+  const canEdit = useCanEdit();
+  if (!canEdit) return null;
+
   const finish = (action: typeof archive) => {
     run((plan) => action(plan, target));
     setIsAsking(false);

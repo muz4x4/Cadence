@@ -67,7 +67,7 @@ function amend(plan: Plan, collection: Collection, id: string, changes: object):
   return rewriteRecord(plan, collection, record, changes);
 }
 
-/** Changes a record even if it has been deleted. Only undo needs that. */
+/** Changes a record even if it has been deleted. Only undo and restoring a backup need that. */
 export function rewriteRecord(
   plan: Plan,
   collection: Collection,
@@ -88,12 +88,68 @@ function put(plan: Plan, collection: Collection, record: SyncedRecord): Plan {
   return { ...plan, [collection]: { ...plan[collection], [record.id]: record } };
 }
 
-/** Joins two copies of a plan, keeping the newer version of each record. */
+/**
+ * Joins two copies of a plan, keeping the newer version of each record. Either way round gives the
+ * same records, so two devices always settle on the same plan. Returns `a` itself if `b` adds nothing.
+ */
 export function mergePlans(a: Plan, b: Plan): Plan {
-  return COLLECTIONS.reduce((plan, collection) => {
-    const newer = Object.values<SyncedRecord>(b[collection]).filter(
-      (record) => record.updatedAt > (plan[collection][record.id]?.updatedAt ?? 0),
+  let plan = a;
+  for (const collection of COLLECTIONS) {
+    const current: Readonly<Record<string, SyncedRecord>> = a[collection];
+    const newer = Object.values<SyncedRecord>(b[collection]).filter((record) =>
+      supersedes(record, current[record.id]),
     );
-    return newer.reduce((next, record) => put(next, collection, record), plan);
-  }, a);
+    if (newer.length) plan = { ...plan, [collection]: { ...current, ...byId(newer) } };
+  }
+  return plan;
+}
+
+const byId = (records: readonly SyncedRecord[]): Record<string, SyncedRecord> =>
+  Object.fromEntries(records.map((record) => [record.id, record]));
+
+function supersedes(record: SyncedRecord, other: SyncedRecord | undefined): boolean {
+  if (!other || record.updatedAt !== other.updatedAt) return record.updatedAt > (other?.updatedAt ?? 0);
+  // Two devices changed it in the same millisecond. Any rule will do, as long as both follow it.
+  return record !== other && JSON.stringify(record) > JSON.stringify(other);
+}
+
+/** Older than any real change, so what a new device starts with never beats something Kate has done. */
+const UNTOUCHED = 1;
+
+/** Marks everything in a plan as what the device started with. */
+export const asUntouched = (plan: Plan): Plan =>
+  mapTables(plan, (records) => records.map((record) => ({ ...record, updatedAt: UNTOUCHED })));
+
+/** Leaves out whatever the device started with and nobody has changed. */
+export const withoutUntouched = (plan: Plan): Plan =>
+  mapTables(plan, (records) => records.filter((record) => record.updatedAt !== UNTOUCHED));
+
+function mapTables(plan: Plan, change: (records: SyncedRecord[]) => SyncedRecord[]): Plan {
+  let next = plan;
+  for (const collection of COLLECTIONS) {
+    next = { ...next, [collection]: byId(change(Object.values<SyncedRecord>(plan[collection]))) };
+  }
+  return next;
+}
+
+/**
+ * Makes a plan look like `target`, as a set of changes made now. That way the other devices follow,
+ * instead of putting back what they still have.
+ */
+export function replacePlan(plan: Plan, target: Plan): Plan {
+  return COLLECTIONS.reduce((next, collection) => {
+    const wanted: Readonly<Record<string, SyncedRecord>> = target[collection];
+    const removed = Object.keys(plan[collection]).filter((id) => !wanted[id]);
+    return Object.values(wanted).reduce(
+      (changed, record) => restoreRecord(changed, collection, record),
+      removed.reduce((changed, id) => deleteRecord(changed, collection, id), next),
+    );
+  }, plan);
+}
+
+function restoreRecord(plan: Plan, collection: Collection, wanted: SyncedRecord): Plan {
+  const current: SyncedRecord | undefined = plan[collection][wanted.id];
+  if (!current) return wanted.deletedAt ? plan : rewriteRecord(plan, collection, wanted, {});
+  const { updatedAt: _updatedAt, ...changes } = wanted;
+  return hasChanges(current, changes) ? rewriteRecord(plan, collection, current, changes) : plan;
 }

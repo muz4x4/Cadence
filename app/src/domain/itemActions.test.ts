@@ -7,6 +7,7 @@ import {
   deleteItem,
   duplicateItem,
   editItem,
+  freeOrphans,
   makeOwnItem,
   moveInside,
   moveOnGrid,
@@ -20,7 +21,7 @@ import {
   updateItem,
 } from './itemActions';
 import { byPosition } from './order';
-import { findLive, liveRecords, updateRecord } from './records';
+import { findLive, liveRecords, mergePlans, updateRecord } from './records';
 import { testPlan } from './testPlan';
 import type { Item, Plan, TimeScale } from './types';
 
@@ -369,5 +370,17 @@ describe('editItem', () => {
     const after = { ...before, date: '0027-02-11', endDate: null };
     expect(problemWith(after)).toMatch(/year/);
     expect(editItem(plan, 'post', before, after)).toBe(plan);
+  });
+});
+
+describe('freeOrphans', () => {
+  it('makes a sub-item its own item once its parent has gone', () => {
+    const plan = testPlan({ parent: { date: '2027-02-11' }, kept: {} });
+    const withSub = addSubItem(plan, 'sub', 'parent', 'Added elsewhere');
+    // Another device deleted the parent before it knew of the sub-item.
+    const merged = freeOrphans(mergePlans(withSub, deleteItem(plan, 'parent')));
+    expect(findLive(merged, 'items', 'sub')).toMatchObject({ parentId: null, title: 'Added elsewhere' });
+    expect(freeOrphans(merged)).toBe(merged);
+    expect(freeOrphans(withSub)).toBe(withSub);
   });
 });

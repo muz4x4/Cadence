@@ -1,5 +1,6 @@
 import { redoStep, type Step, stepBetween, undoStep } from '../domain/history';
-import { mergePlans } from '../domain/records';
+import { freeOrphans } from '../domain/itemActions';
+import { mergePlans, withoutUntouched } from '../domain/records';
 import type { Plan } from '../domain/types';
 
 /** A change to the plan: one of the domain actions with its details filled in. */
@@ -9,7 +10,7 @@ const MAX_STEPS = 50;
 
 /**
  * Holds the current plan, saves every change, and remembers the last ones so they can be undone. It
- * knows nothing about React or where the plan is kept, so sync can be added around it.
+ * knows nothing about React or where the plan is kept, so syncing is built around it.
  */
 export class PlanStore {
   private readonly listeners = new Set<() => void>();
@@ -20,6 +21,8 @@ export class PlanStore {
   constructor(
     private plan: Plan,
     private readonly save: (plan: Plan) => void,
+    /** False for someone else's plan. Nothing done here can then change it. */
+    readonly canEdit = true,
   ) {}
 
   readonly getPlan = (): Plan => this.plan;
@@ -35,7 +38,7 @@ export class PlanStore {
   /** Makes a change and returns the plan that results. */
   readonly run = (change: PlanChange): Plan => {
     const before = this.plan;
-    const next = change(before);
+    const next = this.canEdit ? change(before) : before;
     if (next === before) return next;
     this.undoable = [...this.undoable, stepBetween(before, next)].slice(-MAX_STEPS);
     this.redoable = [];
@@ -61,9 +64,15 @@ export class PlanStore {
 
   /** Takes in the plan that another tab has saved. */
   readonly receive = (saved: Plan): void => {
-    // Changes that couldn't be saved here exist nowhere else, so they are joined in, not replaced.
-    if (this.saveFailed) this.keep(mergePlans(saved, this.plan));
-    else this.show(saved);
+    // Anything here that the other tab hadn't seen, or that couldn't be saved, is joined in.
+    const joined = mergePlans(saved, this.plan);
+    if (joined === saved) this.show(saved);
+    else this.keep(joined);
+  };
+
+  /** Joins in a plan that came from another device. Someone else's plan is simply shown as it is. */
+  readonly join = (remote: Plan): void => {
+    this.keep(this.canEdit ? freeOrphans(mergePlans(remote, withoutUntouched(this.plan))) : remote);
   };
 
   private keep(plan: Plan): void {

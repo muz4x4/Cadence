@@ -5,6 +5,7 @@ import { subItemsOf } from '../../domain/grid';
 import { canHoldSubItems } from '../../domain/itemActions';
 import type { Item } from '../../domain/types';
 import { describeDays, describeWhen } from '../../domain/when';
+import { useCanEdit } from '../../state/PlanContext';
 import styles from './Card.module.css';
 import { useCardSettings } from './CardContext';
 import { useDragState } from './DragContext';
@@ -45,7 +46,7 @@ interface CardProps {
 export function Card({ item, cell, bar, mark }: CardProps) {
   const id = `${item.id} ${cell?.rowId} ${bar ? 'bar' : cell?.column}`;
   const source: DragSource = { kind: 'item', itemId: item.id, cell, isBar: bar !== undefined };
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id, data: source });
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id, data: source, disabled: !useCanEdit() });
   const { target } = useDragState();
   const zone = dropZone({ kind: 'card', itemId: item.id, canHoldSubItems: canHoldSubItems(item) });
 
@@ -83,7 +84,11 @@ interface EdgeProps {
 /** One end of a card. Dragging it makes the item longer or shorter, and tapping it opens the item. */
 function Edge({ id, itemId, edge, cell }: EdgeProps) {
   const source: DragSource = { kind: 'edge', itemId, edge, cell };
-  const { setNodeRef, listeners } = useDraggable({ id: `${id} ${edge}`, data: source });
+  const { setNodeRef, listeners } = useDraggable({
+    id: `${id} ${edge}`,
+    data: source,
+    disabled: !useCanEdit(),
+  });
   const { onOpen } = useCardSettings();
   return (
     <button
@@ -191,7 +196,11 @@ interface SubCardProps {
 function SubCard({ item, idPrefix, mark }: SubCardProps) {
   const { colourFacet, onOpen } = useCardSettings();
   const source: DragSource = { kind: 'sub-item', itemId: item.id };
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: `${idPrefix} ${item.id}`, data: source });
+  const { setNodeRef, listeners, isDragging } = useDraggable({
+    id: `${idPrefix} ${item.id}`,
+    data: source,
+    disabled: !useCanEdit(),
+  });
   return (
     <div
       ref={setNodeRef}

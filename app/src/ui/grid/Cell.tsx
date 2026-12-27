@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import type { RowId } from '../../domain/facets';
 import type { Item } from '../../domain/types';
+import { useCanEdit } from '../../state/PlanContext';
 import { Card, insertMark } from '../cards/Card';
 import { useDragState } from '../cards/DragContext';
 import { isSameCell } from '../cards/dragTypes';
@@ -31,6 +32,7 @@ export function Cell(props: CellProps) {
   const { rowId, column, gridColumn, items, lanes, isToday, isLanding, addLabel, isAdding } = props;
   const { onStartAdding, onStopAdding, onAdd } = props;
   const cell = { rowId, column };
+  const canEdit = useCanEdit();
   const { target } = useDragState();
   const beforeId = target?.kind === 'place in cell' && isSameCell(target, cell) ? target.beforeId : undefined;
 
@@ -46,9 +48,8 @@ export function Cell(props: CellProps) {
         {items.map((item, index) => (
           <Card key={item.id} item={item} cell={cell} mark={insertMark(items, index, beforeId)} />
         ))}
-        {isAdding ? (
-          <QuickAdd label="Name, then Enter" onAdd={onAdd} onDone={onStopAdding} />
-        ) : (
+        {isAdding && <QuickAdd label="Name, then Enter" onAdd={onAdd} onDone={onStopAdding} />}
+        {canEdit && !isAdding && (
           <button type="button" className={styles.add} aria-label={addLabel} onClick={onStartAdding}>
             <Plus size={16} />
           </button>

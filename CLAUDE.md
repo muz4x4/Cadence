@@ -6,7 +6,7 @@ Planning app for a multi-campus church's comms director (Kate). TypeScript and R
 - `app/` is the source. `app/README.md` explains the code.
 - `index.html`, `assets/`, `manifest.json` and the icons in the top folder are built from it. Never edit them by hand.
 - `privacy.html` is the policy that the Google sign-in set-up links to. Keep it at that address.
-- The first Cadence, a single HTML file, was removed after commit `631fd98`. Its Google Drive sync and backups are in `index.html` there, with tests in `tests/`: the starting point for building them here.
+- The first Cadence, a single HTML file, was removed after commit `631fd98`.
 
 ## Releasing
 1. Work on a branch. Raise `version` in `app/package.json`.
@@ -18,19 +18,23 @@ Planning app for a multi-campus church's comms director (Kate). TypeScript and R
 - Say what you checked and what still needs a real iPhone, or a real Google sign-in.
 
 ## The code
-- Keep the layers apart: rules and actions in `src/domain`, saving in `src/storage`, screens in `src/ui`. No unused code.
+- Keep the layers apart: rules and actions in `src/domain`, saving in `src/storage`, Google in `src/google`, syncing and backups in `src/sync`, screens in `src/ui`. No unused code.
 
 ## Rules that protect Kate's plan
-- No real plan goes in until sync and backups are built and tested. Kate is entering test data.
+- No real plan goes in until Muz or Kate has checked syncing and a restore on real devices with a real Google sign-in.
+- The demo plan, the real plan and a plan shared by someone else have separate browser storage, Drive files and backups. Never move data between them.
+- A shared plan is view only. It must never be written to, whatever access its owner gave.
 - If the saved plan can't be read, stop: no saving, backing up or syncing until a good copy is loaded. Sample data is only for a brand new device.
 - Plans made by older versions must still load. A change to the shape of the data needs a conversion step.
-- Two devices will edit the same plan. Sync merges record by record using each one's `updatedAt`, so never replace that with whole-file overwrites.
+- Two devices edit the same plan. Sync merges record by record using each one's `updatedAt`, so never replace that with whole-file overwrites.
+- Replacing the whole plan (a restore or reset) goes through `replacePlan`, so that other devices follow instead of putting the old one back.
 - Google permission stays at `drive.file` only. Ask Muz before adding any other.
 - This repo is public. Sample data and screenshots must use demo content, never the real plan.
 
 ## Gotchas
 - Never rename this repo. It changes the app's web address, and plans on installed copies do not move with it.
-- The Google client ID and Picker API key in the old code are meant to be public. The key is restricted to `muz4x4.github.io` and the Picker API, so it fails elsewhere, including localhost.
+- The Google client ID and Picker API key in `src/sync/googleProject.ts` are meant to be public. The key is restricted to `muz4x4.github.io` and the Picker API, so it fails elsewhere, including localhost.
+- Google's file list (`src/google/picker.ts`) is the only script loaded from another site, and only when someone opens a plan shared with them. Add no others.
 - All of Muz's apps share the `muz4x4.github.io` browser storage. Keep the `cadence.grid.` prefix and never clear storage you did not create.
 - Cadence plans and schedules only. It does not publish posts or store assets.
 

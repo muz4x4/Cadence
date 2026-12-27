@@ -25,6 +25,11 @@
   overflow-wrap: anywhere;
 }
 
+/* When it is only to look at, there is no button on the right. */
+.tag:has(:disabled) {
+  padding-right: 10px;
+}
+
 .tag button {
   display: grid;
   flex: none;

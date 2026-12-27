@@ -1,7 +1,7 @@
 import { subItemsOf } from '../../domain/grid';
 import { addSubItem, reorderItem } from '../../domain/itemActions';
 import { newId } from '../../domain/records';
-import { usePlan, useRun } from '../../state/PlanContext';
+import { useCanEdit, usePlan, useRun } from '../../state/PlanContext';
 import { QuickAdd } from '../common/QuickAdd';
 import { RemoveButton } from '../common/RemoveButton';
 import { SortableList, SortableRow } from '../common/SortableList';
@@ -11,6 +11,9 @@ import styles from './Editors.module.css';
 export function SubItemList({ parentId, onOpen }: { parentId: string; onOpen: (itemId: string) => void }) {
   const run = useRun();
   const subItems = subItemsOf(usePlan(), parentId);
+
+  const canEdit = useCanEdit();
+  if (!canEdit && !subItems.length) return null;
 
   return (
     <section className={styles.section} aria-label="Sub-items">

@@ -443,7 +443,7 @@ const VIEWS: readonly {
 export function samplePlan(today: IsoDate): Plan {
   const monday = startOfWeek(today);
   const on = ([week, weekday]: Slot): IsoDate => addDays(monday, week * 7 + weekday);
-  let plan = addLists(EMPTY_PLAN, on);
+  let plan = addProjectsAndViews(starterPlan(), on);
   let count = 0;
 
   const add = (
@@ -514,8 +514,9 @@ export function samplePlan(today: IsoDate): Plan {
   return plan;
 }
 
-function addLists(empty: Plan, on: (slot: Slot) => IsoDate): Plan {
-  let plan = empty;
+/** What a real plan starts with: the label groups, and nothing in them to clear out. */
+export function starterPlan(): Plan {
+  let plan = EMPTY_PLAN;
   for (const [group, labels] of Object.entries(GROUPS)) {
     const groupId = idFor('group', group);
     plan = addGroup(plan, groupId, group);
@@ -525,8 +526,11 @@ function addLists(empty: Plan, on: (slot: Slot) => IsoDate): Plan {
     }
   }
   plan = chooseDoneLabel(plan, idFor('label', 'Done'));
-  plan = choosePriorityGroup(plan, idFor('group', 'Priority'));
+  return choosePriorityGroup(plan, idFor('group', 'Priority'));
+}
 
+function addProjectsAndViews(lists: Plan, on: (slot: Slot) => IsoDate): Plan {
+  let plan = lists;
   for (const { name, colour, start, end, archived = false } of PROJECTS) {
     const id = idFor('project', name);
     const details = { colour, start: on(start), end: on(end), archived };

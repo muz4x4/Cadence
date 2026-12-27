@@ -5,10 +5,12 @@ import { addProject, type ListName, moveInList } from '../../domain/listActions'
 import { byOrder } from '../../domain/order';
 import { activeRecords, newId, updateRecord } from '../../domain/records';
 import type { SavedView, ViewSettings } from '../../domain/types';
-import { usePlan, useRun } from '../../state/PlanContext';
+import { useCanEdit, usePlan, useRun } from '../../state/PlanContext';
+import { useSyncServices } from '../../state/SyncContext';
 import { ColourDot } from '../common/ColourDot';
 import controls from '../common/controls.module.css';
 import { NameButton } from '../common/NameButton';
+import { PLAN_NAMES } from '../common/planNames';
 import { RemoveButton } from '../common/RemoveButton';
 import { SortableList, SortableRow } from '../common/SortableList';
 import { Fold } from './Fold';
@@ -36,6 +38,8 @@ export function Menu(props: MenuProps) {
   const { onOpenView, onShowAll, onShowProject, onOpenDashboard, onEditProject, onOpenSettings } = props;
   const plan = usePlan();
   const run = useRun();
+  const canEdit = useCanEdit();
+  const { kind } = useSyncServices();
 
   const views = activeRecords(plan, 'views').sort(byOrder);
   const starred = views.filter((view) => view.starred);
@@ -130,17 +134,19 @@ export function Menu(props: MenuProps) {
                   name={name}
                   isCurrent={isShownProject(id)}
                   actions={
-                    <span className={styles.actions}>
-                      <button
-                        type="button"
-                        className={controls.iconButton}
-                        aria-label={`Edit ${name}`}
-                        onClick={() => onEditProject(id)}
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <RemoveButton target={{ collection: 'projects', id }} name={name} />
-                    </span>
+                    canEdit && (
+                      <span className={styles.actions}>
+                        <button
+                          type="button"
+                          className={controls.iconButton}
+                          aria-label={`Edit ${name}`}
+                          onClick={() => onEditProject(id)}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <RemoveButton target={{ collection: 'projects', id }} name={name} />
+                      </span>
+                    )
                   }
                 >
                   <button
@@ -167,7 +173,9 @@ export function Menu(props: MenuProps) {
           <Settings size={16} />
           Settings
         </button>
-        <p>v{__APP_VERSION__} · Sample data only for now</p>
+        <p>
+          v{__APP_VERSION__} · {PLAN_NAMES[kind]}
+        </p>
       </footer>
     </Sidebar>
   );
@@ -181,6 +189,7 @@ interface ViewRowProps {
 
 function ViewRow({ view, isCurrent, onOpen }: ViewRowProps) {
   const run = useRun();
+  const canEdit = useCanEdit();
   const { id, name, starred } = view;
   return (
     <SortableRow
@@ -188,18 +197,20 @@ function ViewRow({ view, isCurrent, onOpen }: ViewRowProps) {
       name={name}
       isCurrent={isCurrent}
       actions={
-        <span className={styles.actions}>
-          <button
-            type="button"
-            className={controls.iconButton}
-            aria-label={`Star ${name}`}
-            aria-pressed={starred}
-            onClick={() => run((plan) => updateRecord(plan, 'views', id, { starred: !starred }))}
-          >
-            <Star size={15} fill={starred ? 'currentColor' : 'none'} />
-          </button>
-          <RemoveButton target={{ collection: 'views', id }} name={name} />
-        </span>
+        canEdit && (
+          <span className={styles.actions}>
+            <button
+              type="button"
+              className={controls.iconButton}
+              aria-label={`Star ${name}`}
+              aria-pressed={starred}
+              onClick={() => run((plan) => updateRecord(plan, 'views', id, { starred: !starred }))}
+            >
+              <Star size={15} fill={starred ? 'currentColor' : 'none'} />
+            </button>
+            <RemoveButton target={{ collection: 'views', id }} name={name} />
+          </span>
+        )
       }
     >
       <button type="button" className={styles.link} aria-current={isCurrent} onClick={onOpen}>

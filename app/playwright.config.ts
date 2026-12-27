@@ -18,6 +18,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     locale: 'en-AU',
     timezoneId: 'Australia/Brisbane',
+    // So that the pretend Google sees every request. One test turns it back on.
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'laptop', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } },
