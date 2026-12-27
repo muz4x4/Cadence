@@ -27,8 +27,8 @@ test.beforeEach(async ({ page }) => {
   await google.connect(page);
 });
 
-const syncButton = (page: Page) =>
-  page.getByRole('button', { name: /^(Synced|Syncing|Waiting|Sign in|Problem|Offline|Connect)/ });
+/** The traffic light. Its words change, so it is found by its colour. */
+const syncButton = (page: Page) => page.locator('button[data-light]');
 const synced = (page: Page) => expect(syncButton(page)).toHaveText(/^Synced/);
 
 async function openPlanAndDrive(page: Page) {
@@ -157,6 +157,7 @@ test('keeps the demo and real plans apart', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Demo plan: for practice/ })).toHaveCount(0);
   await expect(row(page, 'Redlands')).toBeVisible();
   await expect(card(page, 'Post')).toHaveCount(0);
+  await closePanel(page, 'Menu');
   await addToCell(page, 'Mackenzie', '8 Feb', ['For real']);
   await synced(page);
   await expect
@@ -170,6 +171,18 @@ test('keeps the demo and real plans apart', async ({ page }) => {
   await expect(card(page, 'For real')).toHaveCount(0);
   await synced(page);
   expect(titlesInDrive('demo')).toEqual(['Post']);
+});
+
+test('a tab keeps to its own plan when another tab changes plans', async ({ page, context }) => {
+  await openWith(page, POST);
+  const other = await context.newPage();
+  await other.goto('/');
+  await openPlanAndDrive(other);
+  await other.getByRole('button', { name: 'Real plan', exact: true }).click();
+  await expect(other.getByRole('button', { name: /^Demo plan: for practice/ })).toHaveCount(0);
+  await page.reload();
+  await expect(card(page, 'Post')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Demo plan: for practice/ })).toBeVisible();
 });
 
 test.describe('backups', () => {
@@ -263,6 +276,7 @@ test('shows someone else’s plan without letting it be changed', async ({ page 
   await expect(card(page, 'Post').filter({ hasText: /^Post/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Add to/ })).toHaveCount(0);
+  await closePanel(page, 'Menu');
   await openItem(page, 'Easter post');
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);

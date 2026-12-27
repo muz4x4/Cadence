@@ -24,7 +24,13 @@ export function startSync(store: PlanStore, sync: PlanSync, backups: Backups | n
   for (const event of ['pointerdown', 'keydown', 'wheel', 'touchmove']) {
     window.addEventListener(event, () => (lastTouchedAt = performance.now()), { passive: true });
   }
-  const isPaused = () => !isBusy() && performance.now() - lastTouchedAt > PAUSE_MS;
+  // What couldn't be saved here exists only on this page.
+  const mayLeave = () => !store.getSaveFailed() && !isBusy();
+  /** Renews the sign-in, unless she starts doing something first. */
+  const renew = () => {
+    const startedAt = performance.now();
+    if (mayLeave()) signIn.renewQuietly(() => mayLeave() && lastTouchedAt < startedAt);
+  };
 
   store.subscribe(sync.noteChange);
   window.addEventListener('online', () => check(sync.sync()));
@@ -32,7 +38,7 @@ export function startSync(store: PlanStore, sync: PlanSync, backups: Backups | n
     // On the way out as well, so that what she has just done isn't left waiting on this device.
     check(sync.sync());
     backUpOnDevice();
-    if (!document.hidden) signIn.renewQuietly(() => !isBusy());
+    if (!document.hidden) renew();
   };
   document.addEventListener('visibilitychange', onShownOrHidden);
   setInterval(() => {
@@ -40,16 +46,17 @@ export function startSync(store: PlanStore, sync: PlanSync, backups: Backups | n
   }, CHECK_EVERY_MS);
   setInterval(() => {
     backUpOnDevice();
-    if (isPaused()) signIn.renewQuietly(isPaused);
+    if (performance.now() - lastTouchedAt > PAUSE_MS) renew();
   }, HOUSEKEEPING_EVERY_MS);
 
   // Before the first sync, so that there is a copy of this device's plan as it was.
   Promise.resolve(backUpOnDevice()).then(() => check(sync.sync()));
-  signIn.renewQuietly(() => !isBusy());
+  renew();
   // Asks the browser not to clear the plan when it runs short of space.
   navigator.storage?.persist?.();
 }
 
+const BUSY = 'dialog[open], input:not([type="checkbox"]):focus, textarea:focus';
+
 /** Whether leaving the page now would interrupt her. */
-const isBusy = (): boolean =>
-  document.hidden || document.querySelector('dialog[open], input:focus, textarea:focus') !== null;
+const isBusy = (): boolean => document.hidden || document.querySelector(BUSY) !== null;

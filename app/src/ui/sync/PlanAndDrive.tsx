@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Plan, PlanKind } from '../../domain/types';
+import { useSaveFailed } from '../../state/PlanContext';
 import { useSyncServices, useSyncStatus } from '../../state/SyncContext';
 import { loadSharedPlan } from '../../storage/sharedPlan';
 import type { SyncState } from '../../sync/planSync';
@@ -33,11 +34,14 @@ export function PlanAndDrive({ onRestore, onOpenShared }: PlanAndDriveProps) {
 function PlanChoice({ onOpenShared }: { onOpenShared: () => void }) {
   const { kind } = useSyncServices();
   const shared = loadSharedPlan();
+  // Changing plans loads the page again, which would lose anything that couldn't be saved.
+  const saveFailed = useSaveFailed();
   const choice = (option: PlanKind, name: string) => (
     <button
       type="button"
       className={controls.button}
       aria-pressed={option === kind}
+      disabled={saveFailed}
       onClick={() => option !== kind && switchPlan(option)}
     >
       {name}
@@ -53,7 +57,12 @@ function PlanChoice({ onOpenShared }: { onOpenShared: () => void }) {
       </div>
       <p>Each plan has its own file and backups, so nothing in one ever reaches another.</p>
       {signIn.isConnected() && (
-        <button type="button" className={`${controls.button} ${controls.start}`} onClick={onOpenShared}>
+        <button
+          type="button"
+          className={`${controls.button} ${controls.start}`}
+          disabled={saveFailed}
+          onClick={onOpenShared}
+        >
           Look at a plan shared with me…
         </button>
       )}

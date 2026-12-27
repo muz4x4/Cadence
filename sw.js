@@ -1,16 +1,14 @@
 /**
  * Keeps a copy of the app, so that it opens without the internet. With the internet, the latest version
- * is always used. It never touches the plan, or anything sent to Google.
+ * is used. It never touches the plan, or anything sent to Google.
  */
 const CACHE = 'cadence.grid.app';
 const HOME = new URL('./', self.registration.scope).href;
+/** After this long on a weak signal, it opens the copy instead. */
+const PATIENCE_MS = 4000;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    fetch(HOME, { cache: 'no-cache' })
-      .then(keep)
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(fetchHome().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
@@ -21,25 +19,26 @@ self.addEventListener('fetch', (event) => {
   if (method !== 'GET') return;
   if (mode === 'navigate' && (address === HOME || address === `${HOME}index.html`)) {
     event.respondWith(openHome(event));
-  } else if (address.startsWith(HOME)) {
-    event.respondWith(
-      fetch(event.request).catch(async () => (await caches.match(address)) ?? Response.error()),
-    );
+  } else if (address.startsWith(`${HOME}assets/`)) {
+    // A new version's files have new names, so a copy is never out of date.
+    event.respondWith(findCopy(address).then((copy) => copy ?? fetch(event.request)));
   }
 });
 
 async function openHome(event) {
-  try {
-    const page = await fetch(event.request);
-    if (page.ok) event.waitUntil(keep(page.clone()));
-    return page;
-  } catch {
-    return (await caches.match(HOME)) ?? Response.error();
-  }
+  const latest = fetchHome();
+  event.waitUntil(latest.catch(() => {}));
+  const copy = await findCopy(HOME);
+  if (!copy) return latest.catch(() => fetch(event.request));
+  const patience = new Promise((resolve) => setTimeout(resolve, PATIENCE_MS, copy));
+  return Promise.race([latest.catch(() => copy), patience]);
 }
 
-/** Stores the page with the files it names, and lets go of an older version's. */
-async function keep(page) {
+const findCopy = async (address) => (await caches.open(CACHE)).match(address);
+
+/** Fetches the page and keeps a copy, with the files it names. Lets go of an older version's. */
+async function fetchHome() {
+  const page = await fetch(HOME, { cache: 'no-cache' });
   if (!page.ok) throw new Error('The app could not be fetched');
   const html = await page.clone().text();
   const files = [...html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map(([, path]) => new URL(path, HOME).href);
@@ -47,8 +46,9 @@ async function keep(page) {
   const kept = (await cache.keys()).map((request) => request.url);
   // The page goes in last, so that it is never there without its files.
   await cache.addAll(files.filter((file) => !kept.includes(file)));
-  await cache.put(HOME, page);
+  await cache.put(HOME, page.clone());
   await Promise.all(
     kept.filter((file) => file !== HOME && !files.includes(file)).map((file) => cache.delete(file)),
   );
+  return page;
 }

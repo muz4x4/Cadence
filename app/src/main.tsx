@@ -44,6 +44,10 @@ if (loaded.status === 'unreadable') {
     </PlanProvider>,
   );
   startSync(store, sync, backups);
+  window.addEventListener('pageshow', ({ persisted }) => {
+    // The Back button can bring back this page as it was, unaware of anything saved since.
+    if (persisted) window.location.reload();
+  });
   onPlanSavedElsewhere(kind, () => {
     const latest = loadPlan(kind);
     if (latest.status === 'loaded') store.receive(latest.plan);

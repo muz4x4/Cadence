@@ -86,19 +86,27 @@ export function App() {
     }
   };
 
-  /** Swaps the whole plan for another, on every device. The one it replaces is backed up first. */
-  const replaceEverything = async (target: Plan) => {
-    try {
-      await backups?.onDevice.takeBeforeReplacing(plan);
-    } catch (error) {
-      // She can still undo it, and may be restoring because this device is in trouble.
-      console.warn(error);
-    }
+  /** Swaps the whole plan for another, on every device. */
+  const replaceEverything = (target: Plan) => {
     const replaced = run((current) => replacePlan(current, target));
     setToast({
       text: 'Everything has been replaced.',
       action: { label: 'Undo', lastsUntilAfter: replaced, run: undo },
     });
+  };
+
+  /** Backs up what is there first, and asks again if that can't be done. */
+  const backUpAndReplace = async (target: Plan) => {
+    try {
+      await backups?.onDevice.takeBeforeReplacing(plan);
+      replaceEverything(target);
+    } catch (error) {
+      console.warn(error);
+      setToast({
+        text: 'Nothing has changed, because the plan here couldn’t be backed up first.',
+        action: { label: 'Replace anyway', lastsUntilAfter: plan, run: () => replaceEverything(target) },
+      });
+    }
   };
 
   const showSharedPlan = async () => {
@@ -315,10 +323,10 @@ export function App() {
       {editing?.kind === 'settings' && (
         <SettingsDialog
           startsAtPlan={editing.atPlan}
-          onReset={() => replaceEverything(samplePlan(today))}
+          onReset={() => backUpAndReplace(samplePlan(today))}
           onRestore={(backup) => {
             closeEditor();
-            replaceEverything(backup);
+            backUpAndReplace(backup);
           }}
           onOpenShared={showSharedPlan}
           onClose={closeEditor}

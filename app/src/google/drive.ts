@@ -65,9 +65,7 @@ export class Drive {
 
   getFile = (id: string): Promise<DriveFile> => this.json('GET', `${FILES}/${id}?fields=${FIELDS}`);
 
-  async read(id: string): Promise<string> {
-    return (await this.request('GET', `${FILES}/${id}?alt=media`)).text();
-  }
+  read = (id: string): Promise<string> => this.request('GET', `${FILES}/${id}?alt=media`);
 
   createFolder(name: string, marks: Marks): Promise<DriveFile> {
     const details = JSON.stringify({ name, mimeType: FOLDER, appProperties: marks });
@@ -101,36 +99,43 @@ export class Drive {
   }
 
   private async json<T>(method: string, url: string, body?: string, type?: string): Promise<T> {
-    return (await this.request(method, url, body, type)).json();
+    return JSON.parse(await this.request(method, url, body, type));
   }
 
-  private async request(method: string, url: string, body?: string, type?: string): Promise<Response> {
+  /** Returns what Drive answered. A connection lost partway through counts as being offline. */
+  private async request(method: string, url: string, body?: string, type?: string): Promise<string> {
     const token = this.signIn.getToken();
     if (!token) throw new DriveError('signed out');
-    const response = await fetch(url, {
+    const [status, answer] = await send(url, {
       method,
       cache: 'no-store',
       signal: AbortSignal.timeout(GIVE_UP_AFTER_MS),
       headers: { Authorization: `Bearer ${token}`, ...(type && { 'Content-Type': type }) },
       ...(body !== undefined && { body }),
-    }).catch(() => {
-      throw new DriveError('offline');
     });
-    if (response.ok) return response;
-    if (response.status === 401) {
+    if (status >= 200 && status < 300) return answer;
+    if (status === 401) {
       this.signIn.dropToken();
       throw new DriveError('signed out');
     }
-    if (response.status === 404) throw new DriveError('missing');
-    throw new DriveError('failed', await reasonFor(response));
+    if (status === 404) throw new DriveError('missing');
+    throw new DriveError('failed', reasonIn(answer) ?? `error ${status}`);
   }
 }
 
-async function reasonFor(response: Response): Promise<string> {
+async function send(url: string, options: RequestInit): Promise<[status: number, answer: string]> {
   try {
-    const { error } = await response.json();
-    return String(error.message);
+    const response = await fetch(url, options);
+    return [response.status, await response.text()];
   } catch {
-    return `Google Drive answered with error ${response.status}.`;
+    throw new DriveError('offline');
+  }
+}
+
+function reasonIn(answer: string): string | null {
+  try {
+    return String(JSON.parse(answer).error.message);
+  } catch {
+    return null;
   }
 }

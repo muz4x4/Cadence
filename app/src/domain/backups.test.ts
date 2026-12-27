@@ -33,6 +33,11 @@ describe('agedOut', () => {
     expect(ages.some((age) => age >= 5 * MINUTE && age < 3 * 60 * MINUTE)).toBe(true);
   });
 
+  it('keeps the one taken when the app opened, even if it is opened again and again', () => {
+    const ages = agesAfter(3 / 24, 4 * MINUTE);
+    expect(ages.length).toBeGreaterThanOrEqual(5);
+  });
+
   it('keeps the newest, however old it is', () => {
     expect(agedOut([{ takenAt: 0 }], 900 * DAY)).toEqual([]);
   });

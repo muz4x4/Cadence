@@ -39,7 +39,7 @@ const account: Account = {
     const email = await drive.getEmail();
     const usual = signIn.getEmail();
     if (usual && usual !== email) {
-      signIn.dropToken();
+      signIn.refuseAccount();
       throw new WrongAccountError(
         `This device syncs with ${usual}, but you signed in as ${email}. Sign in again as ${usual}, or disconnect this device first.`,
       );
@@ -76,7 +76,7 @@ export function disconnect(): void {
 export async function openSharedPlan(): Promise<void> {
   const token = signIn.getToken();
   if (!token) {
-    await signIn.begin();
+    if (!(await signIn.begin())) throw new Error('Google can’t be reached');
     return;
   }
   const fileId = await pickSharedFile({

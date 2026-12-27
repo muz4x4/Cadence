@@ -9,6 +9,7 @@ const DAY = 24 * HOUR;
 
 /** Up to two backups are kept between each of these ages and the next. */
 const AGES = [
+  0,
   5 * MINUTE,
   HOUR,
   3 * HOUR,

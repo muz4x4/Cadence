@@ -13,6 +13,7 @@ export interface DriveBackup {
 }
 
 const EVERY_MS = 30 * 60_000;
+const RETRY_AFTER_MS = 5 * 60_000;
 
 const FOLDERS: Record<OwnPlanKind, string> = {
   demo: 'Cadence backups – Demo plan',
@@ -23,6 +24,8 @@ export class DriveBackups {
   /** The last plan backed up from here, and when. */
   private latest: { readonly plan: Plan; readonly takenAt: number } | null = null;
   private isBusy = false;
+  /** After a failure, such as a full Drive, when to try again. */
+  private retryAt = 0;
 
   constructor(
     private readonly drive: Drive,
@@ -45,11 +48,20 @@ export class DriveBackups {
   /** Takes a backup if the plan has changed since the last one and that was a while ago. */
   async takeIfDue(plan: Plan): Promise<void> {
     const { latest } = this;
-    if (this.isBusy || latest?.plan === plan || (latest && Date.now() - latest.takenAt < EVERY_MS)) return;
+    if (
+      this.isBusy ||
+      Date.now() < this.retryAt ||
+      latest?.plan === plan ||
+      (latest && Date.now() - latest.takenAt < EVERY_MS)
+    )
+      return;
     this.isBusy = true;
     try {
       await this.take(plan);
       this.latest = { plan, takenAt: Date.now() };
+    } catch (error) {
+      this.retryAt = Date.now() + RETRY_AFTER_MS;
+      throw error;
     } finally {
       this.isBusy = false;
     }

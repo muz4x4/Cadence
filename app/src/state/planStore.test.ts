@@ -56,6 +56,18 @@ it('joins unsaved changes with a plan saved by another tab', () => {
   expect(save).toHaveBeenLastCalledWith(store.getPlan());
 });
 
+it('keeps a change that another tab saved over', () => {
+  const both = testPlan({ mine: {}, theirs: {} });
+  const save = vi.fn();
+  const store = new PlanStore(both, save);
+  store.run((current) => updateItem(current, 'mine', { title: 'My change' }));
+  // The other tab saved before it had heard of the change here.
+  store.receive(updateItem(both, 'theirs', { title: 'Their change' }));
+  expect(findLive(store.getPlan(), 'items', 'mine')?.title).toBe('My change');
+  expect(findLive(store.getPlan(), 'items', 'theirs')?.title).toBe('Their change');
+  expect(save).toHaveBeenLastCalledWith(store.getPlan());
+});
+
 describe('undo and redo', () => {
   const titleOf = (store: PlanStore, id = 'post') => findLive(store.getPlan(), 'items', id)?.title;
   const rename = (title: string) => (current: typeof plan) => updateItem(current, 'post', { title });

@@ -12,15 +12,18 @@ interface SavedSignIn {
   readonly expiresAt: number;
   /** Whose Drive this device is connected to, once Google has said. */
   readonly email: string | null;
-  /** Whether Google has refused to renew the pass without asking her. */
-  readonly isRefused: boolean;
+  /** Whether the pass can only be renewed by asking her. */
+  readonly mustAsk: boolean;
+  /** When it last went to Google to renew the pass without asking her. */
+  readonly renewedAt: number;
 }
 
 const isSavedSignIn = hasShape<SavedSignIn>({
   token: isString,
   expiresAt: isNumber,
   email: orNull(isString),
-  isRefused: isBoolean,
+  mustAsk: isBoolean,
+  renewedAt: isNumber,
 });
 
 interface Options {
@@ -33,6 +36,10 @@ interface Options {
 const SIGN_IN_PAGE = 'https://accounts.google.com/o/oauth2/v2/auth';
 /** A pass this close to its end counts as finished, so that it can't run out halfway through a save. */
 const MARGIN_MS = 60_000;
+/** If renewing the pass doesn't work, leaves it a while. Trying at once could go round for ever. */
+const RENEW_AFTER_MS = 10 * 60_000;
+/** Longer than this and the sign-in page would be no use either. */
+const REACH_WITHIN_MS = 5_000;
 
 export class GoogleSignIn {
   constructor(private readonly options: Options) {}
@@ -48,7 +55,13 @@ export class GoogleSignIn {
 
   private canRenewQuietly(): boolean {
     const saved = this.load();
-    return saved !== null && saved.email !== null && !saved.isRefused && !this.getToken();
+    return (
+      saved !== null &&
+      saved.email !== null &&
+      !saved.mustAsk &&
+      !this.getToken() &&
+      Date.now() - saved.renewedAt > RENEW_AFTER_MS
+    );
   }
 
   /** Leaves for Google's sign-in page. Stays, and returns false, if Google can't be reached. */
@@ -61,7 +74,9 @@ export class GoogleSignIn {
 
   /** Goes to Google and straight back for a new pass, if `mayLeave` still says so at the last moment. */
   async renewQuietly(mayLeave: () => boolean): Promise<void> {
-    if (this.canRenewQuietly() && (await canReachGoogle()) && mayLeave()) this.leave({ prompt: 'none' });
+    if (!this.canRenewQuietly() || !(await canReachGoogle()) || !mayLeave()) return;
+    this.change({ renewedAt: Date.now() });
+    this.leave({ prompt: 'none' });
   }
 
   private leave(prompt: Record<string, string>): void {
@@ -77,7 +92,8 @@ export class GoogleSignIn {
       ...(email && { login_hint: email }),
       ...prompt,
     });
-    window.location.assign(`${SIGN_IN_PAGE}?${query}`);
+    // Takes this page's place, so that Back can't return to it as it was before.
+    window.location.replace(`${SIGN_IN_PAGE}?${query}`);
   }
 
   /** Picks up what Google sent back in the page's address. Call it once, before anything else runs. */
@@ -95,19 +111,23 @@ export class GoogleSignIn {
     const email = this.getEmail();
     if (token && answer.get('scope')?.split(' ').includes(this.options.scope)) {
       const seconds = Number(answer.get('expires_in')) || 3600;
-      this.save({ token, expiresAt: Date.now() + seconds * 1000, email, isRefused: false });
-    } else if (this.isConnected()) this.save({ token: '', expiresAt: 0, email, isRefused: true });
+      const renewedAt = this.load()?.renewedAt ?? 0;
+      this.save({ token, expiresAt: Date.now() + seconds * 1000, email, mustAsk: false, renewedAt });
+    } else this.change({ token: '', mustAsk: true });
   }
 
   setEmail(email: string): void {
-    const saved = this.load();
-    if (saved && saved.email !== email) this.save({ ...saved, email });
+    this.change({ email });
   }
 
-  /** Drops a pass that Google no longer accepts. She stays connected, and signs in again. */
+  /** Drops a pass that Google no longer accepts. She stays connected. */
   dropToken(): void {
-    const saved = this.load();
-    if (saved) this.save({ ...saved, token: '', expiresAt: 0 });
+    this.change({ token: '' });
+  }
+
+  /** Drops a pass for the wrong account, which only she can put right. */
+  refuseAccount(): void {
+    this.change({ token: '', mustAsk: true });
   }
 
   disconnect(): void {
@@ -127,6 +147,11 @@ export class GoogleSignIn {
     }
   }
 
+  private change(changes: Partial<SavedSignIn>): void {
+    const saved = this.load();
+    if (saved) this.save({ ...saved, ...changes });
+  }
+
   private save(saved: SavedSignIn): void {
     localStorage.setItem(this.options.storageKey, JSON.stringify(saved));
   }
@@ -139,7 +164,11 @@ const returnAddress = (): string =>
 async function canReachGoogle(): Promise<boolean> {
   try {
     // The answer can't be read from here, but getting one at all is enough.
-    await fetch('https://accounts.google.com/gsi/client', { mode: 'no-cors', cache: 'no-store' });
+    await fetch('https://accounts.google.com/gsi/client', {
+      mode: 'no-cors',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(REACH_WITHIN_MS),
+    });
     return true;
   } catch {
     return false;

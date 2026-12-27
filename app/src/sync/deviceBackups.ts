@@ -76,7 +76,13 @@ function openDatabase(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DATABASE, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(TABLE, { keyPath: 'id' });
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      // Phones can close it while the app is in the background.
+      request.result.onclose = () => {
+        opening = null;
+      };
+      resolve(request.result);
+    };
     request.onerror = () => reject(request.error);
   }).catch((error: unknown) => {
     opening = null;
@@ -87,12 +93,21 @@ function openDatabase(): Promise<IDBDatabase> {
 
 /** Runs one request, and waits until what it wrote is safely stored. */
 async function inTable<T>(mode: IDBTransactionMode, ask: (table: IDBObjectStore) => IDBRequest): Promise<T> {
-  const database = await openDatabase();
+  const transaction = await startTransaction(mode);
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(TABLE, mode);
     const request = ask(transaction.objectStore(TABLE));
     transaction.oncomplete = () => resolve(request.result);
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error);
   });
+}
+
+async function startTransaction(mode: IDBTransactionMode): Promise<IDBTransaction> {
+  try {
+    return (await openDatabase()).transaction(TABLE, mode);
+  } catch {
+    // It may have been closed without saying so. Opening it afresh is worth one more try.
+    opening = null;
+    return (await openDatabase()).transaction(TABLE, mode);
+  }
 }

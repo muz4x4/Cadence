@@ -41,6 +41,8 @@ export class PlanSync {
   private status: SyncStatus = { state: 'not connected', syncedAt: null, problem: null };
   private running: Promise<void> | null = null;
   private isAccountConfirmed = false;
+  /** What to tell her if she signed in to a different account. It stands until she signs in again. */
+  private wrongAccount: string | null = null;
   private fileId: string | null = null;
   /** What the file held when it was last read or written, and which version that was. */
   private remote: { readonly plan: Plan; readonly version: string } | null = null;
@@ -92,7 +94,8 @@ export class PlanSync {
     }
     // Signing in again can wait until she is back online.
     if (!this.account.getToken()) {
-      this.show(this.account.isOnline() ? 'sign in' : 'offline');
+      if (this.wrongAccount) this.show('problem', this.wrongAccount);
+      else this.show(this.account.isOnline() ? 'sign in' : 'offline');
       return;
     }
     if (!this.isAccountConfirmed) {
@@ -134,6 +137,7 @@ export class PlanSync {
 
   private handle(error: unknown): void {
     this.retryAt = Date.now() + RETRY_AFTER_MS;
+    if (error instanceof WrongAccountError) this.wrongAccount = error.message;
     const isMissing = error instanceof DriveError && error.problem === 'missing';
     if (isMissing && this.file.write) {
       // Deleted in Drive, perhaps. The next try looks for it again, or makes a new one.

@@ -64,9 +64,10 @@ export class PlanStore {
 
   /** Takes in the plan that another tab has saved. */
   readonly receive = (saved: Plan): void => {
-    // Changes that couldn't be saved here exist nowhere else, so they are joined in, not replaced.
-    if (this.saveFailed) this.keep(mergePlans(saved, this.plan));
-    else this.show(saved);
+    // Anything here that the other tab hadn't seen, or that couldn't be saved, is joined in.
+    const joined = mergePlans(saved, this.plan);
+    if (joined === saved) this.show(saved);
+    else this.keep(joined);
   };
 
   /** Joins in a plan that came from another device. Someone else's plan is simply shown as it is. */
