@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Fold } from '../sidebars/Fold';
 import { useIdSet } from '../useIdSet';
 import styles from './Help.module.css';
+import { Licences } from './Licences';
 
 /** Only what the screens can't explain by themselves. Her own buttons are in bold, worded as they appear. */
 export function Help() {
@@ -196,12 +197,10 @@ export function Help() {
           </p>
         </>,
       )}
-      <p className={styles.links}>
+      {topic('Licences of the software inside this app', <Licences />)}
+      <p className={styles.terms}>
         <a href="https://muz4x4.github.io/muz-apps/terms.html" target="_blank" rel="noopener noreferrer">
           Terms of use
-        </a>
-        <a href="licences.txt" target="_blank" rel="noopener noreferrer">
-          Licences of the software inside this app
         </a>
       </p>
     </div>

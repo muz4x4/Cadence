@@ -9,10 +9,10 @@ test('keeps help in Settings, closed until it is wanted', async ({ page }) => {
   await expect(help.getByRole('listitem')).toHaveCount(0);
 
   await expect(help.getByRole('link', { name: 'Terms of use' })).toBeVisible();
-  const licences = help.getByRole('link', { name: 'Licences of the software' });
-  expect(
-    await licences.evaluate(async (link: HTMLAnchorElement) => (await fetch(link.href)).text()),
-  ).toContain('## react ');
+  const licences = help.getByRole('button', { name: 'Licences of the software' });
+  await licences.click();
+  await expect(help.getByText('## react ')).toBeVisible();
+  await licences.click();
 
   await help.getByRole('button', { name: 'Share your plan with Muz' }).click();
   await expect(help.getByText('Cadence – Real plan.json')).toBeVisible();
