@@ -29,7 +29,7 @@ function supersedes(record: SyncedRecord, other: SyncedRecord | undefined): bool
   return record !== other && JSON.stringify(record) > JSON.stringify(other);
 }
 
-/** Older than any real change, so what a new device starts with never beats something Kate has done. */
+/** Older than any real change, so what a new device starts with never beats something the owner has done. */
 const UNTOUCHED = 1;
 
 /** Marks everything in a plan as what the device started with. */

@@ -14,7 +14,7 @@ import type { IsoDate, TimeScale } from './types';
 
 /**
  * The grid's columns are numbered periods: each scale counts days, weeks, months or years from a
- * fixed start. Columns need no storage, so the grid can scroll as far as Kate likes.
+ * fixed start. Columns need no storage, so the grid can scroll as far as the owner likes.
  */
 
 /** A Monday, so weeks start on Mondays. */

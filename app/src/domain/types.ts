@@ -24,7 +24,7 @@ interface Listed extends Archivable {
   readonly order: number;
 }
 
-/** A set of labels Kate makes up, such as Campuses or Channels. */
+/** A set of labels the owner makes up, such as Campuses or Channels. */
 export interface Group extends Listed {
   readonly name: string;
   /** The one group whose first label means "high priority" on the dashboards. */
@@ -104,7 +104,7 @@ export type Tables = {
   readonly [C in keyof Collections]: Readonly<Record<string, Collections[C]>>;
 };
 
-/** Everything Kate has entered, with each collection's records kept by id. */
+/** Everything the owner has entered, with each collection's records kept by id. */
 export type Plan = Tables & { readonly schemaVersion: 1 };
 
 /**

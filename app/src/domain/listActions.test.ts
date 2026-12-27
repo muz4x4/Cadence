@@ -17,12 +17,7 @@ const plan = testPlan();
 
 it('adds a label last, in a colour the group hasn’t used', () => {
   const added = addLabel(plan, 'city', 'campuses', 'City');
-  expect(labelsIn(added, 'campuses').map((label) => label.name)).toEqual([
-    'Mackenzie',
-    'Ormeau',
-    'Logan',
-    'City',
-  ]);
+  expect(labelsIn(added, 'campuses').map((label) => label.name)).toEqual(['North', 'South', 'West', 'City']);
   const used = labelsIn(plan, 'campuses').map(({ colour }) => colour);
   expect(used).not.toContain(findLive(added, 'labels', 'city')?.colour);
 });
@@ -46,11 +41,11 @@ it('adds groups, projects and views to the end of their lists', () => {
 });
 
 it('reorders labels, touching only the one that moves', () => {
-  const ids = ['mackenzie', 'ormeau', 'logan'];
-  const reordered = moveInList(plan, 'labels', ids, 'ormeau', 'mackenzie');
-  expect(labelsIn(reordered, 'campuses').map(({ id }) => id)).toEqual(['ormeau', 'mackenzie', 'logan']);
-  expect(reordered.labels.logan).toBe(plan.labels.logan);
-  expect(reordered.labels.mackenzie).toBe(plan.labels.mackenzie);
+  const ids = ['north', 'south', 'west'];
+  const reordered = moveInList(plan, 'labels', ids, 'south', 'north');
+  expect(labelsIn(reordered, 'campuses').map(({ id }) => id)).toEqual(['south', 'north', 'west']);
+  expect(reordered.labels.west).toBe(plan.labels.west);
+  expect(reordered.labels.north).toBe(plan.labels.north);
 });
 
 it('has at most one label that means done, and one priority group', () => {

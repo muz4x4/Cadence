@@ -4,7 +4,7 @@ import { activeRecords, liveRecords } from './records';
 import type { Item, Label, Plan } from './types';
 
 /**
- * A facet is anything that can make the grid's rows, colour its cards or filter it: one of Kate's
+ * A facet is anything that can make the grid's rows, colour its cards or filter it: one of the owner's
  * label groups, or the projects. Treating them alike keeps one set of rules for all three jobs.
  */
 export interface Facet {
@@ -41,7 +41,7 @@ export function listFacets(plan: Plan, tickedIds: readonly string[] = []): Facet
   return [...groups, { id: PROJECTS, name: 'Projects', options: projects }];
 }
 
-/** A group's labels, in Kate's order. Archived ones are left out unless they are ticked. */
+/** A group's labels, in the owner's order. Archived ones are left out unless they are ticked. */
 export const labelsIn = (plan: Plan, groupId: string, tickedIds: readonly string[] = []): Label[] =>
   liveRecords(plan, 'labels')
     .filter((label) => label.groupId === groupId && (!label.archived || tickedIds.includes(label.id)))

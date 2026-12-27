@@ -65,7 +65,9 @@ it('keeps copies of each shared plan apart from one another', async () => {
   const find = vi.spyOn(drive, 'find').mockResolvedValue([]);
   vi.spyOn(drive, 'createFolder').mockResolvedValue(file('folder', ''));
   const create = vi.spyOn(drive, 'create').mockResolvedValue(file('today', '2027-02-10'));
-  await new DriveBackups(drive, { kind: 'shared', folder: 'Kate’s', sharedFileId: 'hers' }).takeIfDue(plan);
+  await new DriveBackups(drive, { kind: 'shared', folder: 'Planner’s', sharedFileId: 'hers' }).takeIfDue(
+    plan,
+  );
   expect(find).toHaveBeenCalledWith({ cadenceBackup: 'shared', sharedFileId: 'hers' });
   expect(create.mock.lastCall?.[1]).toEqual({
     cadenceBackup: 'shared',

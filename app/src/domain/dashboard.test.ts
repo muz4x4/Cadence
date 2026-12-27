@@ -19,7 +19,7 @@ function planWith(items: Record<string, Partial<ItemFields>>): Plan {
   return choosePriorityGroup(chooseDoneLabel(plan, 'done'), 'priority');
 }
 
-const tile = (plan: Plan, id = 'mackenzie') => {
+const tile = (plan: Plan, id = 'north') => {
   const found = buildTiles(plan, 'campuses', TODAY).find(({ label }) => label.id === id);
   if (!found) throw new Error(`No tile for ${id}`);
   return found;
@@ -36,7 +36,7 @@ describe('what needs attention', () => {
     ['fine without a status, but counted', '2027-02-09', [], 'no status'],
     ['fine without a date', null, ['to write'], 'fine'],
   ])('is %s', (_, date, labelIds, kind) => {
-    const plan = planWith({ post: { date, labelIds: ['mackenzie', ...labelIds] } });
+    const plan = planWith({ post: { date, labelIds: ['north', ...labelIds] } });
     expect(tile(plan)).toMatchObject({
       itemCount: 1,
       lateCount: kind === 'late' ? 1 : 0,
@@ -46,7 +46,7 @@ describe('what needs attention', () => {
   });
 
   it('counts an item as late only once its last day has passed', () => {
-    const labelIds = ['mackenzie', 'to write'];
+    const labelIds = ['north', 'to write'];
     const running = { running: { date: '2027-02-08', endDate: TODAY, labelIds } };
     expect(tile(planWith(running))).toMatchObject({ lateCount: 0, urgentCount: 1 });
     const over = { over: { date: '2027-02-08', endDate: '2027-02-09', labelIds } };
@@ -54,7 +54,7 @@ describe('what needs attention', () => {
   });
 
   it('lists late items first, with high priority leading each part', () => {
-    const labelIds = ['mackenzie', 'to write'];
+    const labelIds = ['north', 'to write'];
     const high = [...labelIds, 'high'];
     const plan = planWith({
       soon: { date: '2027-02-11', labelIds },
@@ -75,17 +75,17 @@ describe('what needs attention', () => {
 
 it('puts the label needing most attention first: late, then high priority, then urgent', () => {
   const plan = planWith({
-    late: { date: '2027-02-09', labelIds: ['logan', 'to write'] },
-    urgent1: { date: '2027-02-11', labelIds: ['mackenzie', 'to write'] },
-    urgent2: { date: '2027-02-11', labelIds: ['mackenzie', 'to write'] },
-    high: { date: '2027-02-11', labelIds: ['ormeau', 'to write', 'high'] },
+    late: { date: '2027-02-09', labelIds: ['west', 'to write'] },
+    urgent1: { date: '2027-02-11', labelIds: ['north', 'to write'] },
+    urgent2: { date: '2027-02-11', labelIds: ['north', 'to write'] },
+    high: { date: '2027-02-11', labelIds: ['south', 'to write', 'high'] },
   });
   const names = buildTiles(plan, 'campuses', TODAY).map(({ label }) => label.name);
-  expect(names).toEqual(['Logan', 'Ormeau', 'Mackenzie']);
+  expect(names).toEqual(['West', 'South', 'North']);
 });
 
 it('leaves out sub-items, milestones and anything archived', () => {
-  const labelIds = ['mackenzie', 'to write'];
+  const labelIds = ['north', 'to write'];
   const plan = planWith({
     post: { date: TODAY, labelIds },
     inside: { parentId: 'post', date: TODAY, labelIds },
@@ -95,13 +95,13 @@ it('leaves out sub-items, milestones and anything archived', () => {
   });
   let archived = updateRecord(plan, 'items', 'away', { archived: true });
   archived = updateRecord(archived, 'projects', 'carols', { archived: true });
-  archived = updateRecord(archived, 'labels', 'logan', { archived: true });
+  archived = updateRecord(archived, 'labels', 'west', { archived: true });
   expect(tile(archived)).toMatchObject({ itemCount: 1, urgentCount: 1 });
   expect(buildTiles(archived, 'campuses', TODAY)).toHaveLength(2);
 });
 
 it('raises no alarms until a label means done, or while its group is archived', () => {
-  const late = { late: { date: '2027-02-09', labelIds: ['mackenzie', 'to write'] } };
+  const late = { late: { date: '2027-02-09', labelIds: ['north', 'to write'] } };
   const unset = chooseDoneLabel(planWith(late), null);
   const away = updateRecord(planWith(late), 'groups', 'status', { archived: true });
   for (const plan of [unset, away]) {

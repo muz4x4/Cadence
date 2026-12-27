@@ -1,6 +1,6 @@
 # Cadence
 
-Planning app for a multi-campus church's comms director (Kate). TypeScript and React, with no server. GitHub Pages serves the top folder of `main` at https://muz4x4.github.io/Cadence/, so every merge to `main` is live.
+Planning app for communications teams that work across several campuses. TypeScript and React, with no server. GitHub Pages serves the top folder of `main` at https://muz4x4.github.io/Cadence/, so every merge to `main` is live.
 
 ## Where things are
 - `app/` is the source. `app/README.md` explains the code.
@@ -11,7 +11,7 @@ Planning app for a multi-campus church's comms director (Kate). TypeScript and R
 ## Releasing
 1. Work on a branch. Raise `version` in `app/package.json`.
 2. In `app/`: `npm run lint`, `npm test`, `npm run build`, `npm run e2e`. Commit the source and the built files together.
-3. Open a pull request listing what Kate will notice. Muz says when to merge, once the Tests check is green.
+3. Open a pull request listing what the user will notice. Muz says when to merge, once the Tests check is green.
 
 ## Checks
 - Every fix or feature that touches saving, backups or sync gets a test. Never weaken or delete a test to make it pass: tell Muz why it fails.
@@ -20,8 +20,8 @@ Planning app for a multi-campus church's comms director (Kate). TypeScript and R
 ## The code
 - Keep the layers apart: rules and actions in `src/domain`, saving in `src/storage`, Google in `src/google`, syncing and backups in `src/sync`, screens in `src/ui`. No unused code.
 
-## Rules that protect Kate's plan
-- No real plan goes in until Muz or Kate has checked syncing and a restore on real devices with a real Google sign-in.
+## Rules that protect the owner's plan
+- No real plan goes in until Muz or the owner has checked syncing and a restore on real devices with a real Google sign-in.
 - The demo plan, the real plan and a plan shared by someone else have separate browser storage, Drive files and backups. Never move data between them. The one exception is a viewer's copy of the real plan, which its owner can restore into it from a file.
 - A shared plan is view only. It must never be written to, whatever access its owner gave.
 - If the saved plan can't be read, stop: no saving, backing up or syncing until a good copy is loaded. Sample data is only for a brand new device.
@@ -29,7 +29,7 @@ Planning app for a multi-campus church's comms director (Kate). TypeScript and R
 - Two devices edit the same plan. Sync merges record by record using each one's `updatedAt`, so never replace that with whole-file overwrites.
 - Replacing the whole plan (a restore or reset) goes through `replacePlan`, so that other devices follow instead of putting the old one back.
 - Google permission stays at `drive.file` only. Ask Muz before adding any other.
-- This repo is public. Sample data and screenshots must use demo content, never the real plan.
+- This repo is public. Sample data and screenshots must use demo content, never the real plan. No person's name, job, workplace or real campus goes in code, tests, help, commits or pull requests: write "the user" or "the owner".
 
 ## Gotchas
 - Never rename this repo. It changes the app's web address, and plans on installed copies do not move with it.

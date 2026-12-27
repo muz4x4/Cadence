@@ -19,21 +19,21 @@ function moved(positions: Record<string, number>, id: string, beforeId: string |
 }
 
 describe('moveBefore', () => {
-  const spread = { mackenzie: 10, ormeau: 20, logan: 30 };
+  const spread = { north: 10, south: 20, west: 30 };
 
   it.each([
-    ['between two', 'logan', 'ormeau', ['mackenzie', 'logan', 'ormeau']],
-    ['to the start', 'logan', 'mackenzie', ['logan', 'mackenzie', 'ormeau']],
-    ['to the end', 'mackenzie', null, ['ormeau', 'logan', 'mackenzie']],
+    ['between two', 'west', 'south', ['north', 'west', 'south']],
+    ['to the start', 'west', 'north', ['west', 'north', 'south']],
+    ['to the end', 'north', null, ['south', 'west', 'north']],
   ])('moves one %s, and writes nothing else', (_, id, beforeId, order) => {
     expect(moved(spread, id, beforeId)).toEqual({ order, written: [id] });
   });
 
   it('makes room between neighbours that share a position', () => {
-    const tied = { mackenzie: 5, ormeau: 5, facebook: 5, logan: 9 };
-    const { order, written } = moved(tied, 'logan', 'ormeau');
-    expect(order).toEqual(['mackenzie', 'logan', 'ormeau', 'facebook']);
-    expect(written).not.toContain('mackenzie');
+    const tied = { north: 5, south: 5, facebook: 5, west: 9 };
+    const { order, written } = moved(tied, 'west', 'south');
+    expect(order).toEqual(['north', 'west', 'south', 'facebook']);
+    expect(written).not.toContain('north');
   });
 
   it('still finds room after many moves into the same gap', () => {
