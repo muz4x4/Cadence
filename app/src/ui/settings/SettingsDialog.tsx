@@ -14,6 +14,7 @@ import { BackButton } from './BackButton';
 import { DashboardSettings } from './DashboardSettings';
 import { GroupList } from './GroupList';
 import { GroupPage } from './GroupPage';
+import { Help } from './Help';
 import styles from './Settings.module.css';
 
 interface SettingsDialogProps {
@@ -31,7 +32,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const plan = usePlan();
   const canEdit = useCanEdit();
   const { kind } = useSyncServices();
-  const [isAtPlan, setIsAtPlan] = useState(startsAtPlan);
+  const [page, setPage] = useState<'all' | 'plan' | 'help'>(startsAtPlan ? 'plan' : 'all');
   const [groupId, setGroupId] = useState<string | null>(null);
   const group = groupId && findLive(plan, 'groups', groupId);
 
@@ -48,20 +49,24 @@ export function SettingsDialog(props: SettingsDialogProps) {
       </Dialog>
     );
   }
-  if (isAtPlan) {
+  if (page !== 'all') {
     return (
-      <Dialog title="Settings" onClose={onClose}>
-        <BackButton onBack={() => setIsAtPlan(false)} />
-        <PlanAndDrive onRestore={onRestore} onOpenShared={onOpenShared} />
+      <Dialog title={page === 'help' ? 'Help' : 'Settings'} onClose={onClose}>
+        <BackButton onBack={() => setPage('all')} />
+        {page === 'help' ? <Help /> : <PlanAndDrive onRestore={onRestore} onOpenShared={onOpenShared} />}
       </Dialog>
     );
   }
+  const pageButton = (name: string, opens: 'plan' | 'help') => (
+    <button type="button" className={`${controls.button} ${styles.wide}`} onClick={() => setPage(opens)}>
+      <span className={styles.name}>{name}</span>
+      <ChevronRight size={16} />
+    </button>
+  );
   return (
     <Dialog title="Settings" onClose={onClose}>
-      <button type="button" className={`${controls.button} ${styles.wide}`} onClick={() => setIsAtPlan(true)}>
-        <span className={styles.name}>Plan, Google Drive and backups</span>
-        <ChevronRight size={16} />
-      </button>
+      {pageButton('Plan, Google Drive and backups', 'plan')}
+      {pageButton('Help', 'help')}
       {!canEdit && <p>This plan is view only, so there is nothing else to change here.</p>}
       {canEdit && (
         <>
