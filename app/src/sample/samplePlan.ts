@@ -33,22 +33,22 @@ const GROUPS: Record<string, Record<string, ColourId>> = {
     'Campus email': 'pink',
     Announcement: 'yellow',
     Screens: 'grey',
-    'Church e-news': 'orange',
+    Newsletter: 'orange',
     Website: 'teal',
-    'Church app': 'sky',
+    'Mobile app': 'sky',
     SMS: 'lime',
     'Print and signs': 'brown',
     Blog: 'green',
   },
-  Ministries: {
-    Kids: 'orange',
-    Youth: 'lime',
-    Adults: 'sky',
-    Alpha: 'red',
-    'Life groups': 'green',
-    Prayer: 'purple',
-    Baptism: 'teal',
-    Missions: 'brown',
+  Teams: {
+    Events: 'orange',
+    Students: 'lime',
+    Community: 'sky',
+    Courses: 'red',
+    Volunteers: 'green',
+    Fundraising: 'purple',
+    Welcome: 'teal',
+    Alumni: 'brown',
   },
   Status: { Idea: 'grey', 'To write': 'orange', 'In review': 'yellow', Ready: 'green', Done: 'blue' },
   Priority: { High: 'red', Medium: 'yellow', Low: 'grey' },
@@ -76,15 +76,15 @@ interface SampleProject {
 }
 
 const PROJECTS: readonly SampleProject[] = [
-  { name: 'Carols', colour: 'red', start: [-3, 0], end: [4, 6] },
-  { name: 'Community appeal', colour: 'teal', start: [-1, 0], end: [8, 6] },
-  { name: 'Kids holiday club', colour: 'orange', start: [0, 0], end: [5, 6] },
-  { name: 'Alpha', colour: 'pink', start: [3, 0], end: [16, 6] },
+  { name: 'Open day', colour: 'red', start: [-3, 0], end: [4, 6] },
+  { name: 'Fundraiser', colour: 'teal', start: [-1, 0], end: [8, 6] },
+  { name: 'Holiday program', colour: 'orange', start: [0, 0], end: [5, 6] },
+  { name: 'Course launch', colour: 'pink', start: [3, 0], end: [16, 6] },
   { name: 'Website refresh', colour: 'sky', start: [-8, 0], end: [10, 6] },
   { name: 'Annual meeting', colour: 'grey', start: [8, 0], end: [14, 6] },
-  { name: 'Easter', colour: 'purple', start: [10, 0], end: [19, 6] },
-  { name: 'Youth camp', colour: 'lime', start: [15, 0], end: [25, 6] },
-  { name: 'Op shop sale', colour: 'brown', start: [-12, 0], end: [-8, 6], archived: true },
+  { name: 'Community festival', colour: 'purple', start: [10, 0], end: [19, 6] },
+  { name: 'Student camp', colour: 'lime', start: [15, 0], end: [25, 6] },
+  { name: 'Book sale', colour: 'brown', start: [-12, 0], end: [-8, 6], archived: true },
 ];
 
 /** One piece of an event's communications plan, `days` before (negative) or after the event. */
@@ -120,7 +120,7 @@ const SHORT_PLAN: readonly PlanStep[] = [
 interface Campaign {
   readonly name: string;
   readonly project?: string;
-  readonly ministry?: string;
+  readonly team?: string;
   readonly plan: readonly PlanStep[];
   /** How long it runs, up to its last day's end. */
   readonly hours: number;
@@ -131,32 +131,32 @@ interface Campaign {
 
 const CAMPAIGNS: readonly Campaign[] = [
   {
-    name: 'Carols',
-    project: 'Carols',
+    name: 'Open day',
+    project: 'Open day',
     plan: FULL_PLAN,
-    hours: 2,
+    hours: 4,
     dates: {
-      South: [1, 5, '17:30'],
-      North: [1, 6, '18:00'],
-      East: [2, 4, '18:30'],
-      West: [2, 5, '17:00'],
-      City: [2, 6, '19:00'],
-      Online: [3, 6, '19:30'],
+      South: [1, 5, '09:30'],
+      North: [1, 6, '10:00'],
+      East: [2, 4, '12:00'],
+      West: [2, 5, '09:00'],
+      City: [2, 6, '11:00'],
+      Online: [3, 6, '13:00'],
     },
   },
   {
-    name: 'Holiday club',
-    project: 'Kids holiday club',
-    ministry: 'Kids',
+    name: 'Holiday program',
+    project: 'Holiday program',
+    team: 'Events',
     plan: SHORT_PLAN,
     hours: 3,
     extraDays: 2,
     dates: { North: [4, 1, '09:00'], East: [5, 1, '09:00'] },
   },
   {
-    name: 'Alpha launch night',
-    project: 'Alpha',
-    ministry: 'Alpha',
+    name: 'Information night',
+    project: 'Course launch',
+    team: 'Courses',
     plan: SHORT_PLAN,
     hours: 2,
     dates: {
@@ -169,10 +169,10 @@ const CAMPAIGNS: readonly Campaign[] = [
     },
   },
   {
-    name: 'Baptism Sunday',
-    ministry: 'Baptism',
+    name: 'Welcome day',
+    team: 'Welcome',
     plan: SHORT_PLAN,
-    hours: 1,
+    hours: 3,
     dates: { North: [10, 6, '10:00'], South: [11, 6, '09:30'], West: [12, 6, '10:00'] },
   },
   {
@@ -183,39 +183,39 @@ const CAMPAIGNS: readonly Campaign[] = [
     dates: { North: [13, 6, '12:00'], Online: [13, 6, '12:00'] },
   },
   {
-    name: 'Easter services',
-    project: 'Easter',
+    name: 'Community festival',
+    project: 'Community festival',
     plan: SHORT_PLAN,
-    hours: 1,
+    hours: 6,
     extraDays: 2,
     dates: {
       North: [18, 4, '08:00'],
       South: [18, 4, '09:00'],
       East: [18, 4, '09:00'],
       West: [18, 4, '10:00'],
-      City: [18, 4, '18:00'],
+      City: [18, 4, '10:00'],
       Online: [18, 4, '10:00'],
     },
   },
   {
-    name: 'Youth camp',
-    project: 'Youth camp',
-    ministry: 'Youth',
+    name: 'Student camp',
+    project: 'Student camp',
+    team: 'Students',
     plan: FULL_PLAN,
     hours: 2,
     extraDays: 2,
     dates: { West: [24, 4, '17:00'] },
   },
   {
-    name: 'Prayer night',
-    ministry: 'Prayer',
+    name: 'Trivia night',
+    team: 'Fundraising',
     plan: SHORT_PLAN,
-    hours: 1,
+    hours: 2,
     dates: { City: [-5, 2, '19:00'], East: [-3, 3, '19:00'] },
   },
   {
-    name: 'Op shop sale',
-    project: 'Op shop sale',
+    name: 'Book sale',
+    project: 'Book sale',
     plan: SHORT_PLAN,
     hours: 5,
     dates: { East: [-9, 5, '08:00'], West: [-8, 5, '08:00'] },
@@ -226,11 +226,11 @@ const EMAIL_WEEKS = { first: -3, last: 6 };
 
 /** The sections inside a campus's weekly email, taken in turn. */
 const EMAIL_SECTIONS: readonly { readonly title: string; readonly project?: string }[] = [
-  { title: 'Carols details', project: 'Carols' },
-  { title: 'Kids program update' },
-  { title: 'Appeal progress', project: 'Community appeal' },
-  { title: 'Serving roster' },
-  { title: 'Holiday club sign-ups', project: 'Kids holiday club' },
+  { title: 'Open day details', project: 'Open day' },
+  { title: 'Timetable update' },
+  { title: 'Fundraiser progress', project: 'Fundraiser' },
+  { title: 'Volunteer roster' },
+  { title: 'Holiday program sign-ups', project: 'Holiday program' },
 ];
 
 /** One-off things. `at` is the first day and `until` the last. */
@@ -246,46 +246,52 @@ interface OneOff {
 const ONE_OFFS: readonly OneOff[] = [
   // Posts shared by several campuses.
   {
-    title: 'Appeal launch',
+    title: 'Fundraiser launch',
     at: [1, 1],
     labels: ['North', 'South', 'East', 'West', 'City', 'Facebook'],
-    projects: ['Community appeal'],
-    fields: { description: 'Every hamper feeds a local family for a week.' },
+    projects: ['Fundraiser'],
+    fields: { description: 'Every dollar goes to scholarships.' },
   },
-  { title: 'Life groups sign-up', at: [5, 2], labels: ['North', 'South', 'Instagram', 'Life groups'] },
+  { title: 'Volunteer sign-up', at: [5, 2], labels: ['North', 'South', 'Instagram', 'Volunteers'] },
   { title: 'Volunteer thank-you', at: [-2, 1], labels: ['North', 'West', 'Facebook'] },
-  { title: 'New service times', at: [9, 0], labels: ['East', 'City', 'Church app'] },
+  { title: 'New opening hours', at: [9, 0], labels: ['East', 'City', 'Mobile app'] },
 
   // Things in two projects.
   {
-    title: 'Carols offering for the appeal',
+    title: 'Open day raffle for the fundraiser',
     at: [1, 3],
-    labels: ['North', 'Church e-news'],
-    projects: ['Carols', 'Community appeal'],
-    fields: { description: 'Explain where the money goes. Link to the appeal page.' },
+    labels: ['North', 'Newsletter'],
+    projects: ['Open day', 'Fundraiser'],
+    fields: { description: 'Explain where the money goes. Link to the fundraiser page.' },
   },
   {
-    title: 'Easter page on the new site',
+    title: 'Festival page on the new site',
     at: [10, 1],
     labels: ['Online', 'Website'],
-    projects: ['Easter', 'Website refresh'],
+    projects: ['Community festival', 'Website refresh'],
   },
 
   // Long-running things.
-  { title: 'Carols banner', at: [-2, 0], until: [3, 6], labels: ['Online', 'Website'], projects: ['Carols'] },
   {
-    title: 'Hamper drop-off signs',
+    title: 'Open day banner',
+    at: [-2, 0],
+    until: [3, 6],
+    labels: ['Online', 'Website'],
+    projects: ['Open day'],
+  },
+  {
+    title: 'Raffle signs',
     at: [1, 0],
     until: [5, 6],
     labels: ['West', 'Print and signs'],
-    projects: ['Community appeal'],
+    projects: ['Fundraiser'],
   },
   {
-    title: 'Alpha posters up',
+    title: 'Course posters up',
     at: [4, 0],
     until: [6, 6],
-    labels: ['City', 'Print and signs', 'Alpha'],
-    projects: ['Alpha'],
+    labels: ['City', 'Print and signs', 'Courses'],
+    projects: ['Course launch'],
   },
   {
     title: 'Campus pages audit',
@@ -308,7 +314,7 @@ const ONE_OFFS: readonly OneOff[] = [
     at: [0, 1],
     until: [0, 3],
     labels: ['City', 'Print and signs', 'In review', 'High'],
-    projects: ['Carols'],
+    projects: ['Open day'],
   },
   {
     title: 'Volunteer drive',
@@ -317,42 +323,47 @@ const ONE_OFFS: readonly OneOff[] = [
     labels: ['South', 'Facebook', 'To write', 'High'],
   },
   {
-    title: 'Stage set-up',
+    title: 'Marquee set-up',
     at: [2, 3],
     until: [2, 6],
     labels: ['City'],
-    projects: ['Carols'],
+    projects: ['Open day'],
   },
   {
-    title: 'Holiday club sign-up push',
+    title: 'Holiday program sign-up push',
     at: [2, 5],
     until: [3, 2],
-    labels: ['North', 'Instagram', 'Kids', 'To write'],
-    projects: ['Kids holiday club'],
+    labels: ['North', 'Instagram', 'Events', 'To write'],
+    projects: ['Holiday program'],
   },
 
   // Regular events and posts.
   {
-    title: 'Youth night',
+    title: 'Student night',
     at: [0, 4],
-    labels: ['West', 'Youth'],
+    labels: ['West', 'Students'],
     fields: { type: 'event', time: '19:00', endTime: '21:00' },
   },
-  { title: 'Youth night recap', at: [1, 0], labels: ['West', 'Instagram', 'Youth'] },
+  { title: 'Student night recap', at: [1, 0], labels: ['West', 'Instagram', 'Students'] },
   {
     title: 'Morning tea',
     at: [0, 2],
-    labels: ['East', 'Adults'],
+    labels: ['East', 'Community'],
     fields: { type: 'event', time: '10:00', endTime: '11:30' },
   },
-  { title: 'Missions update', at: [-1, 6], labels: ['West', 'Screens', 'Missions', 'In review'] },
-  { title: 'Livestream trailer', at: [0, 3], labels: ['Online', 'YouTube'] },
-  { title: 'Why we sing carols', at: [0, 1], labels: ['City', 'Blog'], projects: ['Carols'] },
+  { title: 'Alumni news', at: [-1, 6], labels: ['West', 'Screens', 'Alumni', 'In review'] },
+  { title: 'Campus tour trailer', at: [0, 3], labels: ['Online', 'YouTube'] },
+  { title: 'Five things to see at open day', at: [0, 1], labels: ['City', 'Blog'], projects: ['Open day'] },
   { title: 'Summer reading list', at: [2, 1], labels: ['City', 'Blog'] },
-  { title: 'Stories from Alpha', at: [6, 1], labels: ['Online', 'Blog', 'Alpha'], projects: ['Alpha'] },
-  { title: 'Monthly e-news', at: [-4, 3], labels: ['North', 'Church e-news'] },
-  { title: 'Monthly e-news', at: [4, 3], labels: ['North', 'Church e-news'] },
-  { title: 'Monthly e-news', at: [8, 3], labels: ['North', 'Church e-news'] },
+  {
+    title: 'Stories from our courses',
+    at: [6, 1],
+    labels: ['Online', 'Blog', 'Courses'],
+    projects: ['Course launch'],
+  },
+  { title: 'Monthly newsletter', at: [-4, 3], labels: ['North', 'Newsletter'] },
+  { title: 'Monthly newsletter', at: [4, 3], labels: ['North', 'Newsletter'] },
+  { title: 'Monthly newsletter', at: [8, 3], labels: ['North', 'Newsletter'] },
   {
     title: 'Annual report layout',
     at: [9, 0],
@@ -360,11 +371,16 @@ const ONE_OFFS: readonly OneOff[] = [
     labels: ['Print and signs'],
     projects: ['Annual meeting'],
   },
-  { title: 'Order Easter banners', at: [13, 1], labels: ['Print and signs'], projects: ['Easter'] },
+  {
+    title: 'Order festival banners',
+    at: [13, 1],
+    labels: ['Print and signs'],
+    projects: ['Community festival'],
+  },
   { title: 'Proof next month’s posts', at: [0, 3] },
 
   // Milestones: one for its project only, one shown everywhere, and one with no project.
-  { title: 'Carols flyers to print', at: [0, 2], projects: ['Carols'], fields: { type: 'milestone' } },
+  { title: 'Open day flyers to print', at: [0, 2], projects: ['Open day'], fields: { type: 'milestone' } },
   {
     title: 'New site goes live',
     at: [9, 1],
@@ -374,14 +390,14 @@ const ONE_OFFS: readonly OneOff[] = [
   { title: 'Office closed', at: [3, 0], fields: { type: 'milestone' } },
 
   // Undated ideas, waiting in the inbox.
-  { title: 'Baptism stories', labels: ['Instagram', 'Baptism'] },
-  { title: 'Men’s breakfast promo?', labels: ['Adults'] },
-  { title: 'New family welcome post' },
-  { title: 'Ask the kids team for Easter photos', labels: ['Kids'], projects: ['Easter'] },
+  { title: 'First week stories', labels: ['Instagram', 'Welcome'] },
+  { title: 'Alumni breakfast promo?', labels: ['Alumni'] },
+  { title: 'New student welcome post' },
+  { title: 'Ask the events team for festival photos', labels: ['Events'], projects: ['Community festival'] },
   { title: '“How did you hear about us?” survey' },
-  { title: 'Hamper volunteers thank-you', labels: ['Facebook'], projects: ['Community appeal'] },
+  { title: 'Raffle helpers thank-you', labels: ['Facebook'], projects: ['Fundraiser'] },
   { title: 'New staff photos', labels: ['Website'], projects: ['Website refresh'] },
-  { title: 'Short video on life groups', labels: ['YouTube', 'Life groups'] },
+  { title: 'Short video on volunteering', labels: ['YouTube', 'Volunteers'] },
 ];
 
 /** Ids say what they are for, as a label and a project may share a name. */
@@ -405,13 +421,13 @@ const VIEWS: readonly {
     },
   },
   {
-    name: 'Carols plan',
+    name: 'Open day plan',
     starred: true,
     settings: {
       scale: 'week',
       rowsBy: idFor('group', 'Campuses'),
       colourBy: idFor('group', 'Channels'),
-      filterIds: [idFor('project', 'Carols')],
+      filterIds: [idFor('project', 'Open day')],
       cardFields: ['date', 'labels'],
     },
   },
@@ -427,11 +443,11 @@ const VIEWS: readonly {
     },
   },
   {
-    name: 'Months by ministry',
+    name: 'Months by team',
     starred: false,
     settings: {
       scale: 'month',
-      rowsBy: idFor('group', 'Ministries'),
+      rowsBy: idFor('group', 'Teams'),
       colourBy: idFor('group', 'Campuses'),
       filterIds: [],
       cardFields: ['date'],
@@ -463,10 +479,10 @@ export function samplePlan(today: IsoDate): Plan {
     return id;
   };
 
-  for (const { name, project, ministry, plan: steps, hours, extraDays, dates } of CAMPAIGNS) {
+  for (const { name, project, team, plan: steps, hours, extraDays, dates } of CAMPAIGNS) {
     const projects = project ? [project] : [];
     for (const [campus, [week, weekday, time]] of entriesOf(dates)) {
-      const labels = ministry ? [campus, ministry] : [campus];
+      const labels = team ? [campus, team] : [campus];
       const day = on([week, weekday]);
       const endDate = extraDays ? addDays(day, extraDays) : null;
       add(`${name} at ${campus}`, labels, projects, {

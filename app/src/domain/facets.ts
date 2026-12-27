@@ -28,7 +28,7 @@ export type RowId = string | null;
 
 /**
  * The label groups, then the projects. Archived labels and projects are left out unless they are
- * ticked, so a view saved for last year's Carols keeps working.
+ * ticked, so a view saved for last year's open day keeps working.
  */
 export function listFacets(plan: Plan, tickedIds: readonly string[] = []): Facet[] {
   const groups = activeRecords(plan, 'groups')

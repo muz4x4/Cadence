@@ -37,11 +37,11 @@ describe.each(['2026-12-21', '2027-02-11', '2026-12-27', '2028-02-29'])('the sam
     }
   });
 
-  it('has a Carols at every campus, each on its own date', () => {
+  it('has an open day at every campus, each on its own date', () => {
     const campuses = listFacets(plan)[0]?.options ?? [];
-    const carols = items.filter((item) => item.type === 'event' && item.title.startsWith('Carols'));
-    expect(carols.map((item) => item.labelIds[0]).sort()).toEqual(campuses.map(({ id }) => id).sort());
-    expect(new Set(carols.map((item) => item.date)).size).toBe(campuses.length);
+    const openDays = items.filter((item) => item.type === 'event' && item.title.startsWith('Open day'));
+    expect(openDays.map((item) => item.labelIds[0]).sort()).toEqual(campuses.map(({ id }) => id).sort());
+    expect(new Set(openDays.map((item) => item.date)).size).toBe(campuses.length);
   });
 
   it('fills this week without crowding it, and leaves ideas in the inbox', () => {
