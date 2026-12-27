@@ -20,3 +20,13 @@
 .topic ul {
   list-style: disc;
 }
+
+.about {
+  padding: 4px 6px 12px;
+}
+
+.links {
+  display: grid;
+  gap: 8px;
+  padding: 12px 6px;
+}

@@ -1,6 +1,6 @@
 # Cadence
 
-Cadence is a communications planning app for teams that work across several campuses. It puts posts, emails, events and projects into one grid: time across the top, and campuses, channels or any other group of labels down the side.
+Multi-campus communications management, for any organisation with more than one campus. Cadence puts posts, emails, events and projects into one grid: time across the top, and campuses, channels or any other group of labels down the side.
 
 It plans and schedules only. It does not publish posts or store assets.
 
@@ -17,7 +17,7 @@ It plans and schedules only. It does not publish posts or store assets.
 
 ## Your data
 
-Cadence is a web page with no server and no accounts. Your plan is stored in the browser on your own device, so clearing the browser's site data removes it. There is no backup or syncing between devices yet.
+Cadence is a web page with no server and no accounts. Your plan is stored in the browser on your own device. Connect Google Drive to sync it between your devices and keep backups in your own Drive. Without that, clearing the browser's site data removes the plan and its backups.
 
 ## The code
 

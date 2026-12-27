@@ -17,6 +17,8 @@ export default defineConfig({
   plugins: [react(), versionFile],
   // Relative links, so the built app works from any folder on the site.
   base: './',
+  // The libraries' licences ask for their notices to go wherever the app does.
+  build: { license: { fileName: 'licences.txt' } },
   define: { __APP_VERSION__: JSON.stringify(version) },
   test: { include: ['src/**/*.test.ts'] },
 });
