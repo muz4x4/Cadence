@@ -38,6 +38,12 @@ export function agedOut<T extends { readonly takenAt: number }>(backups: readonl
   return backups.filter((backup) => !kept.has(backup));
 }
 
+const KEEP_BY_HAND = 20;
+
+/** The ones she takes herself, in either place: keeps only the newest. */
+export const tooManyByHand = <T extends { readonly takenAt: number }>(backups: readonly T[]): T[] =>
+  [...backups].sort((a, b) => b.takenAt - a.takenAt).slice(KEEP_BY_HAND);
+
 const DAILY_FOR = 31;
 const MONTHLY_FOR = 186;
 

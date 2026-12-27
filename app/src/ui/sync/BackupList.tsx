@@ -8,12 +8,15 @@ import controls from '../common/controls.module.css';
 import { Dialog } from '../common/Dialog';
 import { useLoaded } from '../common/useLoaded';
 import settings from '../settings/Settings.module.css';
+import { BackUpNow } from './BackUpNow';
 import { formatMoment } from './formatMoment';
 
 interface BackupListProps {
   /** The plan they would go in. */
   kind: OwnPlanKind;
   backups: Backups;
+  /** The plan that is open. Missing if it couldn't be read, so there is nothing to back up. */
+  plan?: Plan;
   onRestore: (plan: Plan) => void;
 }
 
@@ -25,32 +28,56 @@ interface Choice {
   readonly read: () => Promise<Plan | null>;
 }
 
-export function BackupList({ kind, backups, onRestore }: BackupListProps) {
+const BY_HAND = 'backed up by you';
+
+export function BackupList({ kind, backups, plan, onRestore }: BackupListProps) {
   const { onDevice, inDrive } = backups;
   const [chosen, setChosen] = useState<Choice | null>(null);
+  /** Goes up after each backup she takes, so that the lists show it. */
+  const [version, setVersion] = useState(0);
 
   const listOnDevice = async (device: DeviceBackups): Promise<Choice[]> =>
     (await device.list()).map((backup) => ({
       id: backup.id,
       name: formatMoment(backup.takenAt),
       ...(backup.isBeforeReplacing && { note: 'before a restore or reset' }),
+      ...(backup.isByHand && { note: BY_HAND }),
       read: async () => device.read(backup),
     }));
   const listInDrive = async (): Promise<Choice[]> =>
     (await inDrive.list()).map((backup) => ({
       id: backup.id,
       name: formatMoment(backup.takenAt),
+      ...(backup.isByHand && { note: BY_HAND }),
       read: () => inDrive.read(backup),
     }));
 
   return (
     <section className={settings.section}>
       <h3>Backups</h3>
-      <p>Taken by themselves as you work, and thinned out as they get older.</p>
-      {onDevice && (
-        <Choices title="On this device" load={() => listOnDevice(onDevice)} onChoose={setChosen} />
+      {plan && onDevice && (
+        <BackUpNow
+          plan={plan}
+          onDevice={onDevice}
+          inDrive={inDrive}
+          onDone={() => setVersion((current) => current + 1)}
+        />
       )}
-      {signIn.getToken() && <Choices title="In Google Drive" load={listInDrive} onChoose={setChosen} />}
+      <p>
+        Also taken by themselves as you work, and thinned out as they get older. The last 20 that you take
+        yourself are kept.
+      </p>
+      {onDevice && (
+        <Choices
+          title="On this device"
+          load={() => listOnDevice(onDevice)}
+          version={version}
+          onChoose={setChosen}
+        />
+      )}
+      {signIn.getToken() && (
+        <Choices title="In Google Drive" load={listInDrive} version={version} onChoose={setChosen} />
+      )}
       <FileButton
         onChoose={(file) =>
           setChosen({ id: file.name, name: file.name, read: () => readBackupFile(kind, file) })
@@ -92,11 +119,12 @@ function FileButton({ onChoose }: { onChoose: (file: File) => void }) {
 interface ChoicesProps {
   title: string;
   load: () => Promise<Choice[]>;
+  version: number;
   onChoose: (choice: Choice) => void;
 }
 
-function Choices({ title, load, onChoose }: ChoicesProps) {
-  const choices = useLoaded(load);
+function Choices({ title, load, version, onChoose }: ChoicesProps) {
+  const choices = useLoaded(load, version);
   let content: ReactNode;
   if (choices === 'loading') content = <p>Looking…</p>;
   else if (choices === 'failed') content = <p>These couldn’t be listed. Close this and try again.</p>;

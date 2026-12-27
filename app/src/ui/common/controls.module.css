@@ -19,6 +19,11 @@
   background: var(--surface-soft);
 }
 
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .primary {
   border-color: var(--ink);
   background: var(--ink);

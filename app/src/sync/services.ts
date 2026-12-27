@@ -50,7 +50,7 @@ export function createBackups(kind: PlanKind): Backups {
 export const readBackupFile = (kind: OwnPlanKind, file: Blob): Promise<Plan | null> =>
   readPlanFile(file, kind === 'real' ? ['real', 'shared'] : [kind]);
 
-const account: Account = {
+export const account: Account = {
   isConnected: signIn.isConnected,
   getToken: signIn.getToken,
   isOnline: () => navigator.onLine,

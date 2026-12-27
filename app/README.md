@@ -45,6 +45,7 @@ Start with `src/main.tsx`. It loads the plan, puts the store and the sync togeth
 
 - Everything is saved on the device first. `sync/planSync.ts` then compares it with the file in Drive every two seconds while the app is on the screen, and joins the two with `mergePlans`. It keeps no list of changes to send: whatever the file lacks is sent.
 - There are three kinds of plan: demo, real, and one shared by someone else, which is view only. Each has its own place in storage, Drive file and backups. Changing plans loads the page again, so two are never in memory together.
+- “Back up now” (`sync/backUpNow.ts`) keeps a copy in both places, apart from the automatic ones: the newest 20 in each. In Drive these have their own mark, because every device clears out the files with the automatic one.
 - Backups in Drive are compressed. Whoever looks at a shared plan gets a daily copy of it in their own Drive, which its owner can load with “Restore from a file”.
 - Drive files are found by hidden marks (`appProperties`), so she can rename or move them.
 - What a new device starts with is marked as untouched (`asUntouched`), so it never beats or adds to a plan already in Drive.
