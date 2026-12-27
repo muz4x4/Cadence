@@ -17,7 +17,7 @@ It plans and schedules only. It does not publish posts or store assets.
 
 ## Your data
 
-Cadence is a web page with no server and no accounts. Your plan is stored in the browser on your own device, so clearing the browser's site data removes it. There is no backup or syncing between devices yet.
+Cadence is a web page with no server and no accounts. Your plan is stored in the browser on your own device. Connect Google Drive to sync it between your devices and keep backups in your own Drive. Without that, clearing the browser's site data removes the plan and its backups.
 
 ## The code
 
