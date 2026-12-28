@@ -17,7 +17,6 @@ import { useCardDrag, useOverlayProps } from './cards/useCardDrag';
 import { Toast, type ToastMessage } from './common/Toast';
 import { Dashboard } from './dashboard/Dashboard';
 import { type Editing, EditorDialog } from './EditorDialog';
-import { FirstOpenNote } from './FirstOpenNote';
 import { Grid } from './grid/Grid';
 import { Toolbar } from './grid/Toolbar';
 import { useColumns } from './grid/useColumns';
@@ -28,8 +27,10 @@ import { PlanBanner } from './sync/PlanBanner';
 import { useIdSet } from './useIdSet';
 import { useToday } from './useToday';
 import { useUndoKeys } from './useUndoKeys';
+import { FirstOpen } from './welcome/FirstOpen';
 
-export function App() {
+/** `isNew` means that nothing is saved on this device yet. */
+export function App({ isNew }: { isNew: boolean }) {
   const plan = usePlan();
   const run = useRun();
   const canEdit = useCanEdit();
@@ -251,7 +252,7 @@ export function App() {
                 />
               )}
             </div>
-            <FirstOpenNote />
+            <FirstOpen isNew={isNew} />
           </div>
 
           <DragOverlay className={styles.overlay} dropAnimation={null} {...overlayProps}>

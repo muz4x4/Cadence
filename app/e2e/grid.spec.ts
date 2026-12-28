@@ -242,6 +242,7 @@ test('starts afresh when what it remembers of the last view is damaged', async (
 test('leaves the first Cadence’s saved data alone', async ({ page }) => {
   const old = { 'cadence.v02': 'main plan', 'cadence.beta.v02': 'beta plan' };
   await openWithSaved(page, old);
+  await page.getByRole('button', { name: 'See the demo first' }).click();
   await addToCell(page, 'West', '8 Feb', ['Youth night']);
   const kept = await page.evaluate(
     (keys) => Object.fromEntries(keys.map((key) => [key, localStorage.getItem(key)])),

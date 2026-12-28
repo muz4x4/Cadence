@@ -2,6 +2,7 @@ import { type ReactNode, useRef, useState } from 'react';
 import controls from '../common/controls.module.css';
 import { OwnRiskLine } from '../common/OwnRiskLine';
 import { Fold } from '../sidebars/Fold';
+import { installStepsHere } from '../welcome/installSteps';
 import styles from './Help.module.css';
 import { Licences } from './Licences';
 
@@ -20,9 +21,8 @@ export function Help() {
         <p>Do this on each device.</p>
         <ol>
           <li>
-            On an iPhone or iPad, first put Cadence on your home screen. Open it in Safari, tap the Share
-            button (it may be behind the three dots), then <b>Add to Home Screen</b>. From then on, open it
-            from that icon, because Safari keeps a separate copy.
+            {installStepsHere().join('. ') || 'You’ve opened Cadence from its own icon, which is right'}. The
+            browser and the icon keep separate copies, so always open it the same way.
           </li>
           <li>
             Press <b>Switch plan</b> at the top, then <b>Real plan</b>. The Demo banner goes away.
