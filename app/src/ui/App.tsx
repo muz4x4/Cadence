@@ -17,6 +17,7 @@ import { useCardDrag, useOverlayProps } from './cards/useCardDrag';
 import { Toast, type ToastMessage } from './common/Toast';
 import { Dashboard } from './dashboard/Dashboard';
 import { type Editing, EditorDialog } from './EditorDialog';
+import { FirstOpenNote } from './FirstOpenNote';
 import { Grid } from './grid/Grid';
 import { Toolbar } from './grid/Toolbar';
 import { useColumns } from './grid/useColumns';
@@ -184,7 +185,8 @@ export function App() {
               <main className={styles.main}>
                 {saveFailed && (
                   <p className={styles.warning} role="alert">
-                    Your last change couldn’t be saved on this device. Keep this page open and tell Muz.
+                    Your last change couldn’t be saved on this device. Keep this page open, free up some space
+                    on the device, then change something to try again.
                   </p>
                 )}
                 <div className={styles.grid} inert={dashboardGroup !== undefined}>
@@ -249,6 +251,7 @@ export function App() {
                 />
               )}
             </div>
+            <FirstOpenNote />
           </div>
 
           <DragOverlay className={styles.overlay} dropAnimation={null} {...overlayProps}>

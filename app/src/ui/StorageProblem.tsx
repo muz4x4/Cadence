@@ -7,7 +7,7 @@ export function StorageProblem() {
       <h1>Your plan can’t be reached</h1>
       <p>
         This browser won’t open its storage just now. Nothing has been changed or deleted. Close Cadence and
-        open it again. If this stays, please don’t clear any browser data. Tell Muz what you see here.
+        open it again. If this stays, restart the device, and please don’t clear any browser data.
       </p>
       <button type="button" className={controls.primary} onClick={() => window.location.reload()}>
         Try again

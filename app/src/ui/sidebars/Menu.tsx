@@ -167,8 +167,8 @@ export function Menu(props: MenuProps) {
       </div>
 
       <footer className={styles.footer}>
-        <button type="button" className={styles.link} onClick={onOpenSettings}>
-          <Settings size={16} />
+        <button type="button" className={`${styles.link} ${styles.settings}`} onClick={onOpenSettings}>
+          <Settings size={24} />
           Settings
         </button>
         <VersionButton />

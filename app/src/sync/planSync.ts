@@ -196,7 +196,7 @@ export class PlanSync {
 function describe(error: unknown): string {
   if (error instanceof WrongAccountError) return error.message;
   if (error instanceof UnreadableFileError) {
-    return 'The plan in Google Drive couldn’t be read, so nothing is being synced or changed. Close Cadence and open it again to get the latest version. If this stays, tell Muz.';
+    return 'The plan in Google Drive couldn’t be read, so nothing is being synced or changed. Close Cadence and open it again to get the latest version. If this stays, your plan is still safe on this device, so don’t clear any browser data.';
   }
   if (error instanceof DriveError) {
     return error.problem === 'missing'
@@ -204,7 +204,7 @@ function describe(error: unknown): string {
       : `Google Drive said: ${error.message}`;
   }
   console.error(error);
-  return 'Something went wrong while syncing. Your plan is safe on this device. Tell Muz.';
+  return 'Something went wrong while syncing. Your plan is safe on this device. Close Cadence and open it again.';
 }
 
 /** Tells whether the contents have changed. The time stands in if Drive leaves the fingerprint out. */
