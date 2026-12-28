@@ -5,12 +5,14 @@ export type IsoDate = string;
 
 /**
  * Every record carries its own change time, and a delete is a mark rather than a removal.
- * That is what lets two devices merge their plans record by record.
+ * That is what lets two devices merge their plans.
  */
 export interface SyncedRecord {
   readonly id: string;
   readonly updatedAt: number;
   readonly deletedAt: number | null;
+  /** When each part of it last changed: see parts.ts. Without this, `updatedAt` stands for them all. */
+  readonly changedAt?: Readonly<Record<string, number>>;
 }
 
 /** Anything she can put away without deleting it. */

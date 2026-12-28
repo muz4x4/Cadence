@@ -1,20 +1,30 @@
 import { timeNow } from './clock';
-import { COLLECTIONS, type Collection, deleteRecord, hasChanges, rewriteRecord } from './records';
+import { mergeRecords } from './parts';
+import {
+  COLLECTIONS,
+  type Collection,
+  deleteRecord,
+  hasChanges,
+  returnRecord,
+  rewriteRecord,
+} from './records';
 import type { Plan, SyncedRecord } from './types';
 
 /** How two copies of a plan become one, whether they come from two devices, two tabs or a backup. */
 
 /**
- * Joins two copies of a plan, keeping the newer version of each record. Either way round gives the
+ * Joins two copies of a plan, keeping the newer version of each part of each record. Either way round gives the
  * same records, so two devices always settle on the same plan. Returns `a` itself if `b` adds nothing.
  */
 export function mergePlans(a: Plan, b: Plan): Plan {
   let plan = a;
   for (const collection of COLLECTIONS) {
     const current: Readonly<Record<string, SyncedRecord>> = a[collection];
-    const newer = Object.values<SyncedRecord>(b[collection]).filter((record) =>
-      supersedes(record, current[record.id]),
-    );
+    const newer = Object.values<SyncedRecord>(b[collection]).flatMap((record) => {
+      const mine = current[record.id];
+      const joined = mine ? mergeRecords(mine, record) : record;
+      return joined === mine ? [] : [joined];
+    });
     if (newer.length) plan = { ...plan, [collection]: { ...current, ...byId(newer) } };
   }
   return plan;
@@ -22,12 +32,6 @@ export function mergePlans(a: Plan, b: Plan): Plan {
 
 const byId = (records: readonly SyncedRecord[]): Record<string, SyncedRecord> =>
   Object.fromEntries(records.map((record) => [record.id, record]));
-
-function supersedes(record: SyncedRecord, other: SyncedRecord | undefined): boolean {
-  if (!other || record.updatedAt !== other.updatedAt) return record.updatedAt > (other?.updatedAt ?? 0);
-  // Two devices changed it in the same millisecond. Any rule will do, as long as both follow it.
-  return record !== other && JSON.stringify(record) > JSON.stringify(other);
-}
 
 /** Older than any real change, so what a new device starts with never beats something the owner has done. */
 const UNTOUCHED = 1;
@@ -97,7 +101,7 @@ export function replacePlan(plan: Plan, target: Plan): Plan {
 
 function restoreRecord(plan: Plan, collection: Collection, wanted: SyncedRecord): Plan {
   const current: SyncedRecord | undefined = plan[collection][wanted.id];
-  if (!current) return wanted.deletedAt ? plan : rewriteRecord(plan, collection, wanted, {});
-  const { updatedAt: _updatedAt, ...changes } = wanted;
+  if (!current) return wanted.deletedAt ? plan : returnRecord(plan, collection, wanted);
+  const { updatedAt: _updatedAt, changedAt: _changedAt, ...changes } = wanted;
   return hasChanges(current, changes) ? rewriteRecord(plan, collection, current, changes) : plan;
 }

@@ -1,4 +1,5 @@
 import { timeNow } from './clock';
+import { stamp } from './parts';
 import type { Collections, Plan, SyncedRecord, Tables } from './types';
 
 /** Every edit goes through here, so that it is stamped for syncing. Joining plans (`merging.ts`) keeps the stamps. */
@@ -68,6 +69,12 @@ function amend(plan: Plan, collection: Collection, id: string, changes: object):
   return rewriteRecord(plan, collection, record, changes);
 }
 
+/** Puts back a record that isn't in the plan, all of it as a change made now. */
+export function returnRecord(plan: Plan, collection: Collection, record: SyncedRecord): Plan {
+  const { changedAt: _changedAt, ...whole } = record;
+  return put(plan, collection, { ...whole, updatedAt: Math.max(timeNow(), record.updatedAt + 1) });
+}
+
 /** Changes a record even if it has been deleted. Only undo and restoring a backup need that. */
 export function rewriteRecord(
   plan: Plan,
@@ -77,7 +84,7 @@ export function rewriteRecord(
 ): Plan {
   // Always after the last change, even if this device's clock runs behind.
   const updatedAt = Math.max(timeNow(), record.updatedAt + 1);
-  return put(plan, collection, { ...record, ...changes, updatedAt });
+  return put(plan, collection, stamp(record, { ...record, ...changes }, updatedAt));
 }
 
 /** Saving something unchanged must not look newer than a real change made on another device. */

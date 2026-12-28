@@ -130,6 +130,22 @@ describe('two devices', () => {
     expect(iphone.store.getPlan()).toEqual(ipad.store.getPlan());
   });
 
+  it('keep what each changed in the same item while offline, and then settle', async () => {
+    const { ipad, iphone } = await both();
+    ipad.store.run((plan) => updateItem(plan, 'sample', { title: 'Title from the iPad' }));
+    iphone.store.run((plan) => updateItem(plan, 'sample', { date: '2027-02-08' }));
+    for (const { sync } of [iphone, ipad, iphone, ipad]) await sync.sync();
+    for (const { store } of [ipad, iphone]) {
+      expect(store.getPlan().items.sample).toMatchObject({
+        title: 'Title from the iPad',
+        date: '2027-02-08',
+      });
+    }
+    const { writes } = file;
+    for (const { sync } of [iphone, ipad, iphone]) await sync.sync();
+    expect(file.writes).toBe(writes);
+  });
+
   it('settle down, writing nothing more once they match', async () => {
     const { ipad, iphone } = await both();
     ipad.add('Post');

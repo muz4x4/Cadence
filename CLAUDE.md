@@ -26,7 +26,7 @@ Multi-campus communications management, for any organisation with more than one 
 - A shared plan is view only. It must never be written to, whatever access its owner gave.
 - If the saved plan can't be read, stop: no saving, backing up or syncing until a good copy is loaded. Sample data is only for a brand new device.
 - Plans made by older versions must still load. A change to the shape of the data needs a conversion step.
-- Two devices edit the same plan. Sync merges record by record using each one's `updatedAt`, so never replace that with whole-file overwrites.
+- Two devices edit the same plan. Sync merges record by record, and part by part within each (`src/domain/parts.ts`), using `updatedAt` and `changedAt`, so never replace that with whole-file overwrites.
 - Replacing the whole plan (a restore or reset) goes through `replacePlan`, so that other devices follow instead of putting the old one back.
 - Google permission stays at `drive.file` only. Ask Muz before adding any other.
 - This repo is public. Sample data and screenshots must use demo content, never the real plan. No person's name, job, workplace or real campus goes in code, tests, help, commits or pull requests: write "the user" or "the owner".

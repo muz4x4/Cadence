@@ -334,6 +334,4 @@ const labelsOf = ({ labelIds, projectIds }: Labelled): Labelled => ({
   projectIds,
 });
 
-function fieldsOf({ id: _id, updatedAt: _updatedAt, deletedAt: _deletedAt, ...fields }: Item): ItemFields {
-  return fields;
-}
+const fieldsOf = (item: Item): ItemFields => ({ ...BLANK_ITEM, ...changesBetween(BLANK_ITEM, item) });
