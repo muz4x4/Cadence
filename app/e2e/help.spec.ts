@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel, openSettings, openWith } from './cadence';
+import { openSettings, openWith } from './cadence';
 
 test('help has a menu, and a way back to it from every topic', async ({ page }) => {
   await openWith(page);
@@ -11,6 +11,7 @@ test('help has a menu, and a way back to it from every topic', async ({ page }) 
 
   await menu.getByRole('button', { name: 'Licences and terms' }).click();
   await expect(terms).toBeInViewport();
+  await expect(help.getByText('© 2026 Muz. Free to use at your own risk.')).toBeInViewport();
   await expect(menu).not.toBeInViewport();
   await help.getByRole('button', { name: 'Licences of the software' }).click();
   await expect(help.getByText('## react ')).toBeVisible();
@@ -25,12 +26,11 @@ test('help has a menu, and a way back to it from every topic', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Plan, Google Drive and backups' })).toBeVisible();
 });
 
-test('always shows the copyright in the menu, and says it once more the first time', async ({ page }) => {
+test('shows the copyright the first time only', async ({ page }) => {
   const line = page.getByText('© 2026 Muz. Free to use at your own risk.');
   await openWith(page);
-  await openPanel(page, 'Menu');
-  await expect(line).toHaveCount(2);
+  await expect(line).toBeVisible();
   await page.reload();
-  await openPanel(page, 'Menu');
-  await expect(line).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Today' })).toBeVisible();
+  await expect(line).toHaveCount(0);
 });

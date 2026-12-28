@@ -52,12 +52,6 @@
   margin-top: auto;
 }
 
-.ownRisk {
-  padding: 0 10px;
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
 @media (pointer: coarse) {
   .link,
   .add {
