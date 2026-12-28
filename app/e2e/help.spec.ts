@@ -16,7 +16,7 @@ test('help has a menu, and a way back to it from every topic', async ({ page }) 
   await help.getByRole('button', { name: 'Licences of the software' }).click();
   await expect(help.getByText('## react ')).toBeVisible();
 
-  await help.getByRole('button', { name: '☰ Menu' }).last().click();
+  await help.getByRole('button', { name: '☰ Menu' }).click();
   await expect(menu).toBeInViewport();
   await expect(terms).not.toBeInViewport();
   await menu.getByRole('button', { name: 'Share your plan with someone' }).click();

@@ -216,11 +216,6 @@ export function Help() {
       </>,
     ],
   ];
-  const menuButton = (
-    <button type="button" className={controls.button} onClick={() => menu.current?.scrollIntoView()}>
-      ☰ Menu
-    </button>
-  );
 
   return (
     <div>
@@ -243,15 +238,14 @@ export function Help() {
       </nav>
       {topics.map(([title, content], index) => (
         <section key={title} id={`help-${index}`} className={styles.topic} aria-label={title}>
-          <header>
-            <h3>{title}</h3>
-            {menuButton}
-          </header>
+          <h3>{title}</h3>
           {content}
         </section>
       ))}
       <div className={styles.float}>
-        {menuButton}
+        <button type="button" className={controls.button} onClick={() => menu.current?.scrollIntoView()}>
+          ☰ Menu
+        </button>
         <button
           type="button"
           className={controls.primary}
