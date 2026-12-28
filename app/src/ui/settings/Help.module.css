@@ -5,13 +5,6 @@
   border-top: 1px solid var(--line);
 }
 
-.topic header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .topic h3 {
   font-size: 16px;
 }

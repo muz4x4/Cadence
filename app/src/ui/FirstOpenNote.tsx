@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import styles from './App.module.css';
-import { TermsLink } from './common/TermsLink';
+import { OwnRiskLine } from './common/OwnRiskLine';
 
 const KEY = 'cadence.grid.opened';
 
@@ -15,9 +15,5 @@ export function FirstOpenNote() {
     }
   }, []);
   if (!isFirst) return null;
-  return (
-    <p className={styles.firstOpen}>
-      Use at your own risk. <TermsLink />
-    </p>
-  );
+  return <OwnRiskLine className={styles.firstOpen} />;
 }

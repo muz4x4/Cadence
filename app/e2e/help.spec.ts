@@ -11,11 +11,12 @@ test('help has a menu, and a way back to it from every topic', async ({ page }) 
 
   await menu.getByRole('button', { name: 'Licences and terms' }).click();
   await expect(terms).toBeInViewport();
+  await expect(help.getByText('© 2026 Muz. Free to use at your own risk.')).toBeInViewport();
   await expect(menu).not.toBeInViewport();
   await help.getByRole('button', { name: 'Licences of the software' }).click();
   await expect(help.getByText('## react ')).toBeVisible();
 
-  await help.getByRole('button', { name: '☰ Menu' }).last().click();
+  await help.getByRole('button', { name: '☰ Menu' }).click();
   await expect(menu).toBeInViewport();
   await expect(terms).not.toBeInViewport();
   await menu.getByRole('button', { name: 'Share your plan with someone' }).click();
@@ -25,10 +26,11 @@ test('help has a menu, and a way back to it from every topic', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Plan, Google Drive and backups' })).toBeVisible();
 });
 
-test('says to use it at your own risk, the first time only', async ({ page }) => {
+test('shows the copyright the first time only', async ({ page }) => {
+  const line = page.getByText('© 2026 Muz. Free to use at your own risk.');
   await openWith(page);
-  await expect(page.getByText('Use at your own risk.')).toBeVisible();
+  await expect(line).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Today' })).toBeVisible();
-  await expect(page.getByText('Use at your own risk.')).toHaveCount(0);
+  await expect(line).toHaveCount(0);
 });

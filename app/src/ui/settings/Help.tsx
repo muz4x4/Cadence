@@ -1,6 +1,6 @@
 import { type ReactNode, useRef, useState } from 'react';
 import controls from '../common/controls.module.css';
-import { TermsLink } from '../common/TermsLink';
+import { OwnRiskLine } from '../common/OwnRiskLine';
 import { Fold } from '../sidebars/Fold';
 import styles from './Help.module.css';
 import { Licences } from './Licences';
@@ -205,9 +205,7 @@ export function Help() {
     [
       'Licences and terms',
       <>
-        <p>
-          Use at your own risk. <TermsLink />
-        </p>
+        <OwnRiskLine />
         <Fold
           title="Licences of the software inside this app"
           isOpen={showsLicences}
@@ -218,11 +216,6 @@ export function Help() {
       </>,
     ],
   ];
-  const menuButton = (
-    <button type="button" className={controls.button} onClick={() => menu.current?.scrollIntoView()}>
-      ☰ Menu
-    </button>
-  );
 
   return (
     <div>
@@ -245,15 +238,14 @@ export function Help() {
       </nav>
       {topics.map(([title, content], index) => (
         <section key={title} id={`help-${index}`} className={styles.topic} aria-label={title}>
-          <header>
-            <h3>{title}</h3>
-            {menuButton}
-          </header>
+          <h3>{title}</h3>
           {content}
         </section>
       ))}
       <div className={styles.float}>
-        {menuButton}
+        <button type="button" className={controls.button} onClick={() => menu.current?.scrollIntoView()}>
+          ☰ Menu
+        </button>
         <button
           type="button"
           className={controls.primary}
