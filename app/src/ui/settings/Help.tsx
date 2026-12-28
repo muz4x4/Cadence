@@ -89,8 +89,8 @@ export function Help() {
             closed.
           </li>
           <li>
-            Changes from two devices are joined together. If you changed the same item on both, the later
-            change is kept.
+            Changes from two devices are joined together, even in the same item. If you changed the same
+            detail on both, such as the title, the later change is kept.
           </li>
         </ol>
       </>,

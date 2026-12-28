@@ -33,7 +33,7 @@ Start with `src/main.tsx`. It loads the plan, puts the store and the sync togeth
 
 ## Rules for the data
 
-- Every record has its own `updatedAt`, and `domain/records.ts` stamps it. Sync merges record by record (`domain/merging.ts`), and the newer version of each wins.
+- Every record has its own `updatedAt`, and `changedAt` for its parts, such as its title or one label. `domain/records.ts` stamps them. Sync merges record by record (`domain/merging.ts`) and part by part (`domain/parts.ts`), and the newer version of each part wins. Versions before 0.9.0 don't keep `changedAt` up, so what they change counts as the whole record.
 - A delete sets `deletedAt`. A year later the record itself is cleared, the next time the device syncs (`withoutOldDeletes`). A device that hasn't synced for over a year drops what has been cleared since, rather than bringing it back (`withoutCleared`). Archiving sets `archived`, and Settings brings those back.
 - Undo (`domain/history.ts`) puts back only the fields each action changed, so it can't lose a change made in another tab.
 - If the saved plan can't be read, the app stops and says so. It never overwrites it.

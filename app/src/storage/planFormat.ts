@@ -10,6 +10,7 @@ import {
   isNumber,
   isObject,
   isString,
+  isTimes,
   isViewSettings,
   oneOf,
   orNull,
@@ -28,7 +29,13 @@ export function parsePlan(text: string): Plan | null {
 
 export const readPlan = (value: unknown): Plan | null => (isPlan(value) ? value : null);
 
-const archivable = { id: isString, updatedAt: isNumber, deletedAt: orNull(isNumber), archived: isBoolean };
+const archivable = {
+  id: isString,
+  updatedAt: isNumber,
+  deletedAt: orNull(isNumber),
+  changedAt: isTimes,
+  archived: isBoolean,
+};
 const listed = { ...archivable, order: isNumber };
 
 const RECORD_CHECKS: Record<Collection, Check> = {

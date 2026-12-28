@@ -21,6 +21,9 @@ export const orNull =
     value === null || check(value);
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+/** When the parts of a record changed. Records from before version 0.9.0 don't say. */
+export const isTimes: Check = (value) =>
+  value === undefined || (isObject(value) && Object.values(value).every(isNumber));
 /** Checks every field of a type. Leaving one out is a type error, so new fields can't be missed. */
 export const hasShape =
   <T>(shape: Record<keyof T, Check>): Check =>

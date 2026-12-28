@@ -1,4 +1,4 @@
-import { COLLECTIONS, type Collection, rewriteRecord } from './records';
+import { COLLECTIONS, type Collection, returnRecord, rewriteRecord } from './records';
 import type { Plan, SyncedRecord } from './types';
 
 /**
@@ -37,12 +37,15 @@ export const redoStep = (plan: Plan, step: Step): Plan =>
 /** Changes the fields that differ, leaving alone any that have been changed again since. */
 function change(plan: Plan, collection: Collection, from: SyncedRecord, to: SyncedRecord): Plan {
   const current: SyncedRecord | undefined = plan[collection][to.id];
-  if (!current) return rewriteRecord(plan, collection, to, {});
+  if (!current) return returnRecord(plan, collection, to);
 
   const [now, old] = [new Map(Object.entries(current)), new Map(Object.entries(from))];
   const changes = Object.entries(to).filter(
     ([key, value]) =>
-      key !== 'updatedAt' && !isSame(old.get(key), value) && isSame(now.get(key), old.get(key)),
+      key !== 'updatedAt' &&
+      key !== 'changedAt' &&
+      !isSame(old.get(key), value) &&
+      isSame(now.get(key), old.get(key)),
   );
   if (!changes.length) return plan;
   return rewriteRecord(plan, collection, current, Object.fromEntries(changes));
