@@ -103,6 +103,7 @@ test('shows a change from another device by itself', async ({ page, context }) =
   await google.connect(phone);
   // A device that has never been used, so it starts with the sample plan.
   await openWithSaved(phone, {});
+  await phone.getByRole('button', { name: 'See the demo first' }).click();
   await expect(row(phone, 'East')).toBeVisible();
   await connectDrive(phone);
   await expect(card(row(phone, 'North'), 'Post')).toBeVisible();
