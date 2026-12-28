@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, openWith } from './cadence';
+import { openPanel, openSettings, openWith } from './cadence';
 
 test('help has a menu, and a way back to it from every topic', async ({ page }) => {
   await openWith(page);
@@ -25,10 +25,12 @@ test('help has a menu, and a way back to it from every topic', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Plan, Google Drive and backups' })).toBeVisible();
 });
 
-test('says to use it at your own risk, the first time only', async ({ page }) => {
+test('always shows the copyright in the menu, and says it once more the first time', async ({ page }) => {
+  const line = page.getByText('© 2026 Muz. Free to use at your own risk.');
   await openWith(page);
-  await expect(page.getByText('Use at your own risk.')).toBeVisible();
+  await openPanel(page, 'Menu');
+  await expect(line).toHaveCount(2);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Today' })).toBeVisible();
-  await expect(page.getByText('Use at your own risk.')).toHaveCount(0);
+  await openPanel(page, 'Menu');
+  await expect(line).toHaveCount(1);
 });

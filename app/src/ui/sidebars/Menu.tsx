@@ -9,6 +9,7 @@ import { useCanEdit, usePlan, useRun } from '../../state/PlanContext';
 import { ColourDot } from '../common/ColourDot';
 import controls from '../common/controls.module.css';
 import { NameButton } from '../common/NameButton';
+import { OwnRiskLine } from '../common/OwnRiskLine';
 import { RemoveButton } from '../common/RemoveButton';
 import { SortableList, SortableRow } from '../common/SortableList';
 import { Fold } from './Fold';
@@ -172,6 +173,7 @@ export function Menu(props: MenuProps) {
           Settings
         </button>
         <VersionButton />
+        <OwnRiskLine className={styles.ownRisk} />
       </footer>
     </Sidebar>
   );
