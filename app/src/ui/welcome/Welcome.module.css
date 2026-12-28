@@ -1,0 +1,20 @@
+.text,
+.text section {
+  display: grid;
+  gap: 8px;
+}
+
+.text {
+  gap: 16px;
+}
+
+.text h3 {
+  font-size: 16px;
+}
+
+.text ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 22px;
+}

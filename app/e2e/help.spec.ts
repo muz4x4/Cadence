@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, openWith } from './cadence';
+import { openSettings, openWith, openWithSaved } from './cadence';
 
 test('help has a menu, and a way back to it from every topic', async ({ page }) => {
   await openWith(page);
@@ -33,4 +33,24 @@ test('shows the copyright the first time only', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('button', { name: 'Today' })).toBeVisible();
   await expect(line).toHaveCount(0);
+});
+
+test('welcomes someone new once, and starts their own plan or the demo', async ({ page }) => {
+  await openWithSaved(page, {});
+  const welcome = page.getByRole('dialog', { name: 'Welcome to Cadence' });
+  await expect(welcome.getByText('Your plan stays on this device.')).toBeVisible();
+  await expect(welcome.getByRole('listitem').first()).toBeVisible();
+  await welcome.getByRole('button', { name: 'Start my own plan' }).click();
+  await expect(page.getByRole('button', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Which plan this is' })).toHaveCount(0);
+  await expect(welcome).toHaveCount(0);
+});
+
+test('someone new can look at the demo first', async ({ page }) => {
+  await openWithSaved(page, {});
+  await page.getByRole('button', { name: 'See the demo first' }).click();
+  await expect(page.getByRole('complementary', { name: 'Which plan this is' })).toContainText('Demo plan');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

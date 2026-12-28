@@ -44,7 +44,7 @@ function open(kind: PlanKind, loaded: LoadResult): void {
   show(
     <PlanProvider store={store}>
       <SyncProvider services={{ kind, sync, backups }}>
-        <App />
+        <App isNew={kind === 'demo' && loaded.status === 'empty'} />
       </SyncProvider>
     </PlanProvider>,
   );
