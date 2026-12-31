@@ -88,6 +88,29 @@ body,
   overscroll-behavior: none;
 }
 
+/*
+ * From iOS 26, an app on the Home Screen has a blur over its top edge, unless WebKit finds something
+ * fixed there with a colour of its own: at least 90% of the width, over 10px tall, and in front at the
+ * middle, 4px down. This is only that. It paints nothing and takes no taps. The page must also never
+ * ask for the "black-translucent" status bar, which keeps the blur.
+ */
+.top-edge {
+  display: none;
+}
+@media (display-mode: standalone) {
+  .top-edge {
+    position: fixed;
+    z-index: 2147483647;
+    inset: 0 0 auto;
+    display: block;
+    height: 12px;
+    background-color: var(--surface);
+    -webkit-background-clip: text;
+    background-clip: text;
+    pointer-events: none;
+  }
+}
+
 h1,
 h2,
 h3,
