@@ -79,6 +79,7 @@ const connected: Account = {
   isConnected: () => true,
   getToken: () => 'pass',
   isOnline: () => true,
+  canReach: async () => true,
   confirm: async () => {},
 };
 
@@ -285,9 +286,20 @@ it('touches nothing in a different Google account', async () => {
   expect(file.text).toBeNull();
 });
 
+it('asks for a sign-in when Google answers, though the device wrongly says it is offline', async () => {
+  const ipad = device(file, start, { ...connected, getToken: () => null, isOnline: () => false });
+  await ipad.sync.sync();
+  expect(ipad.sync.getStatus().state).toBe('sign in');
+});
+
 it('asks for a sign-in only when online', async () => {
   let isOnline = false;
-  const ipad = device(file, start, { ...connected, getToken: () => null, isOnline: () => isOnline });
+  const ipad = device(file, start, {
+    ...connected,
+    getToken: () => null,
+    isOnline: () => isOnline,
+    canReach: async () => isOnline,
+  });
   await ipad.sync.sync();
   expect(ipad.sync.getStatus().state).toBe('offline');
   isOnline = true;

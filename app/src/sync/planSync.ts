@@ -21,6 +21,8 @@ export interface Account {
   readonly isConnected: () => boolean;
   readonly getToken: () => string | null;
   readonly isOnline: () => boolean;
+  /** Whether Google answers. An iPhone or iPad can wrongly say that it is offline, so this settles it. */
+  readonly canReach: () => Promise<boolean>;
   /** Throws WrongAccountError if she has signed in to a different account from last time. */
   confirm(): Promise<void>;
 }
@@ -103,7 +105,8 @@ export class PlanSync {
     // Signing in again can wait until she is back online.
     if (!this.account.getToken()) {
       if (this.wrongAccount) this.show('problem', this.wrongAccount);
-      else this.show(this.account.isOnline() ? 'sign in' : 'offline');
+      else if (this.account.isOnline() || (await this.account.canReach())) this.show('sign in');
+      else this.show('offline');
       return;
     }
     if (!this.isAccountConfirmed) {
