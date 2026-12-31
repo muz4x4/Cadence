@@ -54,6 +54,7 @@ export const account: Account = {
   isConnected: signIn.isConnected,
   getToken: signIn.getToken,
   isOnline: () => navigator.onLine,
+  canReach: signIn.canReach,
   confirm: async () => {
     const email = await drive.getEmail();
     const usual = signIn.getEmail();

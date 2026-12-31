@@ -470,4 +470,35 @@ test.describe('without the internet', () => {
     await expect(card(page, 'Post')).toBeVisible();
     await openPanel(page, 'Menu');
   });
+
+  test('a version just replaced keeps its files, in case it is the one being opened @laptop', async ({
+    page,
+  }) => {
+    await openWith(page, POST);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    // Makes the stored copy an older version, whose script has another name.
+    await page.evaluate(async () => {
+      const cache = await caches.open('cadence.grid.app');
+      const home = new URL('./', location.href).href;
+      const html = { headers: { 'Content-Type': 'text/html' } };
+      await cache.put(home, new Response('<script src="./assets/older.js"></script>', html));
+      await cache.put(`${home}assets/older.js`, new Response(''));
+    });
+    const hasOlder = () =>
+      page.evaluate(async () => {
+        const cache = await caches.open('cadence.grid.app');
+        const isReplaced = !(await (await cache.match(new URL('./', location.href).href))?.text())?.includes(
+          'older',
+        );
+        return {
+          isReplaced,
+          isKept: (await cache.match(new URL('./assets/older.js', location.href).href)) !== undefined,
+        };
+      });
+    await page.reload();
+    await expect(card(page, 'Post')).toBeVisible();
+    await expect.poll(hasOlder).toEqual({ isReplaced: true, isKept: true });
+    await page.reload();
+    await expect.poll(hasOlder).toEqual({ isReplaced: true, isKept: false });
+  });
 });

@@ -64,6 +64,9 @@ export class GoogleSignIn {
     );
   }
 
+  /** Whether Google answers right now, whatever this device says about being online. */
+  readonly canReach = canReachGoogle;
+
   /** Leaves for Google's sign-in page. Stays, and returns false, if Google can't be reached. */
   async begin(): Promise<boolean> {
     // An app on the home screen has no back button, so it must never leave for a page that won't load.

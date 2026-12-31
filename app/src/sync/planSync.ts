@@ -21,6 +21,8 @@ export interface Account {
   readonly isConnected: () => boolean;
   readonly getToken: () => string | null;
   readonly isOnline: () => boolean;
+  /** Whether Google answers. An iPhone or iPad can wrongly say that it is offline, so this settles it. */
+  readonly canReach: () => Promise<boolean>;
   /** Throws WrongAccountError if she has signed in to a different account from last time. */
   confirm(): Promise<void>;
 }
@@ -37,6 +39,8 @@ export class WrongAccountError extends Error {}
 const RETRY_AFTER_MS = 20_000;
 /** The time on the button needs no more than this. */
 const TIME_STEP_MS = 30_000;
+/** Asking Google whether it answers uses data, and the app checks every few seconds. */
+const ASK_AGAIN_AFTER_MS = 60_000;
 
 /**
  * Keeps the plan on this device and the file in Drive the same. It never decides which copy wins:
@@ -54,6 +58,8 @@ export class PlanSync {
   /** What the file held when it was last read or written, and its details then. */
   private remote: { readonly plan: Plan; readonly file: DriveFile } | null = null;
   private retryAt = 0;
+  /** Whether Google answered when last asked, and when to ask again. */
+  private reach = { isThere: false, askAgainAt: 0 };
 
   constructor(
     private readonly store: Pick<PlanStore, 'getPlan' | 'join'>,
@@ -91,9 +97,18 @@ export class PlanSync {
 
   /** Syncs because she asked, and shows that it is happening even if there turns out to be nothing new. */
   readonly syncNow = (): Promise<void> => {
+    this.reach.askAgainAt = 0;
     if (this.account.getToken()) this.show('syncing');
     return this.sync();
   };
+
+  private async canReach(): Promise<boolean> {
+    if (Date.now() >= this.reach.askAgainAt) {
+      const isThere = await this.account.canReach();
+      this.reach = { isThere, askAgainAt: Date.now() + ASK_AGAIN_AFTER_MS };
+    }
+    return this.reach.isThere;
+  }
 
   private async syncOnce(): Promise<void> {
     if (!this.account.isConnected()) {
@@ -103,7 +118,8 @@ export class PlanSync {
     // Signing in again can wait until she is back online.
     if (!this.account.getToken()) {
       if (this.wrongAccount) this.show('problem', this.wrongAccount);
-      else this.show(this.account.isOnline() ? 'sign in' : 'offline');
+      else if (this.account.isOnline() || (await this.canReach())) this.show('sign in');
+      else this.show('offline');
       return;
     }
     if (!this.isAccountConfirmed) {
